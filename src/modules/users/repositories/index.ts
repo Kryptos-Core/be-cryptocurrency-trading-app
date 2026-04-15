@@ -1,1 +1,1 @@
-export * from './users.repository';
+export { UsersRepository } from './users.repository';
