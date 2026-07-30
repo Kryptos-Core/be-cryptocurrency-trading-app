@@ -7,89 +7,99 @@
 #   docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml up -d
 #   docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml --profile kafka up -d
 #   docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml --profile clickhouse up -d
+#   docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml --profile timescale up -d
 #
 # Profiles:
 #   - kafka: Zookeeper + Kafka
 #   - clickhouse: ClickHouse
 #   - timescale: TimescaleDB
 # ============================================================
-#
+
+name: crypto-trading-dev
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "20m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: postgres
+    container_name: crypto-trading-dev-postgres
+    restart: unless-stopped
     networks:
       - crypto-trading-network
-    env_file:
-      - .env.development
     environment:
-      POSTGRES_USER: ${CORE_DB_USERNAME}
-      POSTGRES_PASSWORD: ${CORE_DB_PASSWORD}
-      POSTGRES_DB: ${CORE_DB_NAME}
+      POSTGRES_USER: ${CORE_DB_USERNAME:?CORE_DB_USERNAME is required}
+      POSTGRES_PASSWORD: ${CORE_DB_PASSWORD:?CORE_DB_PASSWORD is required}
+      POSTGRES_DB: ${CORE_DB_NAME:?CORE_DB_NAME is required}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
       TZ: 'UTC'
     ports:
-      - "${CORE_DB_PORT:-5432}:5432"
+      - "${BIND_HOST:-127.0.0.1}:${CORE_DB_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - crypto-trading-dev-postgres-data:/var/lib/postgresql/data
+      - ./scripts/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${CORE_DB_USERNAME} -d ${CORE_DB_NAME}"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s
+    logging: *default-logging
 
   redis:
     image: redis:7-alpine
-    container_name: redis
+    container_name: crypto-trading-dev-redis
+    restart: unless-stopped
     networks:
       - crypto-trading-network
-    env_file:
-      - .env.development
     command: >
       sh -c 'if [ -z "$REDIS_PASSWORD" ]; then redis-server --appendonly yes; else redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"; fi'
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${BIND_HOST:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
     volumes:
-      - redis_data:/data
+      - crypto-trading-dev-redis-data:/data
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ${REDIS_PASSWORD:+-a $REDIS_PASSWORD} ping"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 5s
+    logging: *default-logging
 
   # Zookeeper — required for Kafka < 3.6. For KRaft mode, see docs/kafka-kraft.md
   zookeeper:
     image: confluentinc/cp-zookeeper:7.6.1
-    container_name: zookeeper
+    container_name: crypto-trading-dev-zookeeper
+    restart: unless-stopped
     networks:
       - crypto-trading-network
     profiles: ['kafka']
-    restart: "no"
-    env_file:
-      - .env.development
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
     volumes:
-      - zookeeper_data:/var/lib/zookeeper/data
-      - zookeeper_txn:/var/lib/zookeeper/log
+      - crypto-trading-dev-zookeeper-data:/var/lib/zookeeper/data
+      - crypto-trading-dev-zookeeper-txn:/var/lib/zookeeper/log
     healthcheck:
       test: ["CMD-SHELL", "timeout 2 bash -c 'cat < /dev/null > /dev/tcp/localhost/2181' && echo imok || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 30s
+    logging: *default-logging
 
   kafka:
     image: confluentinc/cp-kafka:7.6.1
-    container_name: kafka
+    container_name: crypto-trading-dev-kafka
+    restart: unless-stopped
     networks:
       - crypto-trading-network
     profiles: ['kafka']
-    restart: "no"
-    env_file:
-      - .env.development
     depends_on:
       zookeeper:
         condition: service_healthy
@@ -97,8 +107,8 @@ services:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_EXTERNAL:PLAINTEXT
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://localhost:29092
-      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://${APP_HOSTNAME:-localhost}:${KAFKA_EXTERNAL_PORT:-29092}
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:${KAFKA_EXTERNAL_PORT:-29092}
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
@@ -106,26 +116,26 @@ services:
       KAFKA_DATA_DIRS: /var/lib/kafka/data
       TZ: 'UTC'
     volumes:
-      - kafka_data:/var/lib/kafka/data
+      - crypto-trading-dev-kafka-data:/var/lib/kafka/data
     ports:
-      - "${KAFKA_PORT:-9092}:9092"
-      - "${KAFKA_EXTERNAL_PORT:-29092}:29092"
+      - "${BIND_HOST:-127.0.0.1}:${KAFKA_EXTERNAL_PORT:-29092}:29092"
     healthcheck:
       test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5
+      start_period: 60s
+    logging: *default-logging
 
   # ClickHouse — schema SQL trong docker-entrypoint-initdb.d chay tu dong lan dau.
   # Volume reuse (restart) khong chay lai init SQL; dung npm run db:migrate:ch de apply thu cong.
   clickhouse:
     image: clickhouse/clickhouse-server:24.6-alpine
-    container_name: clickhouse
+    container_name: crypto-trading-dev-clickhouse
+    restart: unless-stopped
     networks:
       - crypto-trading-network
     profiles: ['clickhouse']
-    env_file:
-      - .env.development
     environment:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-default}
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
@@ -133,10 +143,10 @@ services:
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
       TZ: 'UTC'
     ports:
-      - "${CLICKHOUSE_PORT:-8123}:8123"
-      - "${CLICKHOUSE_TCP_PORT:-9000}:9000"
+      - "${BIND_HOST:-127.0.0.1}:${CLICKHOUSE_PORT:-8123}:8123"
+      - "${BIND_HOST:-127.0.0.1}:${CLICKHOUSE_TCP_PORT:-9000}:9000"
     volumes:
-      - clickhouse_data:/var/lib/clickhouse
+      - crypto-trading-dev-clickhouse-data:/var/lib/clickhouse
       - ./scripts/docker/clickhouse-init.sql:/docker-entrypoint-initdb.d/clickhouse-init.sql:ro
     ulimits:
       nofile:
@@ -147,43 +157,46 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 30s
+    logging: *default-logging
 
   # TimescaleDB — PostgreSQL with TimescaleDB extension.
   timescaledb:
     image: timescale/timescaledb:2.17.2-pg16
-    container_name: timescaledb
+    container_name: crypto-trading-dev-timescaledb
+    restart: unless-stopped
     networks:
       - crypto-trading-network
     profiles: ['timescale']
-    env_file:
-      - .env.development
     environment:
-      POSTGRES_USER: ${MARKET_TS_USERNAME}
-      POSTGRES_PASSWORD: ${MARKET_TS_PASSWORD}
-      POSTGRES_DB: ${MARKET_TS_DB}
+      POSTGRES_USER: ${MARKET_TS_USERNAME:?MARKET_TS_USERNAME is required}
+      POSTGRES_PASSWORD: ${MARKET_TS_PASSWORD:?MARKET_TS_PASSWORD is required}
+      POSTGRES_DB: ${MARKET_TS_DB:?MARKET_TS_DB is required}
       TIMESCALEDB_TELEMETRY: 'off'
       TS_TUNE_MEMORY: 512MB
       TS_TUNE_MAX_CONNS: 100
       TZ: 'UTC'
     ports:
-      - "${MARKET_TS_PORT:-5433}:5432"
+      - "${BIND_HOST:-127.0.0.1}:${MARKET_TS_PORT:-5433}:5432"
     volumes:
-      - timescaledb_data:/var/lib/postgresql/data
+      - crypto-trading-dev-timescaledb-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${MARKET_TS_USERNAME} -d ${MARKET_TS_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s
+    logging: *default-logging
 
 networks:
   crypto-trading-network:
-    name: crypto-trading-network
+    name: crypto-trading-dev-network
 
 volumes:
-  postgres_data:
-  timescaledb_data:
-  redis_data:
-  clickhouse_data:
-  zookeeper_data:
-  zookeeper_txn:
-  kafka_data:
+  crypto-trading-dev-postgres-data:
+  crypto-trading-dev-timescaledb-data:
+  crypto-trading-dev-redis-data:
+  crypto-trading-dev-clickhouse-data:
+  crypto-trading-dev-zookeeper-data:
+  crypto-trading-dev-zookeeper-txn:
+  crypto-trading-dev-kafka-data:
