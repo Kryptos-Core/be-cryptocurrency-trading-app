@@ -23,6 +23,17 @@ x-logging: &default-logging
     max-size: "20m"
     max-file: "3"
 
+x-security-infra: &security-infra
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  cap_add:
+    - CHOWN
+    - SETUID
+    - SETGID
+    - DAC_OVERRIDE  # Postgres/Redis need to bind low ports? No, but they need to write as postgres/redis user
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -48,6 +59,7 @@ services:
       retries: 5
       start_period: 30s
     logging: *default-logging
+    <<: *security-infra
 
   redis:
     image: redis:7-alpine
@@ -70,6 +82,7 @@ services:
       retries: 5
       start_period: 5s
     logging: *default-logging
+    <<: *security-infra
 
   # Kafka — KRaft combined mode (broker + controller on same process, single node, RF=1).
   # See docs/kafka-kraft.md for the rationale and operational notes.
@@ -124,6 +137,7 @@ services:
       retries: 5
       start_period: 60s
     logging: *default-logging
+    <<: *security-infra
 
   # Kafka JMX exporter sidecar — exposes broker JMX MBeans as Prometheus metrics.
   # Scrape target: Prometheus (or curl http://localhost:9101/metrics).
@@ -158,6 +172,7 @@ services:
       retries: 3
       start_period: 30s
     logging: *default-logging
+    <<: *security-infra
 
   # ClickHouse — schema SQL trong docker-entrypoint-initdb.d chay tu dong lan dau.
   # Volume reuse (restart) khong chay lai init SQL; dung npm run db:migrate:ch de apply thu cong.
@@ -191,6 +206,7 @@ services:
       retries: 10
       start_period: 30s
     logging: *default-logging
+    <<: *security-infra
 
   # TimescaleDB — PostgreSQL with TimescaleDB extension.
   timescaledb:
@@ -219,6 +235,7 @@ services:
       retries: 5
       start_period: 30s
     logging: *default-logging
+    <<: *security-infra
 
 networks:
   crypto-trading-network:

@@ -4,7 +4,9 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { JwtService } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { APP_GUARD } from '@nestjs/core';
 import type { NextFunction, Request, Response } from 'express';
 import { ApplicationBusModule } from './common/application-bus/application-bus.module';
 import { BullBoardModule } from './common/bull-board/bull-board.module';
@@ -84,6 +86,14 @@ class BullBoardAuthMiddleware {
   imports: [
     EventEmitterModule.forRoot({ wildcard: true, delimiter: '.' }),
     ScheduleModule.forRoot(), // enables @Cron / @Interval decorators
+    // Global rate limit: 100 req / minute / IP. Tighten via env if needed.
+    // Skipped on health endpoints via @SkipThrottle() decorator (see HealthController).
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60_000,
+        limit: 100,
+      },
+    ]),
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: nestEnvFilePaths(),
@@ -141,6 +151,11 @@ class BullBoardAuthMiddleware {
     TreasuryE2EConfigModule,
     SystemConfigModule,
     MetadataModule,
+  ],
+  providers: [
+    // Global rate-limit guard — applies ThrottlerModule config above to every route.
+    // Per-endpoint overrides via @Throttle({ default: { limit, ttl } }).
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
 export class AppModule implements NestModule {

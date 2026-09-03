@@ -1,6 +1,8 @@
 import { Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { IoAdapter } from '@nestjs/platform-socket.io';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { enablePostgresQuestionMarkAdapter } from './common/database/pg-placeholder-adapter';
 import { AllExceptionsFilter } from './common/filters';
@@ -49,10 +51,16 @@ async function bootstrap() {
   setupProcessErrorHandlers();
   enablePostgresQuestionMarkAdapter();
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // Enable WebSocket with Socket.io
   app.useWebSocketAdapter(new IoAdapter(app));
+
+  // Trust the loopback proxy (cloudflared daemon runs on localhost). Required
+  // so rate-limit + audit logs see the real client IP from CF-Connecting-IP
+  // when deploying behind Cloudflare Tunnel.
+  // `set('trust proxy', ...)` is an Express setting — cast to NestExpressApplication.
+  (app as unknown as NestExpressApplication).set('trust proxy', 'loopback');
 
   // Set global prefix for all routes (exclude PayOS redirect pages)
   app.setGlobalPrefix('api/v1', {
@@ -62,8 +70,45 @@ async function bootstrap() {
     ],
   });
 
-  // Enable CORS
-  app.enableCors();
+  // Security: helmet adds standard HTTP security headers (X-Frame-Options,
+  // X-Content-Type-Options, Strict-Transport-Security, etc.). CSP disabled
+  // because Swagger UI + Socket.IO need inline scripts/styles.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginEmbedderPolicy: false,
+      // Allow Cloudflare Access + Cloudflare Tunnel to set headers via proxies
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    }),
+  );
+
+  // Trust the loopback proxy (cloudflared daemon runs on localhost). Required
+  // so rate-limit + audit logs see the real client IP from CF-Connecting-IP
+  // when deploying behind Cloudflare Tunnel.
+  app.set('trust proxy', 'loopback');
+
+  // Enable CORS — restrict origin via CORS_ORIGIN env (comma-separated).
+  // KHONG dung `*` khi deploy production-like — set domain that qua Cloudflare.
+  const rawOrigins = process.env.CORS_ORIGIN || 'http://localhost:3000';
+  const allowedOrigins = rawOrigins
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  app.enableCors({
+    origin: allowedOrigins,
+    credentials: process.env.CORS_CREDENTIALS !== 'false',
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Accept',
+      'X-Requested-With',
+      'X-Request-Id',
+      'Idempotency-Key',
+    ],
+    exposedHeaders: ['X-Request-Id', 'X-RateLimit-Remaining'],
+    maxAge: 86400,
+  });
 
   // Resolve i18n service and validate the catalog at boot so missing
   // translations fail fast instead of rendering English-only at runtime.

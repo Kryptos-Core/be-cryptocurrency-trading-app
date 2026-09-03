@@ -3,6 +3,7 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { HealthIndicatorResult } from '@nestjs/terminus';
 import { HealthCheck, HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus';
 import { InjectDataSource } from '@nestjs/typeorm';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { DataSource } from 'typeorm';
 import { Public } from '@/common/decorators';
 import { OutboxAdminService } from '@/common/outbox/outbox-admin.service';
@@ -13,6 +14,7 @@ import { GoRolloutReadinessService } from '@/modules/trading/services/go-rollout
 import { PublicWsPayloadParityService } from '@/modules/trading/services/public-ws-payload-parity.service';
 
 @ApiTags('health')
+@SkipThrottle() // health checks must always respond even under load
 @Controller('health')
 export class HealthController {
   constructor(
