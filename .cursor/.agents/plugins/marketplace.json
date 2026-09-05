@@ -1,14 +1,15 @@
 {
   "name": "ecc",
   "interface": {
-    "displayName": "Everything Claude Code"
+    "displayName": "ECC"
   },
   "plugins": [
     {
       "name": "ecc",
+      "version": "2.2.1",
       "source": {
         "source": "local",
-        "path": "../.."
+        "path": "./"
       },
       "policy": {
         "installation": "AVAILABLE",

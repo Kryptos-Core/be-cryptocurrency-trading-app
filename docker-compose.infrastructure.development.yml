@@ -143,7 +143,7 @@ services:
   # Scrape target: Prometheus (or curl http://localhost:9101/metrics).
   # Config file: ./monitoring/kafka-jmx-exporter.yml (keep cardinality low).
   kafka-jmx-exporter:
-    image: bitnami/jmx-exporter:latest
+    image: bitnami/jmx-exporter:1.1.0
     container_name: crypto-trading-dev-kafka-jmx-exporter
     restart: unless-stopped
     networks:

@@ -176,7 +176,7 @@ services:
   # Scrape target: Prometheus via backend-network (configured in
   # docker-compose.monitoring.prod.yml).
   kafka-jmx-exporter:
-    image: bitnami/jmx-exporter:latest
+    image: bitnami/jmx-exporter:1.1.0
     container_name: crypto-trading-prod-kafka-jmx-exporter
     restart: unless-stopped
     networks:
