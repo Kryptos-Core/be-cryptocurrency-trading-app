@@ -39,11 +39,7 @@ x-security-default: &security-default
   tmpfs:
     - /tmp:size=200M,mode=1777
 
-include:
-  - ./docker-compose.infrastructure.development.yml
-
 services:
-  # Go Services
   market-aggregator:
     build:
       context: ./go-services
@@ -134,4 +130,58 @@ services:
         condition: service_healthy
     networks:
       - crypto-trading-network
+    <<: *security-default
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+      target: production
+    container_name: crypto-app
+    image: crypto-backend:dev
+    restart: unless-stopped
+    env_file:
+      - .env.development
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      CORE_DB_HOST: postgres
+      CORE_DB_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      MARKET_TS_HOST: timescaledb
+      APP_HOSTNAME: ${APP_HOSTNAME:-localhost}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8081}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      SWAGGER_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8081:3000"
+    volumes:
+      - ./firebase-service-account.json:/app/firebase-service-account.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    networks:
+      - crypto-trading-network
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1536M
+        reservations:
+          cpus: "0.3"
+          memory: 384M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
     <<: *security-default

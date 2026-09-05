@@ -1,7 +1,23 @@
 # Deploy Crypto Trading BE — VPS Development
 
+> **Status: ✅ DEPLOYED & RUNNING**
+> **Date: 2026-09-04**
+> **VPS: Ubuntu 24.04 LTS | Domain: maxnoah.io.vn**
+> 
 > Hướng dẫn deploy `be-cryptocurrency-trading-app` lên VPS Cloud với Cloudflare Tunnel + Access.
-> Đọc kỹ `d:\Sources\VPS-DEV-PLAN.md` trước khi thực hiện.
+> Đọc kỹ `/opt/VPS-DEV-PLAN.md` và `/opt/DEPLOYMENT-PROGRESS.md` để biết chi tiết.
+
+---
+
+## ✅ Deployment Status
+
+| Component | Status | URL/Port |
+|-----------|--------|----------|
+| NestJS Backend | ✅ Running | `https://api-kryptos-core.maxnoah.io.vn` |
+| Postgres 16 | ✅ Running | `127.0.0.1:15432` (SSH tunnel only) |
+| Redis 7 | ✅ Running | `127.0.0.1:16379` (SSH tunnel only) |
+| Cloudflare Tunnel | ✅ Running | systemd service active |
+| Health Check | ✅ Pass | `GET /api/v1/health` returns 200 |
 
 ---
 

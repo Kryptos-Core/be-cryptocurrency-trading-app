@@ -39,7 +39,7 @@ COPY --from=builder --chown=nestjs:nodejs /app/src ./src
 # Compile TypeScript files used at runtime outside webpack bundle without replacing bundled app dist
 RUN npm install --no-save typescript && \
     cp -R src/seed/data /tmp/seed-data && \
-    npx tsc --project tsconfig.json --outDir /tmp/compiled && \
+    npx tsc --project tsconfig.prod-runtime.json --outDir /tmp/compiled && \
     rm -rf src && \
     cp -R /tmp/compiled ./src && \
     mkdir -p src/seed/data && \
