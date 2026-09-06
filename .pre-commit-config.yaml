@@ -1,0 +1,29 @@
+# pre-commit configuration for kryptos-core
+# Install: pip install pre-commit && pre-commit install
+# Run manually: pre-commit run --all-files
+
+repos:
+  # ─── Secret scanning (CRITICAL) ────────────────────────────────────────────
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.0
+    hooks:
+      - id: gitleaks
+        name: gitleaks (secrets detection)
+        # Run on staged + unstaged, fail the commit if anything found
+        args: ["--redact", "--verbose"]
+        stages: [pre-commit, commit-msg]
+
+  # ─── Code quality ──────────────────────────────────────────────────────────
+  - repo: https://github.com/biomejs/pre-commit
+    rev: v1.9.4
+    hooks:
+      - id: biome-check
+        # Only run on staged files for speed
+        files: \.(ts|js|tsx|jsx|json)$
+        stages: [pre-commit]
+
+# ─── Global settings ────────────────────────────────────────────────────────
+default_stages: [pre-commit]
+fail_fast: false
+minimum_pre_commit_version: "3.5.0"
+skip: []

@@ -19,9 +19,6 @@ gcp-credentials.json
 *.tsbuildinfo
 tsconfig.tsbuildinfo
 
-# Local helper scripts that must not be committed (contain generated hashes)
-gen_hash2.js
-
 # Local seed users (copy from src/seed/data/users.json.example)
 src/seed/data/users.json
 

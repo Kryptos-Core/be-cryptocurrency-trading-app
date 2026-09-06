@@ -1,0 +1,157 @@
+# gitleaks config — Kryptos Core backend
+# Doc: https://github.com/gitleaks/gitleaks
+
+title = "kryptos-core secrets protection"
+
+# Block all inline allowlists by default.
+[allowlist]
+  paths = [
+    '''.env.development.example''',
+    '''SECURITY_INCIDENT_RUNBOOK.md''',
+    '''docs/security/.*''',
+    '''.*\.test\.ts''',
+    '''.*\.spec\.ts''',
+    '''.*/test/.*''',
+  ]
+
+# ─── CRITICAL — Blockchain ────────────────────────────────────────────────────
+
+[[rules]]
+id = "ethereum-private-key"
+description = "Ethereum private key (0x + 64 hex)"
+regex = '''\b0x[a-fA-F0-9]{64}\b'''
+tags = ["blockchain", "crypto", "critical"]
+
+[[rules]]
+id = "tron-private-key"
+description = "TRON private key (64 hex chars, no 0x prefix)"
+regex = '''\b[a-fA-F0-9]{64}\b'''
+tags = ["blockchain", "crypto", "critical"]
+
+[[rules]]
+id = "tron-grid-api-key"
+description = "TronGrid API key"
+regex = '''(?i)tron.?grid.{0,40}api.{0,5}key.{0,5}[=:]?\s*[a-zA-Z0-9-]{20,80}'''
+tags = ["blockchain", "tron", "high"]
+
+[[rules]]
+id = "binance-private-key-or-secret"
+description = "Binance API secret"
+regex = '''(?i)(BINANCE_)?(TESTNET_)?(API_)?(SECRET|PRIVATE)[ _]?KEY[ _]?=[ _]?[a-zA-Z0-9]{30,80}'''
+tags = ["exchange", "binance", "critical"]
+
+# ─── CRITICAL — Cloud ─────────────────────────────────────────────────────────
+
+[[rules]]
+id = "firebase-private-key"
+description = "Firebase / GCP service account private key block"
+regex = '''-----BEGIN PRIVATE KEY-----'''
+tags = ["gcp", "firebase", "critical"]
+
+[[rules]]
+id = "gcp-service-account-email"
+description = "GCP service account email"
+regex = '''[\w.-]+@[\w.-]+\.iam\.gserviceaccount\.com'''
+tags = ["gcp", "high"]
+
+[[rules]]
+id = "aws-access-key"
+description = "AWS access key"
+regex = '''AKIA[0-9A-Z]{16}'''
+tags = ["aws", "critical"]
+
+[[rules]]
+id = "aws-secret-key"
+description = "AWS secret access key (paired with AKIA)"
+regex = '''(?i)aws.{0,20}(secret|sk).{0,5}[=:'"]\s*[A-Za-z0-9/+=]{40}'''
+tags = ["aws", "critical"]
+
+[[rules]]
+id = "azure-storage-key"
+description = "Azure storage account key"
+regex = '''(?i)DefaultEndpointsProtocol=https;AccountName=[^;]+;AccountKey=[A-Za-z0-9+/=]{86,}'''
+tags = ["azure", "critical"]
+
+# ─── HIGH — Payments / Cloudinary ────────────────────────────────────────────
+
+[[rules]]
+id = "payos-api-key"
+description = "PayOS API key"
+regex = '''(?i)PAYOS_(API_)?KEY\s*=\s*[a-z0-9-]{8,40}'''
+tags = ["payments", "high"]
+
+[[rules]]
+id = "payos-checksum-key"
+description = "PayOS checksum key"
+regex = '''(?i)PAYOS_CHECKSUM_KEY\s*=\s*[a-f0-9]{32,64}'''
+tags = ["payments", "high"]
+
+[[rules]]
+id = "cloudinary-api-secret"
+description = "Cloudinary API secret"
+regex = '''(?i)(CLOUDINARY_)?API_?SECRET\s*=\s*[A-Za-z0-9_-]{20,40}'''
+tags = ["cdn", "cloudinary", "high"]
+
+[[rules]]
+id = "stripe-api-key"
+description = "Stripe API key"
+regex = '''(?i)(sk|pk|rk)_(test|live)_[a-zA-Z0-9]{20,}'''
+tags = ["payments", "stripe", "critical"]
+
+# ─── HIGH — Auth / Mail ──────────────────────────────────────────────────────
+
+[[rules]]
+id = "jwt-secret-in-env"
+description = "JWT secret set to non-empty value in .env"
+regex = '''(?i)JWT_SECRET\s*=\s*[A-Za-z0-9_\-./+=]{16,}'''
+tags = ["auth", "jwt", "critical"]
+
+[[rules]]
+id = "wallet-encryption-key"
+description = "Wallet / Binance credentials / seed data encryption key"
+regex = '''(?i)(WALLET|BINANCE_CREDENTIALS|SEED_DATA)_ENCRYPTION_KEY\s*=\s*[a-f0-9]{64}'''
+tags = ["crypto", "encryption", "critical"]
+
+[[rules]]
+id = "smtp-password"
+description = "SMTP password"
+regex = '''(?i)SMTP_PASS(WORD)?\s*=\s*[^\s]{8,}'''
+tags = ["mail", "high"]
+
+[[rules]]
+id = "gmail-app-password"
+description = "Gmail app password (16 chars without spaces)"
+regex = '''(?i)(smtp\.|mail\.)gmail\.com.{0,40}(password|pass)\s*[:=]\s*[a-z]{4}\s*[a-z]{4}\s*[a-z]{4}\s*[a-z]{4}'''
+tags = ["mail", "gmail", "high"]
+
+# ─── MEDIUM — VCS / Dev ──────────────────────────────────────────────────────
+
+[[rules]]
+id = "github-pat"
+description = "GitHub Personal Access Token"
+regex = '''ghp_[a-zA-Z0-9]{36}'''
+tags = ["github", "medium"]
+
+[[rules]]
+id = "github-fine-grained-pat"
+description = "GitHub fine-grained PAT"
+regex = '''github_pat_[a-zA-Z0-9_]{82}'''
+tags = ["github", "medium"]
+
+[[rules]]
+id = "github-oauth"
+description = "GitHub OAuth token"
+regex = '''gho_[a-zA-Z0-9]{36}'''
+tags = ["github", "medium"]
+
+[[rules]]
+id = "npm-token"
+description = "NPM auth token"
+regex = '''npm_[a-zA-Z0-9]{36}'''
+tags = ["npm", "medium"]
+
+[[rules]]
+id = "private-key-block"
+description = "Generic PEM private key block"
+regex = '''-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY( BLOCK)?-----'''
+tags = ["generic", "critical"]
