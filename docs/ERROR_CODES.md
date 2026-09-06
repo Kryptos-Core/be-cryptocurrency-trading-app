@@ -1,5 +1,7 @@
 # Error Codes Registry (BE → FE contract)
 
+> Last reviewed: 2026-09-07 — verified against `src/common/errors/error-codes.enum.ts`, `src/common/i18n/messages.ts`, `src/common/errors/error-descriptors.ts`.
+
 This is the **canonical list of stable error codes** the NestJS backend emits via
 `AppException`. Each code identifies an error category independent of any
 human-language rendering.
@@ -11,6 +13,7 @@ the mapping is `lib/core/utils/api_error_localizer.dart`.
 
 Source of truth: [`src/common/errors/error-codes.enum.ts`](../src/common/errors/error-codes.enum.ts)
 Messages: [`src/common/i18n/messages.ts`](../src/common/i18n/messages.ts)
+Descriptors (optional): [`src/common/errors/error-descriptors.ts`](../src/common/errors/error-descriptors.ts)
 
 ## How to add a new code
 
@@ -180,3 +183,28 @@ Only user-facing API responses are translated. Server console and operation logs
 | `NOTIFICATION_DELIVERY_FAILED` | 503 | notifications | push fail |
 | `FCM_NOT_CONFIGURED` | 503 | notifications | FCM not set |
 | `TRON_SEND_FAILED` | 400 | wallets | tron send fail |
+
+## Tổng kết
+
+- Tổng số code ổn định: **117** (last reviewed 2026-09-07).
+- Phân bổ domain: generic (9), auth/users (22), withdrawals/wallets (16), blockchain (11), treasury (28), orders (15), markets (3), currencies (3), market-maker (6), system-config/authz (7), deposits (6), encryption/infra (7), notifications (3), tron (1).
+- Mỗi code mới phải kèm message `en` + `vi` trong `messages.ts` trước khi merge.
+- FE đối chiếu ARB key `apiError<PascalCase>` ↔ switch trong `api_error_localizer.dart`.
+
+## Các code dự kiến thêm (2026-Q3-Q4)
+
+Các code sau được nhắc trong code path nhưng chưa thấy trong enum hiện tại — sẽ bổ sung khi cần:
+
+| Code (planned) | HTTP | Domain | Use case |
+|---|---|---|---|
+| `AI_RATE_LIMIT_EXCEEDED` | 429 | ai-assistant | per-user rate limit hit |
+| `AI_DAILY_BUDGET_EXCEEDED` | 429 | ai-assistant | per-user daily token budget exceeded |
+| `AI_PROVIDER_UNAVAILABLE` | 503 | ai-assistant | Vilao LLM down |
+| `AI_PROVIDER_TIMEOUT` | 504 | ai-assistant | Vilao LLM timeout |
+| `AI_INVALID_PROMPT` | 400 | ai-assistant | prompt validation fail |
+| `AI_CONVERSATION_NOT_FOUND` | 404 | ai-assistant | unknown conversation |
+| `TREASURY_E2E_CONFIG_NOT_FOUND` | 404 | treasury-e2e-config | DB query miss |
+| `TREASURY_E2E_CONFIG_ARCHIVED` | 400 | treasury-e2e-config | cannot edit archived config |
+| `TREASURY_E2E_CONFIG_DUPLICATE_ACTIVE` | 409 | treasury-e2e-config | multiple ACTIVE for env |
+| `DEPOSIT_WATCHER_CURSOR_STALE` | 409 | blockchain/deposit-watcher | cursor behind too far |
+| `FRAUD_RISK_FLAGGED` | 403 | system-config | user flagged, ops must review |

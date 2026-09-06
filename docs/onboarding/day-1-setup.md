@@ -1,6 +1,8 @@
 # Onboarding NestJS Backend — Ngày 1
 
-> Last reviewed: 2026-09-06 — verified against `package.json`, `docker-compose.yml`, `docker-compose.infrastructure.yml`, `src/modules/`.
+> Last reviewed: 2026-09-07 — verified against `package.json`, `docker-compose.yml`, `docker-compose.infrastructure.yml`, `src/modules/`, `src/ai-assistant/`, `src/treasury-e2e-config/`, `src/system-config/`, `src/blockchain/deposit-watcher/`.
+
+> **Bổ sung 2026-09-07:** Sau khi các module `ai-assistant`, `treasury-e2e-config`, `system-config`, `blockchain/deposit-watcher` được onboard, xem thêm [bounded-contexts.md](bounded-contexts.md) cho overview 28 modules.
 
 ## 1. Prerequisites
 

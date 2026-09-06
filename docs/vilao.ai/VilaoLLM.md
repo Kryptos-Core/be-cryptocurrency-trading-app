@@ -1,5 +1,7 @@
 # Vilao AI — LLM API Documentation
 
+> Last reviewed: 2026-09-07 — verified against `docs/vilao.ai/VilaoPAT.md`, `src/ai-assistant/`, `.env.development.example`. Sau sự cố secret leak 2026-09-07, `VILAO_API_KEY` chỉ lấy từ GCP Secret Manager, không bao giờ từ `.env` plaintext.
+
 ## API Key
 
 Đặt trong biến môi trường `VILAO_API_KEY` (xem `.env.example`). **Không commit key vào repo** — mọi key phát hiện trong git history phải được rotate ngay trên console.

@@ -1,5 +1,7 @@
 # WalletConnect & Reown — đăng nhập và liên kết ví
 
+> Last reviewed: 2026-09-07 — verified against `src/modules/blockchain/wallet-connect/`, `src/modules/auth/`, `.env.development.example`.
+
 Tài liệu mô tả WalletConnect v2 / Reown cho **API NestJS**: route REST, SignClient, relay, biến môi trường **backend**. Phía ứng dụng khách (Reown AppKit, poll status, v.v.) có `.env` và mã nguồn riêng — không mô tả chi tiết trong tệp này. Mọi route REST dưới prefix **`/api/v1`**.
 
 ---

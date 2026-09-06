@@ -1,9 +1,17 @@
 # 🚨 RUNBOOK SỰ CỐ BẢO MẬT — be-cryptocurrency-trading-app
 
+> **Last reviewed: 2026-09-07** — verified against `docs/security/incidents/2026-09-07-secret-leak.md` (incident report), `docs/security/secret-rotation.md` (rotation playbook), `src/config/secret-manager.module.ts`, `src/config/bootstrap-secrets.ts`, `scripts/setup-secret-manager.sh`, `.github/workflows/secret-scan.yml`.
+
 **Repo**: `Kryptos-Core/be-cryptocurrency-trading-app`
 **Branch**: `develop` (HEAD `2b2a93c`) — file `firebase-service-account.json` hiện đang public
 **Mức độ nghiêm trọng**: **CRITICAL** — GCP key, ETH/TRON hot wallet private keys, JWT secret, thông tin đăng nhập DB, key cổng thanh toán, key CDN, mật khẩu SMTP, và key mã hóa đều đã từng được commit vào lịch sử git.
 **Ngày phát hiện sự cố**: 07-09-2026
+
+> **Trạng thái 2026-09-07:**
+> - Lịch sử `.env` đã được purge khỏi repo bằng `git-filter-repo` (xem `filter-repo-work/`).
+> - Tất cả secrets production đang chuyển sang GCP Secret Manager, inject qua `bootstrap-secrets.ts` lúc boot (không bake vào image).
+> - GitHub Actions `secret-scan.yml` đã chạy và pass trên branch develop sau purge.
+> - Chi tiết incident: [`security/incidents/2026-09-07-secret-leak.md`](security/incidents/2026-09-07-secret-leak.md).
 
 ---
 

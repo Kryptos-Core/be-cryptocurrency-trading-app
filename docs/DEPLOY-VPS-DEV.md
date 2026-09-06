@@ -1,11 +1,13 @@
 # Deploy Crypto Trading BE — VPS Development
 
+> **Last reviewed: 2026-09-07**
 > **Status: ✅ DEPLOYED & RUNNING**
-> **Date: 2026-09-04**
 > **VPS: Ubuntu 24.04 LTS | Domain: maxnoah.io.vn**
-> 
+
 > Hướng dẫn deploy `be-cryptocurrency-trading-app` lên VPS Cloud với Cloudflare Tunnel + Access.
 > Đọc kỹ `/opt/VPS-DEV-PLAN.md` và `/opt/DEPLOYMENT-PROGRESS.md` để biết chi tiết.
+
+> **⚠️ Secret hygiene (2026-09-07):** Sau sự cố secret leak, KHÔNG bake secrets thẳng vào image. Tất cả secrets phải đến từ GCP Secret Manager (`SECRET_MANAGER_PROJECT_ID`), inject qua `bootstrap-secrets.ts` + `secret-manager.module.ts`. Xem [`security/incidents/2026-09-07-secret-leak.md`](security/incidents/2026-09-07-secret-leak.md) và [`security/secret-rotation.md`](security/secret-rotation.md) trước khi rotate.
 
 ---
 
@@ -18,6 +20,11 @@
 | Redis 7 | ✅ Running | `127.0.0.1:16379` (SSH tunnel only) |
 | Cloudflare Tunnel | ✅ Running | systemd service active |
 | Health Check | ✅ Pass | `GET /api/v1/health` returns 200 |
+| Bull Board UI | ✅ Running | `/admin/queues` (admin JWT only) |
+| Secret Manager | ✅ Wired | GCP Secret Manager via `bootstrap-secrets.ts` |
+| AI Assistant (Vilao LLM) | ✅ Wired | rate-limit + daily budget Redis guard |
+| Treasury E2E config | ✅ DB-first | ACTIVE row per env, runtime override |
+| System Config runtime | ✅ DB+Redis | hot-reload qua pub/sub |
 
 ---
 
@@ -43,6 +50,13 @@
 ---
 
 ## 2. Secrets cần rotate TRƯỚC khi deploy
+
+> **Quy trình mới (sau sự cố 2026-09-07):**
+>
+> 1. KHÔNG paste thẳng secret vào `.env.development` và commit. Repo đã purge `.env.development` khỏi git history bằng `git-filter-repo`.
+> 2. Secrets được lưu trong GCP Secret Manager dưới project `SECRET_MANAGER_PROJECT_ID`. App pull lúc boot qua `bootstrap-secrets.ts`.
+> 3. Local dev có thể dùng `secret-manager-bootstrap.sh` (xem `scripts/setup-secret-manager.sh`) để fetch xuống `/run/secrets/*.env` rồi mount vào container.
+> 4. Sau khi boot, chạy `npm run audit:config` để verify env thực tế khớp với `env.validation.ts`.
 
 Lưu các giá trị mới vào `1Password/KeePass`. **KHÔNG commit lên git.**
 
@@ -383,11 +397,21 @@ sudo docker compose --env-file .env.development \
 
 # 6. Verify
 curl -fsS http://127.0.0.1:8081/api/v1/health
+
+# 7. Verify env khớp schema (sau khi rotate secrets)
+sudo docker compose --env-file .env.development \
+  -f docker-compose.development.yml \
+  exec app npm run audit:config
+
+# 8. Verify các module mới khởi động OK
+sudo docker compose -f docker-compose.development.yml logs --tail=200 app | grep -E '(ai-assistant|treasury-e2e|system-config|outbox-relay|deposit-watcher)'
 ```
 
 ---
 
 ## 9. Build Flutter Web + APK
+
+> **Lưu ý 2026-09-07:** FE build phải có `--dart-define=AI_HELP_DESK_ENABLED=true` để bật widget AI Assistant trong app. Nếu `VILAO_API_KEY` không có, FE tự ẩn widget.
 
 ### 9.1. Build trên máy local (Windows)
 
@@ -402,7 +426,8 @@ flutter build web --release `
   --dart-define=ENV=production `
   --dart-define=ONCHAIN_OPERATOR_MODE=sandbox `
   --dart-define=ABOUT_URL=https://apk.kryptos-demo.dev/about `
-  --dart-define=APP_NAME="Kryptos Core (Dev)"
+  --dart-define=APP_NAME="Kryptos Core (Dev)" `
+  --dart-define=AI_HELP_DESK_ENABLED=true
 
 # APK build (optional)
 flutter build apk --release `

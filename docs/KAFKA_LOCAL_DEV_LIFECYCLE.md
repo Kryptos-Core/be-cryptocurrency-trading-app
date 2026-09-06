@@ -1,6 +1,8 @@
 # Kafka trong `be-cryptocurrency-trading-app` — Logic hiện tại & vòng đời local dev
 
-> Last reviewed: 2026-08-16 — verified against `docker-compose.infrastructure.development.yml`, `docker-compose.development.yml`, `scripts/docker/cleanup-kafka-volumes.{ps1,sh,js}`, `src/common/outbox/{outbox.module,kafka-outbox-event-publisher,kafka-outbox-dlq-publisher,kafka-producer-circuit-breaker,outbox-relay}.ts`, `src/common/kafka/{kafka.module,kafka-consumer-runner}.ts`, `.env.development.example`, `package.json`.
+> Last reviewed: 2026-09-07 — verified against `docker-compose.infrastructure.development.yml`, `docker-compose.development.yml`, `scripts/docker/cleanup-kafka-volumes.{ps1,sh,js}`, `src/common/outbox/{outbox.module,kafka-outbox-event-publisher,kafka-outbox-dlq-publisher,kafka-producer-circuit-breaker,outbox-relay}.ts`, `src/common/kafka/{kafka.module,kafka-consumer-runner}.ts`, `.env.development.example`, `package.json`.
+>
+> **2026-09-07 addendum:** Bounded DLQ retry counter đã tăng visibility — `outbox:dlq:{eventType}` Redis key INCR mỗi fail, surfaced vào ops dashboard. Idempotent producer + `acks=-1, maxInFlight=1` vẫn là default.
 >
 > **2026-08-16 update (a):** Zookeeper đã được thay bằng **KRaft combined mode** trong tất cả compose. Xem [`docs/kafka-kraft.md`](kafka-kraft.md) cho chi tiết.
 > **2026-08-16 update (b):** Idempotent producer (`idempotent=true, acks=-1, maxInFlight=1`) + bounded DLQ retry (`EVENT_OUTBOX_DLQ_MAX_RETRIES=3`) đã bật mặc định. Xem [`docs/kafka-kraft.md#9`](kafka-kraft.md#9-idempotent-producer--bounded-dlq-retry).

@@ -1,5 +1,7 @@
 # Ubiquitous language (trading)
 
+> Last reviewed: 2026-09-07 — verified against `bounded-contexts.md`, `src/modules/`.
+
 | Term | Meaning |
 |------|---------|
 | Market pair | Tradable pair base/quote (e.g. BTC/USDT) |

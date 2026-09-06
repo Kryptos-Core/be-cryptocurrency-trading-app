@@ -1,5 +1,7 @@
 # Hướng dẫn Seed Users vào Production Database (VPS)
 
+> **Last reviewed: 2026-09-07** — verified against `src/seed/`, `src/migrations/*Seed*.ts`, `scripts/gen_hash*.js`. Sau sự cố secret leak 2026-09-07, các helper script tạm thời không commit plaintext password; chỉ seed qua encrypted `users.json.enc` + `SEED_DATA_ENCRYPTION_KEY`.
+
 > **Phạm vi:** Seed dữ liệu người dùng từ file `users.json` (mã hoá AES-256-GCM) vào database PostgreSQL production trên VPS.
 >
 > **Bảo mật:** Mật khẩu plaintext không bao giờ được commit; toàn bộ seed file được mã hoá trước khi deploy.

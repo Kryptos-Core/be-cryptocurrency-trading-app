@@ -1,5 +1,7 @@
 # Kiểm kê mock data - be-cryptocurrency-trading-app
 
+> Last reviewed: 2026-09-07 — verified against `src/seed/`, `src/seed/data/users.json.example`, `src/seed/run-seed.ts`, `src/seed/seed-users-json.util.ts`, `src/seed/seed-users-path.util.ts`.
+
 ## Phạm vi đánh giá
 
 Tài liệu này kiểm kê các nguồn dữ liệu giả/mô phỏng trong backend, gồm:

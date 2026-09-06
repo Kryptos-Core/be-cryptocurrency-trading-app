@@ -1,6 +1,10 @@
 # Hướng dẫn vận hành kho bạc hàng ngày (Treasury Daily Runbook - Phát triển)
 
+> Last reviewed: 2026-09-07 — verified against `src/treasury/`, `src/treasury-e2e-config/`, `scripts/treasury-e2e.env.example`, `package.json`.
+
 Chạy mọi lệnh `npm run treasury:*` từ thư mục **`be-cryptocurrency-trading-app`** (backend đã cài `npm install`).
+
+> **Lưu ý 2026-09-07:** Cấu hình E2E ưu tiên đọc từ DB (`treasury_e2e_configs` table, status `ACTIVE` theo env); `scripts/treasury-e2e.env` chỉ còn fallback dev. Xem [`TREASURY_E2E_CONFIG_DB_UI_PLAN.md`](TREASURY_E2E_CONFIG_DB_UI_PLAN.md).
 
 Hướng dẫn này được sử dụng để củng cố quy trình nạp/rút coin trên mạng thử nghiệm (testnet), tuân theo các nguyên tắc:
 - Backend (BE) quản lý trạng thái tài chính.

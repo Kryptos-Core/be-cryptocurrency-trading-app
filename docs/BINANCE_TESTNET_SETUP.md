@@ -1,5 +1,7 @@
 # Cấu hình Binance Testnet - Dự án hiện tại
 
+> Last reviewed: 2026-09-07 — verified against `src/modules/binance-rest/`, `.env.development.example`.
+
 ## 1. Các biến môi trường cần thiết cho testnet
 
 Thiết lập trong file `.env.development` (hoặc `.env.<NODE_ENV>` tương ứng):

@@ -1,8 +1,8 @@
 # Thuật toán & Pattern quan trọng — Trạng thái hiện tại & Kế hoạch
 
-> Last reviewed: 2026-09-06 — verified against `src/modules/matching/`, `src/modules/orders/`, `src/modules/wallets/`, `src/modules/treasury/`, `src/common/`, `src/modules/trading/`, `fe-cryptocurrency-trading-app/lib/core/services/`.
+> Last reviewed: 2026-09-07 — verified against `src/modules/matching/`, `src/modules/orders/`, `src/modules/wallets/`, `src/modules/treasury/`, `src/modules/treasury-e2e-config/`, `src/modules/ai-assistant/`, `src/modules/system-config/`, `src/modules/blockchain/deposit-watcher/`, `src/common/`, `src/modules/trading/`, `fe-cryptocurrency-trading-app/lib/core/services/`.
 >
-> **Verification 2026-09-06**: Go services (`go-services/`) đã được gỡ khỏi repo; tất cả matching algorithms giờ chỉ chạy trong TS (`src/modules/matching/`). Các implementation đã được verify:
+> **Verification 2026-09-07**: Go services (`go-services/`) đã được gỡ khỏi repo; tất cả matching algorithms giờ chỉ chạy trong TS (`src/modules/matching/`). Các implementation đã được verify:
 > - ✅ Price-Time Priority (TS): `src/modules/matching/domain/services/strategies/price-time-priority.strategy.ts`
 > - ✅ Market Order Strategy: `src/modules/matching/domain/services/strategies/market-order.strategy.ts`
 > - ✅ Order Book: `src/modules/matching/domain/services/orderbook/order-book.service.ts`

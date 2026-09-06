@@ -1,5 +1,7 @@
 # Hồ sơ người dùng, Avatar (Cloudinary) và Duyệt thay đổi bảo mật
 
+> Last reviewed: 2026-09-07 — verified against `src/modules/users/`, `src/modules/cloudinary/`, `src/common/authz/rbac-policy.ts`.
+
 ## Tổng quan
 
 - **Profile cơ bản** (first name, last name): người dùng tự cập nhật ngay, không cần duyệt.

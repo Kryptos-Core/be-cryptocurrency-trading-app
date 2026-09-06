@@ -1,5 +1,7 @@
 # Quyết định tầng Data Access (Repository + ORM + Raw SQL)
 
+> Last reviewed: 2026-09-07 — verified against `src/common/repositories/base.repository.ts`, `src/modules/**/repositories/`, `src/common/types/transaction-context.ts`.
+
 Tài liệu này mô tả **khi nào** dùng `BaseRepository`, **repository tùy biến**, hoặc **Service inject `DataSource` trực tiếp** trong backend NestJS + TypeORM. Mục tiêu: tách **business orchestration** (Service) khỏi **persistence** (Repository), đồng thời giữ **KISS** — không ép một pattern cho mọi file.
 
 **Xem thêm API cụ thể của `BaseRepository`:** [BASE_REPOSITORY_USAGE.md](./BASE_REPOSITORY_USAGE.md).

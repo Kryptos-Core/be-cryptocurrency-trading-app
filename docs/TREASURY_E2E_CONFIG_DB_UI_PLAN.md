@@ -1,5 +1,7 @@
 # Treasury E2E Config DB + UI Plan — Status Update
 
+> Last reviewed: 2026-09-07 — verified against `src/treasury-e2e-config/`, `src/migrations/*TreasuryE2eConfig*.ts`, `fe-cryptocurrency-trading-app/lib/features/admin/treasury_e2e_config/`.
+
 Cập nhật: 2026-04-27
 Trạng thái tổng thể: **Done for core rollout**
 

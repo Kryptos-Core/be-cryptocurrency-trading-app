@@ -1,6 +1,17 @@
 # Migration Checklist
 
+> Last reviewed: 2026-09-07
+
 Checklist cực ngắn để bring up production stack trên server mới theo trạng thái final đã harden.
+
+## 0) Secret hygiene (BẮT BUỘC sau sự cố 2026-09-07)
+
+> Tham chiếu: [`security/incidents/2026-09-07-secret-leak.md`](security/incidents/2026-09-07-secret-leak.md) và [`security/secret-rotation.md`](security/secret-rotation.md).
+
+- Trước khi deploy, đảm bảo `.env.prod` KHÔNG nằm trong git history (đã purge bằng `git-filter-repo`).
+- Tất cả secrets production phải đến từ GCP Secret Manager (`SECRET_MANAGER_PROJECT_ID`), inject qua `bootstrap-secrets.ts` + `secret-manager.module.ts`. Không bake env thẳng vào image.
+- Sau khi bring-up, chạy `npm run audit:config` để verify env thực tế khớp với `env.validation.ts`.
+- Verify `.gitignore` chứa `.env`, `.env.*`, `.env.prod` trước khi commit bất kỳ file config nào.
 
 ## 1) Vào repo
 
@@ -14,10 +25,8 @@ cd /home/ubuntu/be-cryptocurrency-trading-app
 - `BIND_HOST=127.0.0.1`
 - `KAFKA_EXTERNAL_BIND_HOST=0.0.0.0`
 - `APP_HOST=0.0.0.0`
-- `GF_SECURITY_ADMIN_PASSWORD`
-- `TELEGRAM_BOT_TOKEN`
-- `TELEGRAM_CHAT_ID`
-- toàn bộ DB/app secrets production khác
+- `SECRET_MANAGER_PROJECT_ID=<GCP project>`
+- toàn bộ DB/app secrets production khác (rotate mới hoàn toàn, không reuse từ dev)
 
 ## 3) Bring up baseline production stack
 
@@ -68,7 +77,25 @@ Expected:
 ## 9) Final sanity check
 
 - Backend healthy tại `/api/v1/health`
-- Monitoring stack healthy
+- Bull Board UI healthy tại `/admin/queues` (nếu expose)
 - Kafka split đúng: `9092` local / `29092` public
 - DB + infra ports không public ra Internet
 - Nếu Telegram alerts được bật: gửi test alert end-to-end
+- `audit:config` pass (không thiếu env key, không có secret còn hardcode)
+
+## 10) Outbox + Worker state (2026-09-07)
+
+Sau khi migrations xong và app khởi động:
+
+```bash
+# Relay chạy 1 instance (Redis lock) — kiểm tra không có 2 instance cùng drain
+docker logs crypto-app 2>&1 | grep -i 'outbox-relay'
+
+# DLQ counter — nếu tăng liên tục, xem logs để biết bounded-retry policy
+docker logs crypto-app 2>&1 | grep -i 'outbox.dlq'
+
+# Redis pub/sub cho ledger/wallet updates — 1 subscriber per worker
+docker logs crypto-app 2>&1 | grep -i 'pubsub'
+```
+
+Nếu relay không chạy → kiểm tra Redis lock `outbox:relay:lock` đang bị giữ bởi crashed instance: xóa key sau khi verify process đã chết.

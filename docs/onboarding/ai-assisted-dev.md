@@ -1,5 +1,7 @@
 # AI-Assisted Development — NestJS Backend Team
 
+> Last reviewed: 2026-09-07 — verified against `.cursor/rules/`, `.claude/agents/`, `docs/security/incidents/2026-09-07-secret-leak.md`. Bổ sung guideline: không dùng AI agent generate raw secret, không để AI tự động commit, luôn review diff cho `src/modules/{matching,orders,treasury,wallets,ai-assistant,treasury-e2e-config,system-config}/`.
+
 ## Triết lý Vibe Code
 
 AI accelerates, human steers. Đặc biệt trong backend crypto trading — mọi code liên quan đến tiền, lệnh, và blockchain **phải được review kỹ trước khi merge**, bất kể AI hay human viết.

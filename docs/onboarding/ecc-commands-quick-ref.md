@@ -1,5 +1,7 @@
 # ECC Commands Reference — Backend Team
 
+> Last reviewed: 2026-09-07 — verified against `.cursor/commands/`, `.claude/skills/`, `docs/onboarding/ai-assisted-dev.md`.
+
 ## Cursor Slash Commands
 
 | Command | Dùng khi |

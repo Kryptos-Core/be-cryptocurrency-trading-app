@@ -1,5 +1,7 @@
 # Mẫu Base Repository - Cách sử dụng hiện tại
 
+> Last reviewed: 2026-09-07 — verified against `src/common/repositories/base.repository.ts`.
+
 ## Tổng quan
 
 Dự án sử dụng một BaseRepository dùng chung tại `src/common/repositories/base.repository.ts`.

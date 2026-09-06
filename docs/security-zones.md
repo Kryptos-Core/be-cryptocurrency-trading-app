@@ -1,6 +1,8 @@
 # Security Zones — NestJS Backend
 
-> Last reviewed: 2026-07-28 — verified against `src/modules/` (matching, orders, treasury, wallets, blockchain, auth, deposits, migrations, entities, config).
+> Last reviewed: 2026-09-07 — verified against `src/modules/` (matching, orders, treasury, treasury-e2e-config, wallets, blockchain, blockchain/deposit-watcher, auth, ai-assistant, system-config, deposits, migrations, entities, config).
+
+> **Bổ sung 2026-09-07:** `src/modules/treasury-e2e-config/`, `src/modules/ai-assistant/`, `src/modules/system-config/`, `src/modules/blockchain/deposit-watcher/` đã được phân zone. Xem chi tiết bên dưới.
 
 ## Tổng Quan
 
@@ -13,8 +15,12 @@ Backend xử lý giao dịch tài chính thực. Các zone dưới đây có r�
 | `src/modules/matching/` | CRITICAL | Matching engine: Redis Lua lock, STP, circuit breaker, audit trail |
 | `src/modules/orders/` | CRITICAL | Order lifecycle, balance reservation, state machine |
 | `src/modules/treasury/` | CRITICAL | Hot wallet management, sweeping, funding |
+| `src/modules/treasury-e2e-config/` | HIGH | DB-first secret cho E2E runner; RBAC + encryption at rest |
 | `src/modules/wallets/` | HIGH | User balance: available/reserved/locked invariant |
 | `src/modules/blockchain/` | HIGH | Blockchain calls, WalletConnect, private key handling |
+| `src/modules/blockchain/deposit-watcher/` | HIGH | Cursor-based on-chain deposit ingestion; reconcile Postgres read model |
+| `src/modules/ai-assistant/` | HIGH | Vilao LLM integration; rate limit + daily token budget gate |
+| `src/modules/system-config/` | HIGH | DB+Redis runtime config cache; pub/sub invalidate |
 | `src/modules/auth/` | HIGH | JWT, RBAC, 2FA |
 | `src/modules/deposits/` | HIGH | Fiat và crypto deposits, payment webhook |
 | `src/migrations/` | HIGH | Database schema changes — không reversible khi production |
@@ -28,6 +34,7 @@ Backend xử lý giao dịch tài chính thực. Các zone dưới đây có r�
 1. **Risk Assessment** — tạo `docs/risk-<feature>-<date>.md` với:
    - Mô tả thay đổi
    - Edge cases có thể gây lỗi
+   - Cách test deterministic
    - Ảnh hưởng đến tính toàn vẹn dữ liệu
    - Kế hoạch rollback
 

@@ -1,5 +1,7 @@
 # API v2 Documentation
 
+> Last reviewed: 2026-09-07 — verified against `docs/vilao.ai/VilaoLLM.md`. PAT phải rotate theo quy trình trong `docs/security/secret-rotation.md`.
+
 Base URL: `https://vilao.ai`
 
 ## Authentication

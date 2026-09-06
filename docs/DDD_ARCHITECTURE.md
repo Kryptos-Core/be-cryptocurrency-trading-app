@@ -1,5 +1,7 @@
 # Domain-Driven Design (DDD) Architecture Guide
 
+> Last reviewed: 2026-09-07 — verified against `src/modules/`, `bounded-contexts.md`. Bổ sung 4 bounded context mới: `ai-assistant`, `treasury-e2e-config`, `system-config`, `blockchain/deposit-watcher`.
+
 > **Mục tiêu:** Tài liệu này giúp developer hiểu kiến trúc DDD của dự án, biết nên viết code từ đâu và viết như thế nào.
 
 ---
