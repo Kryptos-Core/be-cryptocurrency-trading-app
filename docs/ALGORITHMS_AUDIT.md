@@ -1,10 +1,9 @@
 # Thuật toán & Pattern quan trọng — Trạng thái hiện tại & Kế hoạch
 
-> Last reviewed: 2026-08-11 — verified against `src/modules/matching/`, `src/modules/orders/`, `src/modules/wallets/`, `src/modules/treasury/`, `src/common/`, `src/modules/trading/`, `go-services/`, `fe-cryptocurrency-trading-app/lib/core/services/`.
+> Last reviewed: 2026-09-06 — verified against `src/modules/matching/`, `src/modules/orders/`, `src/modules/wallets/`, `src/modules/treasury/`, `src/common/`, `src/modules/trading/`, `fe-cryptocurrency-trading-app/lib/core/services/`.
 >
-> **Verification 2026-08-11**: Đã xác minh tất cả các file và thư mục được reference trong tài liệu tồn tại trong codebase. Các implementation đã được verify:
+> **Verification 2026-09-06**: Go services (`go-services/`) đã được gỡ khỏi repo; tất cả matching algorithms giờ chỉ chạy trong TS (`src/modules/matching/`). Các implementation đã được verify:
 > - ✅ Price-Time Priority (TS): `src/modules/matching/domain/services/strategies/price-time-priority.strategy.ts`
-> - ✅ Price-Time Priority (Go): `go-services/matching-engine/internal/domain/matching/strategy.go`
 > - ✅ Market Order Strategy: `src/modules/matching/domain/services/strategies/market-order.strategy.ts`
 > - ✅ Order Book: `src/modules/matching/domain/services/orderbook/order-book.service.ts`
 > - ✅ Circuit Breaker: `src/modules/matching/domain/services/circuit-breaker.service.ts`
@@ -64,7 +63,6 @@ Tài liệu này audit **6 nhóm thuật toán/pattern quan trọng** của mộ
 
 - TS: `be-cryptocurrency-trading-app/src/modules/matching/domain/services/strategies/price-time-priority.strategy.ts`
 - TS market variant: `be-cryptocurrency-trading-app/src/modules/matching/domain/services/strategies/market-order.strategy.ts`
-- Go: `be-cryptocurrency-trading-app/go-services/matching-engine/internal/domain/matching/strategy.go`
 
 **Logic hiện tại (TS)**:
 
@@ -440,12 +438,11 @@ flowchart LR
 
 > ⚠️ **Không phải O(log n)** như Red-Black Tree/Skip List. Vì orderbook sandbox thường vài nghìn order/pair nên chấp nhận được, nhưng cần đổi cấu trúc nếu lên production chính thức.
 
-**Go** — `go-services/matching-engine/internal/domain/orderbook/`:
-
-| File | Cấu trúc |
-|---|---|
-| `heap.go` | `container/heap` chuẩn (binary heap) – `Push`/`Pop`/`Remove` O(log n), `Peek` O(1) |
-| `orderbook.go` | `OrderBook { buyOrders *OrderQueue; sellOrders *OrderQueue; ordersByID map[string]*Order }` – RWMutex bảo vệ concurrent access |
+> **(Removed 2026-09-06)** Trước đây có bản triển khai Go song song trong
+> `go-services/matching-engine/internal/domain/orderbook/` (heap + RWMutex).
+> Khi Go services được gỡ, TS implementation tại
+> `src/modules/matching/domain/services/orderbook/order-book.service.ts` là
+> implementation duy nhất.
 
 > ✅ Go đã đúng O(log n) nhờ binary heap. Comparator `BuyOrderLess` (DESC price + ASC createdAt) và `SellOrderLess` (ASC price + ASC createdAt).
 
@@ -2420,9 +2417,7 @@ Wrap `@nestjs/throttler` với `ThrottlerStorageRedisService` để share rate l
 | Algorithm | File chính |
 |---|---|
 | Price-Time Priority (TS) | `src/modules/matching/domain/services/strategies/price-time-priority.strategy.ts` |
-| Price-Time Priority (Go) | `go-services/matching-engine/internal/domain/matching/strategy.go` |
 | Order Queue (TS array) | `src/modules/matching/domain/services/orderbook/order-queue.service.ts` |
-| Order Queue (Go heap) | `go-services/matching-engine/internal/domain/orderbook/heap.go` |
 | OrderBook + depth snapshot | `src/modules/matching/domain/services/orderbook/order-book.service.ts` |
 | Self-Trade Prevention | xem STP block trong 2 strategy trên |
 | Circuit Breaker per pair | `src/modules/matching/domain/services/circuit-breaker.service.ts` |
@@ -2476,8 +2471,6 @@ Wrap `@nestjs/throttler` với `ThrottlerStorageRedisService` để share rate l
 | [DATA_ACCESS_PATTERNS.md](./DATA_ACCESS_PATTERNS.md) | Repository, TransactionContext, UoW + outbox |
 | [REDIS_USAGE.md](./REDIS_USAGE.md) | Mọi key Redis + TTL + semantics |
 | [security-zones.md](./security-zones.md) | Đánh dấu criticality từng module |
-| [GO_REAL_TRAFFIC_AND_MUTATION_PLAN.md](./GO_REAL_TRAFFIC_AND_MUTATION_PLAN.md) | Roadmap Go shadow matching |
-| [GO_SERVICES_PRODUCTION_ROLLOUT.md](./GO_SERVICES_PRODUCTION_ROLLOUT.md) | Rollout Go services |
 ---
 
 ## Lịch sử cập nhật

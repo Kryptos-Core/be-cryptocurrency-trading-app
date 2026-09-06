@@ -43,7 +43,6 @@ describe('createAppConfig', () => {
       CLICKHOUSE_USER: 'default',
       CLICKHOUSE_PASSWORD: '',
       CLICKHOUSE_DB: 'analytics',
-      MATCHING_GO_CANARY_PAIRS: 'BTC_USDT, ETH_USDT',
       EVENT_OUTBOX_ENABLED: 'false',
       EVENT_OUTBOX_ALERT_MAX_DEAD_LETTER_ROWS: '4',
       EVENT_OUTBOX_ALERT_MAX_OLDEST_UNPUBLISHED_AGE_SECONDS: '120',
@@ -53,16 +52,6 @@ describe('createAppConfig', () => {
       EVENT_OUTBOX_ALERT_CRITICAL_MAX_OLDEST_DEAD_LETTER_AGE_SECONDS: '240',
       EVENT_OUTBOX_ALERT_AUTOMATION_ENABLED: 'false',
       EVENT_OUTBOX_ALERTS_CHANNEL: 'ops:outbox:alerts',
-      PUBLIC_WS_SOURCE: 'go',
-      GO_AGGREGATOR_TICKER_CHANNEL: 'trading:go:ticker',
-      GO_AGGREGATOR_OHLC_CHANNEL: 'trading:go:ohlc',
-      MATCHING_SHADOW_MONITOR_PAIRS: 'pair-1,pair-2',
-      MATCHING_SHADOW_ALERT_MIN_MATCH_RATE_PERCENT: '97.5',
-      MATCHING_SHADOW_ALERT_MAX_UNMATCHED_RUNS: '2',
-      GO_ROLLOUT_WINDOW_HOURS: '12',
-      GO_ROLLOUT_MAX_PUBLIC_WS_DRIFT_PAIRS: '1',
-      MATCHING_ENGINE: 'go_shadow',
-      TICKER_SOURCE: 'go_aggregator',
       MARKET_READ_SOURCE: 'timescale',
     });
 
@@ -72,16 +61,6 @@ describe('createAppConfig', () => {
     expect(config.marketTs.enabled).toBe(true);
     expect(config.marketTs.host).toBe('127.0.0.2');
     expect(config.featureFlags.marketReadSource).toBe('timescale');
-    expect(config.featureFlags.tickerSource).toBe('go_aggregator');
-    expect(config.featureFlags.matchingEngine).toBe('go_shadow');
-    expect(config.featureFlags.publicWsSource).toBe('go');
-    expect(config.featureFlags.goAggregatorTickerChannel).toBe('trading:go:ticker');
-    expect(config.featureFlags.goAggregatorOhlcChannel).toBe('trading:go:ohlc');
-    expect(config.featureFlags.matchingShadowMonitorPairs).toEqual(['pair-1', 'pair-2']);
-    expect(config.featureFlags.matchingShadowAlertMinMatchRatePercent).toBe(97.5);
-    expect(config.featureFlags.matchingShadowAlertMaxUnmatchedRuns).toBe(2);
-    expect(config.featureFlags.goRolloutWindowHours).toBe(12);
-    expect(config.featureFlags.goRolloutMaxPublicWsDriftPairs).toBe(1);
     expect(config.featureFlags.eventOutboxEnabled).toBe(false);
     expect(config.featureFlags.eventOutboxAlertMaxDeadLetterRows).toBe(4);
     expect(config.featureFlags.eventOutboxAlertMaxOldestUnpublishedAgeSeconds).toBe(120);
@@ -91,6 +70,5 @@ describe('createAppConfig', () => {
     expect(config.featureFlags.eventOutboxAlertCriticalMaxOldestDeadLetterAgeSeconds).toBe(240);
     expect(config.featureFlags.eventOutboxAlertAutomationEnabled).toBe(false);
     expect(config.featureFlags.eventOutboxAlertsChannel).toBe('ops:outbox:alerts');
-    expect(config.featureFlags.matchingGoCanaryPairs).toEqual(['BTC_USDT', 'ETH_USDT']);
   });
 });

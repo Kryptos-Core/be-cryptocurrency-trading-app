@@ -8,7 +8,6 @@ import { ORDER_MATCHING_GATEWAY } from '@/modules/orders/domain/ports/order-matc
 import { SystemConfigModule } from '@/modules/system-config/system-config.module';
 import {
   EnqueueMatchUseCase,
-  MatchingShadowReconciliationUseCase,
   ReconcileOpenOrdersForPairUseCase,
   RemoveOrderFromBookUseCase,
   RunMatchUseCase,
@@ -55,7 +54,6 @@ import { MATCHING_QUEUE, MatchingProcessor, MatchingQueueService } from './infra
     RunMatchUseCase,
     RemoveOrderFromBookUseCase,
     ReconcileOpenOrdersForPairUseCase,
-    MatchingShadowReconciliationUseCase,
     OrderMatchingGatewayAdapter,
     {
       provide: ORDER_MATCHING_GATEWAY,
@@ -69,7 +67,6 @@ import { MATCHING_QUEUE, MatchingProcessor, MatchingQueueService } from './infra
     RunMatchUseCase,
     RemoveOrderFromBookUseCase,
     ReconcileOpenOrdersForPairUseCase,
-    MatchingShadowReconciliationUseCase,
     MetricsTradeVisitor,
     CircuitBreakerService,
     OrderBookService,

@@ -1,8 +1,8 @@
 # Infrastructure Documentation
 
-> **Status (2026-07-28):** Superseded by `docs/ARCHITECTURE.md`, `docs/ARCHITECTURE_FULL_ROLLOUT.md`, `docs/ENV_CONFIG_USAGE.md`, `docs/MONITORING_DEPLOYMENT_NOTES.md`. Tài liệu này rất lớn (~45KB) và phản ánh trạng thái cũ (multi-DB roadmap 2026-04). Giữ làm **historical reference**; **không dùng để chạy** stack mới. Đề xuất chuyển vào `docs/archive/` sau khi user xác nhận (xem báo cáo cuối của audit 2026-07-28).
+> **Status (2026-07-28):** Superseded by `docs/ARCHITECTURE.md`, `docs/ARCHITECTURE_FULL_ROLLOUT.md`, `docs/ENV_CONFIG_USAGE.md`. Tài liệu này rất lớn (~45KB) và phản ánh trạng thái cũ (multi-DB roadmap 2026-04). Giữ làm **historical reference**; **không dùng để chạy** stack mới.
 >
-> Phần bao quát: Docker/Kubernetes, Database (PostgreSQL, TimescaleDB, ClickHouse), Redis, Kafka, BullMQ, Authentication, Logging/Monitoring/Tracing, CI/CD, và environment configuration.
+> Phần bao quát: Docker, Database (PostgreSQL, TimescaleDB, ClickHouse), Redis, Kafka, BullMQ, Authentication, Logging, và environment configuration.
 
 ---
 
@@ -21,7 +21,6 @@ Backend sử dụng kiến trúc multi-database với event-driven communication
 │  Prefix: /api/v1                                          │
 │  ├── Swagger UI     → /api/docs                               │
 │  ├── Bull Board     → /admin/queues (JWT + ADMIN)            │
-│  ├── Prometheus     → /metrics                                │
 │  └── Health         → /api/v1/health, /api/v1/health/ready   │
 └──────┬──────────────┬──────────────┬───────────────┬───────────┘
        │              │              │               │
@@ -275,12 +274,6 @@ TO analytics.order_stats
 AS SELECT order_id, user_id, symbol, side, price, quantity, filled, status, now() AS created_at
 FROM system.events;
 ```
-
-### 2.3 Kubernetes
-
-**Hiện tại không có Kubernetes manifests.** Dự án chỉ sử dụng Docker Compose cho local development và staging.
-
----
 
 ## 3. Database Infrastructure
 
@@ -575,7 +568,7 @@ CLOSED (normal) → OPEN (failure threshold exceeded) → HALF_OPEN (test reques
 | Open state duration | 30 giây |
 | Half-open test | 1 request |
 
-**Prometheus metrics:**
+**Metrics:** (historical — removed 2026-09-06)
 - `circuit_breaker_state{g name="kafka-producer"}` — current state (0=CLOSED, 1=OPEN, 2=HALF_OPEN)
 - `circuit_breaker_tripped_total` — số lần trip
 
@@ -831,86 +824,6 @@ const recovered = await verify(signature, new TextEncoder().encode(message), pub
 - `CorrelationIdMiddleware` gắn `X-Correlation-ID` vào mọi request
 - Propagated qua Kafka spans và BullMQ job metadata
 
-### 7.2 Prometheus Metrics
-
-**Endpoint:** `GET /metrics` (Prometheus text format)
-
-#### HTTP Metrics
-
-```
-# HELP http_request_duration_seconds HTTP request duration in seconds
-# TYPE http_request_duration_seconds histogram
-http_request_duration_seconds_bucket{le="0.005",method="GET",route="/api/v1/health",status="200"} 123
-http_request_duration_seconds_bucket{le="0.01",...} 456
-http_request_duration_seconds_bucket{le="0.025",...} 789
-http_request_duration_seconds_bucket{le="0.05",...} 890
-http_request_duration_seconds_bucket{le="0.1",...} 950
-http_request_duration_seconds_bucket{le="0.25",...} 990
-http_request_duration_seconds_bucket{le="0.5",...} 999
-http_request_duration_seconds_bucket{le="1",...} 1000
-http_request_duration_seconds_bucket{le="2.5",...} 1000
-http_request_duration_seconds_bucket{le="5",...} 1000
-http_request_duration_seconds_bucket{le="10",...} 1000
-http_request_duration_seconds_bucket{le="+Inf",...} 1000
-http_request_duration_seconds_sum{method="GET",...} 45.67
-http_request_duration_seconds_count{method="GET",...} 1000
-```
-
-**Histogram buckets:** 5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s
-
-#### Custom Metrics
-
-| Metric | Type | Labels | Mô tả |
-|--------|------|--------|--------|
-| `matching_queue_depth` | Gauge | `pair` | Số lượng order trong queue |
-| `orders_total` | Counter | `pair`, `side`, `type` | Tổng orders |
-| `trades_total` | Counter | `pair` | Tổng trades |
-| `blockchain_rpc_duration_seconds` | Histogram | `chain`, `method` | RPC call latency |
-| `outbox_unpublished_rows` | Gauge | — | Số row chưa publish |
-| `outbox_dead_letter_rows` | Gauge | — | Số row trong DLQ |
-| `outbox_relay_published_total` | Counter | — | Tổng publish thành công |
-| `outbox_relay_failures_total` | Counter | — | Tổng publish thất bại |
-| `outbox_relay_dead_lettered_total` | Counter | — | Tổng dead-lettered |
-| `outbox_flush_duration_seconds` | Histogram | — | Thời gian flush |
-| `kafka_publish_duration_seconds` | Histogram | `topic` | Kafka publish latency |
-| `projection_consumer_processed_total` | Counter | `consumer` | Projection processed |
-| `projection_consumer_failures_total` | Counter | `consumer` | Projection failures |
-| `projection_consumer_state` | Gauge | `consumer` | Circuit breaker state |
-| `market_read_model_trade_drift` | Gauge | `pair` | Trade drift vs exchange |
-| `market_read_model_ticker_drift` | Gauge | `pair` | Ticker drift |
-| `market_read_model_ohlcv_drift` | Gauge | `pair`, `interval` | OHLCV drift |
-| `market_read_model_projection_lag_seconds` | Gauge | `pair` | Projection lag |
-| `reconciliation_balance_drift_total` | Counter | `wallet`, `currency` | Balance mismatch |
-| `reconciliation_trades_mismatch` | Gauge | `pair` | Trade count mismatch |
-| `reconciliation_job_duration_seconds` | Histogram | `job_type` | Reconciliation duration |
-| `circuit_breaker_state` | Gauge | `name` | Circuit breaker state |
-| `circuit_breaker_tripped_total` | Counter | `name` | Số lần trip |
-
-### 7.3 OpenTelemetry Tracing
-
-**File:** `src/telemetry/telemetry.module.ts`
-
-```typescript
-// Auto-instrumentation
-sdk.start();
-
-// Manual span creation
-const span = tracer.startSpan('kafka.publish', {
-  attributes: {
-    'messaging.system': 'kafka',
-    'messaging.destination': topic,
-    'messaging.kafka.partition': partition,
-  },
-});
-```
-
-**Spans được capture:**
-- HTTP requests (via auto-instrumentation)
-- Kafka produce / consume
-- Database queries
-- Redis operations
-- RPC calls (blockchain)
-
 ### 7.4 Health Checks
 
 **Liveness:** `GET /api/v1/health`
@@ -1062,8 +975,6 @@ EVENT_PUBLISHER_DRIVER: 'noop' | 'kafka' | 'redis' | 'bullmq';
 
 - Không có GitHub Actions workflows
 - Không có GitLab CI
-- Không có Jenkinsfile
-- Không có Kubernetes manifests
 
 ### 9.2 Recommended CI/CD Setup
 
@@ -1249,7 +1160,6 @@ AppModule
 ├── UnitOfWorkModule (@Global) ───────────────────────▶ Transaction wrapper
 ├── BullModule ───────────────────────────────────────▶ BullMQ + Redis
 ├── BullBoardModule ──────────────────────────────────▶ Bull Board UI
-├── TelemetryModule ──────────────────────────────────▶ Prometheus + OTel
 ├── HealthModule ─────────────────────────────────────▶ Health checks
 ├── OutboxModule ─────────────────────────────────────┐
 │   ├── KafkaOutboxEventPublisher ────────────────────▶ Kafka

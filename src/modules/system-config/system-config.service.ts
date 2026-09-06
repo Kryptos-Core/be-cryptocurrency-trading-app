@@ -340,28 +340,6 @@ export class SystemConfigService implements OnModuleInit {
         return envOr('MM_DEFAULT_ORDER_AMOUNT', '0.001');
       case 'MARKET_READ_SOURCE':
         return envOr('MARKET_READ_SOURCE', 'postgres');
-      case 'TICKER_SOURCE':
-        return envOr('TICKER_SOURCE', 'nestjs');
-      case 'MATCHING_ENGINE':
-        return envOr('MATCHING_ENGINE', 'ts');
-      case 'MATCHING_GO_CANARY_PAIRS':
-        return envOr('MATCHING_GO_CANARY_PAIRS', '');
-      case 'PUBLIC_WS_SOURCE':
-        return envOr('PUBLIC_WS_SOURCE', 'nestjs');
-      case 'GO_AGGREGATOR_TICKER_CHANNEL':
-        return envOr('GO_AGGREGATOR_TICKER_CHANNEL', 'trading:external:ticker');
-      case 'GO_AGGREGATOR_OHLC_CHANNEL':
-        return envOr('GO_AGGREGATOR_OHLC_CHANNEL', 'trading:external:ohlc');
-      case 'MATCHING_SHADOW_MONITOR_PAIRS':
-        return envOr('MATCHING_SHADOW_MONITOR_PAIRS', envOr('MATCHING_GO_CANARY_PAIRS', ''));
-      case 'MATCHING_SHADOW_ALERT_MIN_MATCH_RATE_PERCENT':
-        return envOr('MATCHING_SHADOW_ALERT_MIN_MATCH_RATE_PERCENT', '99.9');
-      case 'MATCHING_SHADOW_ALERT_MAX_UNMATCHED_RUNS':
-        return envOr('MATCHING_SHADOW_ALERT_MAX_UNMATCHED_RUNS', '0');
-      case 'GO_ROLLOUT_WINDOW_HOURS':
-        return envOr('GO_ROLLOUT_WINDOW_HOURS', '24');
-      case 'GO_ROLLOUT_MAX_PUBLIC_WS_DRIFT_PAIRS':
-        return envOr('GO_ROLLOUT_MAX_PUBLIC_WS_DRIFT_PAIRS', '0');
       case 'EVENT_OUTBOX_ALERT_MAX_DEAD_LETTER_ROWS':
         return envOr('EVENT_OUTBOX_ALERT_MAX_DEAD_LETTER_ROWS', '0');
       case 'EVENT_OUTBOX_ALERT_MAX_OLDEST_UNPUBLISHED_AGE_SECONDS':
@@ -385,10 +363,6 @@ export class SystemConfigService implements OnModuleInit {
         return envOr('MARKET_READ_MODEL_ALERT_MAX_LAG_SECONDS', '300');
       case 'MARKET_READ_MODEL_ALERT_CRITICAL_MAX_LAG_SECONDS':
         return envOr('MARKET_READ_MODEL_ALERT_CRITICAL_MAX_LAG_SECONDS', '900');
-      case 'GO_ROLLOUT_MIN_PUBLIC_WS_COMPARED_PAIRS':
-        return envOr('GO_ROLLOUT_MIN_PUBLIC_WS_COMPARED_PAIRS', '1');
-      case 'GO_ROLLOUT_ROLLBACK_DRILL_MAX_AGE_HOURS':
-        return envOr('GO_ROLLOUT_ROLLBACK_DRILL_MAX_AGE_HOURS', '72');
       case 'BLOCKCHAIN_WITHDRAW_AUTO_MIN_AMOUNT':
         return envOr('BLOCKCHAIN_WITHDRAW_AUTO_MIN_AMOUNT', '0');
       case 'BLOCKCHAIN_DEPOSIT_BSC_TO_USDT_RATE':

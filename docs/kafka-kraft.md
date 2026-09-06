@@ -153,7 +153,6 @@ A live in-place rollback (KRaft → ZK without a restart) is **not supported** b
 
 - Multi-broker combined or separated mode (RF ≥ 3) — would require `KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=3`, `KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=3`, `MIN_ISR=2`, and a real quorum `KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:9093,2@kafka2:9093,3@kafka3:9093`.
 - Idempotent producer + `acks=all` in `kafka-outbox-event-publisher.service.ts` — see §9.
-- JMX exporter + Prometheus scrape target — bitnami/jmx-exporter sidecar wired into all five compose files; see §10.
 - SSL / SASL / mTLS for broker ↔ client.
 
 ## 8. References
@@ -213,7 +212,7 @@ The `WHERE` guards:
 - **dead_lettered_at IS NOT NULL**: someone didn't already reset it
 - **`dlq_retry_count < :max`**: the bounded-retry budget isn't exhausted
 
-If the budget is exhausted the relay increments `outbox_relay_dlq_retry_skipped_total{event_type=…}` and the row stays in dead-letter state. The matching Prometheus alert (`OutboxDlqRetryBudgetExhausted`) pages on-call so the row can be inspected via `POST /admin/outbox/dead-lettered` and manually replayed via `POST /admin/outbox/{id}/replay` once the root cause is fixed.
+If the budget is exhausted the relay records the skip (no consumer-facing metric) and the row stays in dead-letter state. The row can be inspected via `POST /admin/outbox/dead-lettered` and manually replayed via `POST /admin/outbox/{id}/replay` once the root cause is fixed.
 
 This pattern guarantees:
 1. **No silent data loss** — successful publishes are committed before the outbox row is marked `published_at` (transactional with the business write).
@@ -223,101 +222,4 @@ This pattern guarantees:
 ### Migration
 
 The `dlq_retry_count` column was added by migration `1800000001020-AddOutboxDlqRetryCounter.ts`. Run `npm run migration:run` after pulling. The migration is forward-only and idempotent (`ADD COLUMN ... DEFAULT 0`), so existing rows are filled with `0` automatically.
-
-## 10. JMX exporter + Prometheus scrape
-
-The Kafka broker exposes hundreds of JMX MBeans (controller quorum, request rates, JVM, log flush) but **only** through a local Java process — they are not reachable over HTTP. We attach a sidecar container (`bitnami/jmx-exporter`) that polls those MBeans and re-publishes them as Prometheus metrics.
-
-### Sidecar layout
-
-All five compose files contain the same `kafka-jmx-exporter` service:
-
-```yaml
-kafka-jmx-exporter:
-  image: bitnami/jmx-exporter:latest
-  environment:
-    JMX_EXPORTER_CONFIG: /etc/jmx-exporter/kafka.yml
-  volumes:
-    - ./monitoring/kafka-jmx-exporter.yml:/etc/jmx-exporter/kafka.yml:ro
-  command: ["<port>", "/etc/jmx-exporter/kafka.yml"]
-  depends_on:
-    kafka:
-      condition: service_healthy
-```
-
-Two port-mapping choices:
-
-| Env | Sidecar internal port | Host port (via `KAFKA_JMX_EXPORTER_PORT`) | Why |
-|---|---|---|---|
-| dev | 9191 | 9191 (default) | Port 9101 collides with Flutter Dart DevTools on Windows hosts |
-| staging / prod | 9101 | 9101 (default) | No collision in headless environments |
-
-### Pattern syntax (jmx_exporter 1.6.x)
-
-The exporter canonicalizes each MBean ObjectName into:
-
-```
-domain<type=X, name=Y, ...><>Attribute : value
-       ^ comma WITHOUT space ^     ^ empty <> before attribute ^
-```
-
-Common mistake: omitting the empty `<>` before the attribute, or using `<type=X>` without the comma. The bundled example `kafka-jmx-exporter.yml` includes a pattern-syntax cheat-sheet at the top so the next person doesn't relearn this.
-
-The shipped config exposes **~600 metrics** spread across:
-
-- **JVM**: heap memory, GC count / time per collector
-- **Broker-level topic metrics** (cluster-wide, NOT per-topic — per-topic belongs in the backend exporter): `BytesInPerSec`, `BytesOutPerSec`, `MessagesInPerSec`, `FailedProduceRequestsPerSec`, etc.
-- **Network request metrics**: per Kafka request type (Produce / Fetch / ApiVersions / BrokerHeartbeat / …), count + total time
-- **Controller / KRaft**: `kafka_controller_active_count`, `kafka_server_raft_metrics_current_state{state="leader"}`
-- **Catch-all** for any other `kafka.<type=X><>attr:` metric so new upstream counters are picked up automatically (with `_objectname` label to bound cardinality)
-
-### Prometheus scrape
-
-`prometheus/prometheus.yml` and `prometheus/prometheus.staging.yml` both contain:
-
-```yaml
-- job_name: 'kafka-jmx'
-  static_configs:
-    - targets: ['kafka-jmx-exporter:9101']
-      labels:
-        service: kafka-broker
-  metrics_path: '/metrics'
-  scrape_interval: 30s
-  scrape_timeout: 10s
-```
-
-### Alerting rules
-
-`prometheus/alerts.yml` has three Kafka-specific rules:
-
-| Alert | Expression | Severity |
-|---|---|---|
-| `KafkaBrokerJmxDown` | `up{job="kafka-jmx"} == 0` for 2m | warning |
-| `KafkaControllerInactive` | `kafka_controller_active_count == 0` for 2m | critical |
-| `OutboxDlqRetryBudgetExhausted` | `increase(outbox_relay_dlq_retry_skipped_total[15m]) > 0` | warning |
-
-The first two target broker availability; the third is for the bounded DLQ retry budget described in §9.
-
-### Troubleshooting the exporter
-
-If `curl http://localhost:<port>/metrics` returns only the `jmx_*` self-metrics and zero `kafka_*` lines, the cause is almost always one of:
-
-1. **Pattern syntax** — confirm every `<type=X, name=Y>` uses comma WITHOUT space, and the attribute is preceded by `<>`, not by `<Attr>`.
-2. **Kafka JMX not bound** — `KAFKA_JMX_PORT=9999` and `KAFKA_JMX_OPTS` must be set; verify with `docker logs <kafka> | grep JmxAgent`.
-3. **Healthcheck probe collides with JMX** — the Kafka healthcheck runs `kafka-broker-api-versions`, which inherits `KAFKA_JMX_OPTS` and tries to bind its own JMX agent on 9999. The shipped healthcheck unsets those vars: `KAFKA_OPTS= KAFKA_JMX_OPTS= /usr/bin/kafka-broker-api-versions ...`.
-4. **Exporter healthcheck uses `wget`** — the bitnami/jmx-exporter image has no `wget`/`curl`/`busybox`. The shipped healthcheck falls back to a pure bash `/dev/tcp` probe + an HTTP/1.0 GET + `grep '200 OK'`. Don't reintroduce `wget` here.
-
-### Verification
-
-```bash
-# Quick smoke (dev)
-curl -s http://localhost:9191/metrics | grep '^kafka_' | head
-
-# KRaft-specific
-curl -s http://localhost:9191/metrics | grep -E 'kafka_controller_active_count|kafka_server_raft_metrics_current_state'
-# Expect:
-#   kafka_controller_active_count 1.0
-#   kafka_server_raft_metrics_current_state{state="leader"} 1.0
-```
-
 

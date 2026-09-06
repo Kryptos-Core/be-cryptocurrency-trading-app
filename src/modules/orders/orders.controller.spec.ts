@@ -11,7 +11,6 @@ describe('OrdersController', () => {
   let findMyOrdersQuery: jest.Mocked<FindMyOrdersQuery>;
   let reconcileMatchingForPairUseCase: {
     execute: jest.Mock;
-    shadowParity: jest.Mock;
   };
 
   const mockOrder = {
@@ -44,7 +43,6 @@ describe('OrdersController', () => {
     };
     const mockReconcileMatchingForPairUseCase = {
       execute: jest.fn(),
-      shadowParity: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -128,30 +126,6 @@ describe('OrdersController', () => {
       reconcileMatchingForPairUseCase.execute.mockResolvedValue(summary);
       const result = await controller.reconcileMatchingForPair('pair-uuid');
       expect(reconcileMatchingForPairUseCase.execute).toHaveBeenCalledWith('pair-uuid');
-      expect(result).toEqual(summary);
-    });
-  });
-
-  describe('getShadowParitySummary', () => {
-    it('calls use-case.shadowParity with pair/window/limit', async () => {
-      const summary = {
-        pairId: 'pair-uuid',
-        windowHours: 24,
-        shadowRuns: 5,
-        matchedTrades: 4,
-        missingTrades: 1,
-        matchRatePercent: 80,
-        recentRuns: [],
-      };
-      reconcileMatchingForPairUseCase.shadowParity.mockResolvedValue(summary);
-
-      const result = await controller.getShadowParitySummary('pair-uuid', 24, 20);
-
-      expect(reconcileMatchingForPairUseCase.shadowParity).toHaveBeenCalledWith(
-        'pair-uuid',
-        24,
-        20,
-      );
       expect(result).toEqual(summary);
     });
   });

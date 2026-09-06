@@ -23,7 +23,6 @@ import { WalletsModule } from '@/modules/wallets/wallets.module';
 import { TelemetryModule } from '@/telemetry';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
-import { OrdersMatchingShadowMetricsCollectorService } from './orders-matching-shadow-metrics-collector.service';
 
 @Module({
   imports: [
@@ -60,7 +59,6 @@ import { OrdersMatchingShadowMetricsCollectorService } from './orders-matching-s
     GetOrderBookQuery,
     ListOpenOrdersForPairQuery,
     OrdersService,
-    OrdersMatchingShadowMetricsCollectorService,
   ],
   controllers: [OrdersController],
   exports: [OrdersService, ORDER_REPOSITORY],

@@ -146,7 +146,7 @@ describe('API contract baseline snapshots', () => {
         },
         {
           provide: ReconcileMatchingForPairUseCase,
-          useValue: { execute: jest.fn(), shadowParity: jest.fn() },
+          useValue: { execute: jest.fn() },
         },
       ],
     }).compile();

@@ -280,57 +280,11 @@ export class EnvironmentVariables {
   @IsOptional()
   EVENT_OUTBOX_DEAD_LETTER_RETRY_PER_FLUSH?: string = '3';
 
-  @IsString()
-  @IsOptional()
-  TICKER_SOURCE?: string = 'nestjs';
-
-  @IsString()
-  @IsOptional()
-  MATCHING_ENGINE?: string = 'ts';
-
-  @IsString()
-  @IsOptional()
-  MATCHING_GO_CANARY_PAIRS?: string;
-
-  @IsString()
-  @IsOptional()
-  PUBLIC_WS_SOURCE?: string = 'nestjs';
-
-  @IsString()
-  @IsOptional()
-  GO_AGGREGATOR_TICKER_CHANNEL?: string = 'trading:external:ticker';
-
-  @IsString()
-  @IsOptional()
-  GO_AGGREGATOR_OHLC_CHANNEL?: string = 'trading:external:ohlc';
-
-  @IsString()
-  @IsOptional()
-  MATCHING_SHADOW_MONITOR_PAIRS?: string;
-
-  @IsString()
-  @IsOptional()
-  MATCHING_SHADOW_ALERT_MIN_MATCH_RATE_PERCENT?: string = '99.9';
-
-  @IsString()
-  @IsOptional()
-  MATCHING_SHADOW_ALERT_MAX_UNMATCHED_RUNS?: string = '0';
-
-  @IsString()
-  @IsOptional()
-  GO_ROLLOUT_WINDOW_HOURS?: string = '24';
-
-  @IsString()
-  @IsOptional()
-  GO_ROLLOUT_MAX_PUBLIC_WS_DRIFT_PAIRS?: string = '0';
-
-  @IsString()
-  @IsOptional()
-  GO_ROLLOUT_MIN_PUBLIC_WS_COMPARED_PAIRS?: string = '1';
-
-  @IsString()
-  @IsOptional()
-  GO_ROLLOUT_ROLLBACK_DRILL_MAX_AGE_HOURS?: string = '72';
+  // NOTE: Go services (market-aggregator / matching-engine / public-ws-gateway)
+  // were removed on 2026-09-06. Related env vars (TICKER_SOURCE,
+  // MATCHING_ENGINE, MATCHING_GO_CANARY_PAIRS, PUBLIC_WS_SOURCE,
+  // GO_AGGREGATOR_*, MATCHING_SHADOW_*, GO_ROLLOUT_*) have been intentionally
+  // removed from validation. See docs/archive/2026-09-06-GO_SERVICES_REMOVED/.
 
   @IsString()
   @IsOptional()
@@ -933,19 +887,6 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     'KAFKA_BROKERS',
     'KAFKA_CLIENT_ID',
     'KAFKA_TOPIC_PREFIX',
-    'TICKER_SOURCE',
-    'MATCHING_ENGINE',
-    'MATCHING_GO_CANARY_PAIRS',
-    'PUBLIC_WS_SOURCE',
-    'GO_AGGREGATOR_TICKER_CHANNEL',
-    'GO_AGGREGATOR_OHLC_CHANNEL',
-    'MATCHING_SHADOW_MONITOR_PAIRS',
-    'MATCHING_SHADOW_ALERT_MIN_MATCH_RATE_PERCENT',
-    'MATCHING_SHADOW_ALERT_MAX_UNMATCHED_RUNS',
-    'GO_ROLLOUT_WINDOW_HOURS',
-    'GO_ROLLOUT_MAX_PUBLIC_WS_DRIFT_PAIRS',
-    'GO_ROLLOUT_MIN_PUBLIC_WS_COMPARED_PAIRS',
-    'GO_ROLLOUT_ROLLBACK_DRILL_MAX_AGE_HOURS',
     'MARKET_READ_MODEL_ALERT_MAX_LAG_SECONDS',
     'MARKET_READ_MODEL_ALERT_CRITICAL_MAX_LAG_SECONDS',
     'TYPEORM_DEBUG_SQL',

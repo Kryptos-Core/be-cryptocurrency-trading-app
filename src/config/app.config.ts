@@ -45,19 +45,6 @@ export interface AppConfig {
   };
   featureFlags: {
     marketReadSource: string;
-    tickerSource: string;
-    matchingEngine: string;
-    matchingGoCanaryPairs: string[];
-    publicWsSource: string;
-    goAggregatorTickerChannel: string;
-    goAggregatorOhlcChannel: string;
-    matchingShadowMonitorPairs: string[];
-    matchingShadowAlertMinMatchRatePercent: number;
-    matchingShadowAlertMaxUnmatchedRuns: number;
-    goRolloutWindowHours: number;
-    goRolloutMaxPublicWsDriftPairs: number;
-    goRolloutMinPublicWsComparedPairs: number;
-    goRolloutRollbackDrillMaxAgeHours: number;
     marketReadModelAlertMaxLagSeconds: number;
     marketReadModelAlertCriticalMaxLagSeconds: number;
     eventOutboxEnabled: boolean;
@@ -460,31 +447,6 @@ export function createAppConfig(env: EnvironmentVariables): AppConfig {
     )
     .setFeatureFlags({
       marketReadSource: env.MARKET_READ_SOURCE || 'postgres',
-      tickerSource: env.TICKER_SOURCE || 'nestjs',
-      matchingEngine: env.MATCHING_ENGINE || 'ts',
-      matchingGoCanaryPairs: (env.MATCHING_GO_CANARY_PAIRS || '')
-        .split(',')
-        .map((pair) => pair.trim())
-        .filter(Boolean),
-      publicWsSource: env.PUBLIC_WS_SOURCE || 'nestjs',
-      goAggregatorTickerChannel: env.GO_AGGREGATOR_TICKER_CHANNEL || 'trading:external:ticker',
-      goAggregatorOhlcChannel: env.GO_AGGREGATOR_OHLC_CHANNEL || 'trading:external:ohlc',
-      matchingShadowMonitorPairs: (env.MATCHING_SHADOW_MONITOR_PAIRS || '')
-        .split(',')
-        .map((pair) => pair.trim())
-        .filter(Boolean),
-      matchingShadowAlertMinMatchRatePercent: Number(
-        env.MATCHING_SHADOW_ALERT_MIN_MATCH_RATE_PERCENT || '99.9',
-      ),
-      matchingShadowAlertMaxUnmatchedRuns: Number(
-        env.MATCHING_SHADOW_ALERT_MAX_UNMATCHED_RUNS || '0',
-      ),
-      goRolloutWindowHours: Number(env.GO_ROLLOUT_WINDOW_HOURS || '24'),
-      goRolloutMaxPublicWsDriftPairs: Number(env.GO_ROLLOUT_MAX_PUBLIC_WS_DRIFT_PAIRS || '0'),
-      goRolloutMinPublicWsComparedPairs: Number(env.GO_ROLLOUT_MIN_PUBLIC_WS_COMPARED_PAIRS || '1'),
-      goRolloutRollbackDrillMaxAgeHours: Number(
-        env.GO_ROLLOUT_ROLLBACK_DRILL_MAX_AGE_HOURS || '72',
-      ),
       marketReadModelAlertMaxLagSeconds: Number(
         env.MARKET_READ_MODEL_ALERT_MAX_LAG_SECONDS || '300',
       ),

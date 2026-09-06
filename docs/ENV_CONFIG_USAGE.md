@@ -64,25 +64,13 @@ Sau đó điền thông tin và chạy ứng dụng (đảm bảo `NODE_ENV` kh�
 | `READ_MARKETS_FROM_PROJECTION` | (Tùy chọn) `true` / `1` / `yes`: một số API list cặp đọc từ **`read_market_pairs`** khi filter đơn giản (`GetMarketPairQuery`). Mặc định tắt. Bật sau khi migration + relay đã đồng bộ — [ARCHITECTURE.md](ARCHITECTURE.md). |
 | `READ_MODEL_ONCHAIN_DEPOSITS` | (Tùy chọn) `true` / `1` / `yes`: listing on-chain deposit user đọc **`read_onchain_deposits`** (merge với non-deposit từ `onchain_transactions`). Mặc định tắt. Bật sau migration `read_onchain_deposits` + relay — [ARCHITECTURE_FULL_ROLLOUT.md](ARCHITECTURE_FULL_ROLLOUT.md). |
 
-### Matching engine (TS / Go) + Ticker / Public WS
+### Matching engine (TS only)
 
-| Biến | Mô tả |
-|---|---|
-| `MATCHING_ENGINE` | `ts` (mặc định, production-ready) \| `go` (shadow matching, Phase 6-8). |
-| `TICKER_SOURCE` | `nestjs` (mặc định) \| `redis` \| `go_aggregator`. |
-| `PUBLIC_WS_SOURCE` | `nestjs` (mặc định) \| `redis` \| `go`. |
-| `MATCHING_GO_CANARY_PAIRS` | Danh sách cặp canary Go matching (CSV). |
-| `GO_AGGREGATOR_TICKER_CHANNEL` | Redis channel cho ticker từ Go (mặc định `trading:external:ticker`). |
-| `GO_AGGREGATOR_OHLC_CHANNEL` | Redis channel cho OHLC từ Go (mặc định `trading:external:ohlc`). |
-| `MATCHING_SHADOW_MONITOR_PAIRS` | Cặp theo dõi shadow parity. |
-| `MATCHING_SHADOW_ALERT_MIN_MATCH_RATE_PERCENT` | Ngưỡng match rate (mặc định `99.9`). |
-| `MATCHING_SHADOW_ALERT_MAX_UNMATCHED_RUNS` | Ngưỡng unmatched runs (mặc định `0`). |
-| `GO_ROLLOUT_WINDOW_HOURS` / `GO_ROLLOUT_MAX_PUBLIC_WS_DRIFT_PAIRS` / `GO_ROLLOUT_MIN_PUBLIC_WS_COMPARED_PAIRS` / `GO_ROLLOUT_ROLLBACK_DRILL_MAX_AGE_HOURS` | Ngưỡng Go rollout. |
-| `MARKET_AGGREGATOR_SHADOW_MODE` / `MARKET_AGGREGATOR_READ_ONLY_MODE` | Shadow + read-only flag cho Go market-aggregator. |
-| `MATCHING_ENGINE_SHADOW_MODE` / `MATCHING_ENGINE_MUTATIONS_ENABLED` | **Mặc định tắt `MUTATIONS_ENABLED`**; bật chỉ sau parity sign-off. |
-| `PUBLIC_WS_GATEWAY_SHADOW_MODE` / `PUBLIC_WS_GATEWAY_CANARY_PERCENT` | Shadow + canary traffic % cho Go public WS gateway. |
-
-> Toàn bộ matching config có thể chỉnh qua **`/api/v1/system-configs/runtime`** (DB → Redis cache → `.env` fallback) — Tab **Platform** trên màn Payment Configuration.
+Tất cả các biến `MATCHING_ENGINE`, `MATCHING_GO_CANARY_PAIRS`, `TICKER_SOURCE`,
+`PUBLIC_WS_SOURCE`, `GO_AGGREGATOR_*`, `MATCHING_SHADOW_*`, `GO_ROLLOUT_*`,
+`MARKET_AGGREGATOR_*`, `MATCHING_ENGINE_*`, `PUBLIC_WS_GATEWAY_*` đã được gỡ
+cùng với Go services ngày 2026-09-06. Tham khảo lịch sử tại
+[`archive/2026-09-06-GO_SERVICES_REMOVED/`](archive/2026-09-06-GO_SERVICES_REMOVED/README.md).
 
 ### Encryption keys
 

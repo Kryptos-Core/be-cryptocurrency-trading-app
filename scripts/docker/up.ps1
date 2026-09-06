@@ -5,13 +5,16 @@
 #
 # Usage:
 #   .\scripts\docker\up.ps1                                   # development (default)
-#   .\scripts\docker\up.ps1 -Environment development -Build   # rebuild Go service images
 #   .\scripts\docker\up.ps1 -Environment staging              # .env.staging + docker-compose.staging.yml
 #   .\scripts\docker\up.ps1 -Environment development -InfraOnly
 #   .\scripts\docker\up.ps1 -Environment development -Down    # stop + remove volumes
 #
 # Pairing is enforced by compose-env.ps1: a bare .env file at repo root causes
 # the script to abort.
+#
+# Note (2026-09-06): the -ServicesOnly switch for Go services was removed
+# together with the market-aggregator / matching-engine / public-ws-gateway
+# stack.
 
 [CmdletBinding()]
 param(
@@ -20,8 +23,7 @@ param(
 
     [switch]$Build,
     [switch]$Down,
-    [switch]$InfraOnly,
-    [switch]$ServicesOnly
+    [switch]$InfraOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -41,7 +43,7 @@ function Invoke-DockerCompose {
 if ($Down) {
     Write-Host "==> Stopping and removing containers + volumes for $Environment" -ForegroundColor Yellow
     if ($INFRA_FILE) {
-        Invoke-DockerCompose -ExtraArgs @("-f", $COMPOSE_FILE, "--profile", "services", "down", "-v")
+        Invoke-DockerCompose -ExtraArgs @("-f", $COMPOSE_FILE, "down", "-v")
     } else {
         Invoke-DockerCompose -ExtraArgs @("-f", $COMPOSE_FILE, "down", "-v")
     }
@@ -58,17 +60,11 @@ if ($InfraOnly) {
     exit $LASTEXITCODE
 }
 
-if ($ServicesOnly) {
-    Write-Host "==> Starting Go services only ($Environment)" -ForegroundColor Cyan
-    Invoke-DockerCompose -ExtraArgs (@("-f", $COMPOSE_FILE, "--profile", "services", "up", "-d") + $buildArgs)
-    exit $LASTEXITCODE
-}
-
 # Default path
 if ($INFRA_FILE) {
-    Write-Host "==> Starting infrastructure + Go services ($Environment)" -ForegroundColor Cyan
+    Write-Host "==> Starting infrastructure + app ($Environment)" -ForegroundColor Cyan
     Invoke-DockerCompose -ExtraArgs @("-f", $INFRA_FILE, "up", "-d")
-    Invoke-DockerCompose -ExtraArgs (@("-f", $COMPOSE_FILE, "--profile", "services", "up", "-d") + $buildArgs)
+    Invoke-DockerCompose -ExtraArgs (@("-f", $COMPOSE_FILE, "up", "-d") + $buildArgs)
 } else {
     Write-Host "==> Starting full stack ($Environment)" -ForegroundColor Cyan
     Invoke-DockerCompose -ExtraArgs (@("-f", $COMPOSE_FILE, "up", "-d") + $buildArgs)

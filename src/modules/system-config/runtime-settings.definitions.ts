@@ -252,83 +252,6 @@ const BASE_RUNTIME_SETTING_SEEDS: RuntimeSettingSeed[] = [
     description: 'Select read source for market APIs: postgres|timescale.',
   },
   {
-    key: 'TICKER_SOURCE',
-    type: ConfigDataType.STRING,
-    category: ConfigCategory.OPS,
-    name: 'Ticker source',
-    description: 'Select ticker publisher source: nestjs|go_aggregator.',
-  },
-  {
-    key: 'MATCHING_ENGINE',
-    type: ConfigDataType.STRING,
-    category: ConfigCategory.OPS,
-    name: 'Matching engine mode',
-    description: 'Matching mode: ts|go_shadow|go_canary|go.',
-  },
-  {
-    key: 'MATCHING_GO_CANARY_PAIRS',
-    type: ConfigDataType.STRING,
-    category: ConfigCategory.OPS,
-    name: 'Go matching canary pairs',
-    description: 'Comma-separated pair_id allowlist for go_canary shadow/canary routing.',
-  },
-  {
-    key: 'PUBLIC_WS_SOURCE',
-    type: ConfigDataType.STRING,
-    category: ConfigCategory.OPS,
-    name: 'Public WS source',
-    description: 'Public market websocket source: nestjs|go.',
-  },
-  {
-    key: 'GO_AGGREGATOR_TICKER_CHANNEL',
-    type: ConfigDataType.STRING,
-    category: ConfigCategory.OPS,
-    name: 'Go aggregator ticker channel',
-    description: 'Redis pub/sub channel used for external Go ticker ingress.',
-  },
-  {
-    key: 'GO_AGGREGATOR_OHLC_CHANNEL',
-    type: ConfigDataType.STRING,
-    category: ConfigCategory.OPS,
-    name: 'Go aggregator OHLC channel',
-    description: 'Redis pub/sub channel used for external Go OHLC ingress.',
-  },
-  {
-    key: 'MATCHING_SHADOW_MONITOR_PAIRS',
-    type: ConfigDataType.STRING,
-    category: ConfigCategory.OPS,
-    name: 'Matching shadow monitor pairs',
-    description: 'Comma-separated pair_id list to collect scheduled shadow parity metrics.',
-  },
-  {
-    key: 'MATCHING_SHADOW_ALERT_MIN_MATCH_RATE_PERCENT',
-    type: ConfigDataType.FLOAT,
-    category: ConfigCategory.OPS,
-    name: 'Matching shadow min match rate alert',
-    description: 'Raise ops warning when shadow parity drops below this percent.',
-  },
-  {
-    key: 'MATCHING_SHADOW_ALERT_MAX_UNMATCHED_RUNS',
-    type: ConfigDataType.INTEGER,
-    category: ConfigCategory.OPS,
-    name: 'Matching shadow max unmatched runs alert',
-    description: 'Raise ops warning when unmatched shadow runs exceed this threshold.',
-  },
-  {
-    key: 'GO_ROLLOUT_WINDOW_HOURS',
-    type: ConfigDataType.INTEGER,
-    category: ConfigCategory.OPS,
-    name: 'Go rollout readiness window (hours)',
-    description: 'Window size in hours used by go rollout readiness checks.',
-  },
-  {
-    key: 'GO_ROLLOUT_MAX_PUBLIC_WS_DRIFT_PAIRS',
-    type: ConfigDataType.INTEGER,
-    category: ConfigCategory.OPS,
-    name: 'Go rollout max public WS drift pairs',
-    description: 'Maximum allowed drift pair count before rollout readiness fails.',
-  },
-  {
     key: 'EVENT_OUTBOX_ALERT_MAX_DEAD_LETTER_ROWS',
     type: ConfigDataType.INTEGER,
     category: ConfigCategory.OPS,
@@ -447,24 +370,6 @@ const EXTRA_MARKET_READ_RUNTIME_SETTING_SEEDS: RuntimeSettingSeed[] = [
   },
 ];
 
-const EXTRA_GO_ROLLOUT_RUNTIME_SETTING_SEEDS: RuntimeSettingSeed[] = [
-  {
-    key: 'GO_ROLLOUT_MIN_PUBLIC_WS_COMPARED_PAIRS',
-    type: ConfigDataType.INTEGER,
-    category: ConfigCategory.OPS,
-    name: 'Go rollout min compared pairs',
-    description:
-      'Minimum number of pairs that must have WS parity data before readiness check passes.',
-  },
-  {
-    key: 'GO_ROLLOUT_ROLLBACK_DRILL_MAX_AGE_HOURS',
-    type: ConfigDataType.INTEGER,
-    category: ConfigCategory.OPS,
-    name: 'Go rollback drill max age (hours)',
-    description: 'Maximum age in hours for a rollback drill to be considered valid.',
-  },
-];
-
 const EXTRA_FINANCE_RUNTIME_SETTING_SEEDS: RuntimeSettingSeed[] = [
   {
     key: 'BLOCKCHAIN_WITHDRAW_AUTO_MIN_AMOUNT',
@@ -551,7 +456,6 @@ export const RUNTIME_SETTING_SEEDS: RuntimeSettingSeed[] = [
   ...evmAutoMaxSeeds,
   ...EXTRA_OUTBOX_RUNTIME_SETTING_SEEDS,
   ...EXTRA_MARKET_READ_RUNTIME_SETTING_SEEDS,
-  ...EXTRA_GO_ROLLOUT_RUNTIME_SETTING_SEEDS,
   ...EXTRA_FINANCE_RUNTIME_SETTING_SEEDS,
   ...EXTRA_AUTH_SECURITY_RUNTIME_SETTING_SEEDS,
 ];

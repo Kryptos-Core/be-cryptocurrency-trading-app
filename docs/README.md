@@ -1,6 +1,6 @@
 # Tài liệu — be-cryptocurrency-trading-app
 
-> Last reviewed: 2026-07-29 — verified against `package.json`, `.env.development.example`, `src/modules/`, `docker-compose.yml`, `docker-compose.infrastructure.yml`, `go-services/`.
+> Last reviewed: 2026-07-29 — verified against `package.json`, `.env.development.example`, `src/modules/`, `docker-compose.yml`, `docker-compose.infrastructure.yml`.
 
 Đây là chỉ mục toàn bộ tài liệu trong repo NestJS backend. Team BE dùng repo này làm workspace độc lập (xem `AGENTS.md`); FE Flutter là repo riêng.
 
@@ -41,34 +41,10 @@
 
 | File | Mục đích |
 |------|---------|
-| [`DEPLOYMENT.md`](../DEPLOYMENT.md) | Production playbook (Ubuntu, Docker Compose, Ansible, Jenkins, monitoring). |
 | [`docs/MIGRATION_CHECKLIST.md`](MIGRATION_CHECKLIST.md) | Bring-up checklist trên server mới. |
 | [`docs/SEED-USERS-PROD.md`](SEED-USERS-PROD.md) | Seed users từ `users.json.enc` lên production DB. |
-| [`docs/MONITORING_DEPLOYMENT_NOTES.md`](MONITORING_DEPLOYMENT_NOTES.md) | Ghi chép tăng cường monitoring/alerting. |
 | [`docs/TREASURY_DAILY_RUNBOOK.md`](TREASURY_DAILY_RUNBOOK.md) | Runbook treasury: `treasury:daily` script + Task Scheduler. |
 | [`docs/PRODUCTION_SETUP.md`](PRODUCTION_SETUP.md) | VPS cũ (chiasegpu.vn) + Cloudflare Tunnel — **historical reference**. |
-
-## Go Services (Gradual Migration)
-
-Repo có 3 Go microservices chạy song song với NestJS trong giai đoạn migration: `market-aggregator` (port 8080), `matching-engine` (8081), `public-ws-gateway` (8082).
-
-| File | Mục đích |
-|------|---------|
-| [`go-services/README.md`](../go-services/README.md) | Quickstart + Docker Compose workflow + Makefile targets. |
-| [`go-services/docs/README.md`](../go-services/docs/README.md) | Kiến trúc chi tiết, Prometheus metrics, deployment từng service. |
-| [`go-services/docs/matching-engine.md`](../go-services/docs/matching-engine.md) | Chi tiết Matching Engine (domain models, safety modes). |
-| [`go-services/docs/metrics-reference.md`](../go-services/docs/metrics-reference.md) | Prometheus metrics reference. |
-| [`docs/GO_SERVICES_PRODUCTION_ROLLOUT.md`](GO_SERVICES_PRODUCTION_ROLLOUT.md) | Rollout + safety policy + cách deploy từng service trên production. |
-| [`docs/GO_PUBLIC_WS_ROLLOUT_RUNBOOK.md`](GO_PUBLIC_WS_ROLLOUT_RUNBOOK.md) | Runbook rollout ticker/Public WS feature flags. |
-| [`docs/GO_REAL_TRAFFIC_AND_MUTATION_PLAN.md`](GO_REAL_TRAFFIC_AND_MUTATION_PLAN.md) | Real traffic + matching mutation guardrails. |
-
-Local dev (Windows / Linux / macOS) chạy Go services qua unified `docker-compose.yml` ở repo root:
-
-```bash
-docker compose -f docker-compose.yml up -d --profile services
-# Hoặc dùng wrapper Makefile (cross-platform)
-cd go-services && make docker-up
-```
 
 ## Reference / Plans (đánh dấu cần review)
 
@@ -77,14 +53,13 @@ Các plan dưới đây lớn, đã superseded một phần. Trước khi dùng,
 | File | Status |
 |------|--------|
 | [`docs/INFRASTRUCTURE.md`](INFRASTRUCTURE.md) | Superseded; đề xuất archive. |
-| [`docs/KAFKA_EVENT_BUS_SOURCE_OF_TRUTH_PLAN.md`](KAFKA_EVENT_BUS_SOURCE_OF_TRUTH_PLAN.md) | Superseded bởi ADR-001 (relay/projection decoupling); đề xuất archive. |
-| [`docs/MULTI_DATABASE_TS_GO_ROADMAP.md`](MULTI_DATABASE_TS_GO_ROADMAP.md) | Roadmap 2026-04; phần runtime đã superseded; đề xuất archive. |
-| [`docs/GO_SHADOW_MATCHING_PLAN.md`](GO_SHADOW_MATCHING_PLAN.md) | Plan Phase 6-8; runtime ở [`GO_SERVICES_PRODUCTION_ROLLOUT.md`](GO_SERVICES_PRODUCTION_ROLLOUT.md). |
-| [`docs/GO_SERVICES_PRODUCTION_ROLLOUT.md`](GO_SERVICES_PRODUCTION_ROLLOUT.md) | Trạng thái thực tế rollout Go services. |
-| [`docs/GO_PUBLIC_WS_ROLLOUT_RUNBOOK.md`](GO_PUBLIC_WS_ROLLOUT_RUNBOOK.md) | Ticker/Public WS rollout feature flags. |
-| [`docs/GO_REAL_TRAFFIC_AND_MUTATION_PLAN.md`](GO_REAL_TRAFFIC_AND_MUTATION_PLAN.md) | Real traffic + matching mutation guardrails. |
 | [`docs/MOCK_DATA_AUDIT.md`](MOCK_DATA_AUDIT.md) | Audit mock data (seed + mock exchange). |
 | [`docs/TREASURY_E2E_CONFIG_DB_UI_PLAN.md`](TREASURY_E2E_CONFIG_DB_UI_PLAN.md) | Treasury E2E config — done for core rollout. |
+
+> **Removed 2026-09-06:** Go services (`market-aggregator`, `matching-engine`,
+> `public-ws-gateway`) đã được gỡ khỏi repo. Tất cả tài liệu rollout/roadmap liên
+> quan đã được chuyển vào [`archive/2026-09-06-GO_SERVICES_REMOVED/`](archive/2026-09-06-GO_SERVICES_REMOVED/README.md)
+> cho mục đích tham khảo lịch sử.
 
 ## Workflow liên quan FE
 

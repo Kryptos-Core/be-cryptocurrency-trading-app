@@ -25,7 +25,6 @@ NestJS App (Docker container, port 3000)
       ├── Redis (port 6379)
       ├── Kafka (port 9092)
       ├── ClickHouse (port 8123/9000)
-      └── Monitoring: Prometheus + Grafana + Alertmanager
 ```
 
 ### Tại sao dùng Cloudflare Tunnel?
@@ -80,12 +79,8 @@ sudo docker-compose -f docker-compose.prod.yml --env-file .env.prod ps
 | Kafka internal | `crypto_kafka` | `127.0.0.1:9092` |
 | Kafka external | `crypto_kafka` | `0.0.0.0:29092` |
 | ClickHouse | `crypto_clickhouse` | `127.0.0.1:8123`, `127.0.0.1:9000` |
-| Prometheus | `prometheus` | `127.0.0.1:9090` |
-| Grafana | `grafana` | `127.0.0.1:3001` |
-| Alertmanager | `alertmanager` | `127.0.0.1:9093` |
-| Node Exporter | `node_exporter` | `127.0.0.1:9100` |
 
-> **Lưu ý:** Baseline production posture chỉ public `3000` (backend) và `29092` (Kafka external). Toàn bộ DB, monitoring, và Kafka internal listener phải loopback-only.
+> **Lưu ý:** Baseline production posture chỉ public `3000` (backend) và `29092` (Kafka external). Toàn bộ DB và Kafka internal listener phải loopback-only.
 
 ### Backend healthcheck
 
@@ -135,12 +130,7 @@ sudo docker-compose -f docker-compose.prod.yml --env-file .env.prod up -d --forc
 
 ```bash
 curl -fsS http://127.0.0.1:3000/api/v1/health
-curl -fsS http://127.0.0.1:3000/api/v1/metrics >/dev/null
-curl -fsS http://127.0.0.1:9090/-/healthy
-curl -fsS http://127.0.0.1:9093/-/healthy
-curl -fsS http://127.0.0.1:9100/metrics >/dev/null
-curl -fsS http://127.0.0.1:3001/api/health
-ss -ltnp | grep -E ':(5432|5433|6379|8123|9000|9090|9092|9093|9100|29092|3000|3001)\b'
+ss -ltnp | grep -E ':(5432|5433|6379|8123|9000|9092|29092|3000)\b'
 ```
 
 ---
