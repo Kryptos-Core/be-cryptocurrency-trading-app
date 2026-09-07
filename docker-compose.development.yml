@@ -1,43 +1,11 @@
-# ============================================================
-# Development Docker Compose — NestJS app + infra
-# ============================================================
-# Env file: .env.development (REQUIRED, no .env file fallback).
-# Infra: docker-compose.infrastructure.development.yml (included).
-#
-# Usage:
-#   docker compose --env-file .env.development -f docker-compose.development.yml up -d
-#
-# Pairing rule (mandatory):
-#   docker-compose.development.yml          <-> .env.development
-#   docker-compose.infrastructure.development.yml <-> .env.development
-#   docker-compose.staging.yml              <-> .env.staging
-#   docker-compose.prod.yml                 <-> .env.prod
-#
-# Security baseline (VPS deploy):
-#   - security_opt: no-new-privileges → prevent privilege escalation
-#   - cap_drop: [ALL] + cap_add: [CHOWN, SETUID, SETGID] → least-privilege
-#   - read_only: false + tmpfs /tmp → writable for NestJS logs, /tmp ephemeral
-# ============================================================
-
-x-security-default: &security-default
-  security_opt:
-    - no-new-privileges:true
-  cap_drop:
-    - ALL
-  cap_add:
-    - CHOWN
-    - SETUID
-    - SETGID
-  read_only: false
-  tmpfs:
-    - /tmp:size=200M,mode=1777
+# Pairs with docker-compose.infrastructure.development.yml.
+# Env: .env.development (REQUIRED, no .env fallback).
 
 services:
   app:
     build:
       context: .
-      dockerfile: Dockerfile.prod
-      target: production
+      dockerfile: Dockerfile.development
     container_name: crypto-app
     image: crypto-backend:dev
     restart: unless-stopped
@@ -58,6 +26,7 @@ services:
     ports:
       - "127.0.0.1:8081:3000"
     volumes:
+      # See scripts/docker/ensure-firebase-perms.sh if app fails with EACCES.
       - ./firebase-service-account.json:/app/firebase-service-account.json:ro
     depends_on:
       postgres:
@@ -65,7 +34,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/v1/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/v1/health/ready"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -85,4 +54,15 @@ services:
       options:
         max-size: "20m"
         max-file: "3"
-    <<: *security-default
+    # Security baseline (least-privilege for VPS deploy)
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    read_only: false
+    tmpfs:
+      - /tmp:size=200M,mode=1777
