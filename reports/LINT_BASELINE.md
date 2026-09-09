@@ -150,7 +150,7 @@
 |---|---|---|
 | `biome.json` | Modified | Thêm `.mjs`, `useImportType`, `useExportType`, domain overrides |
 | `.dependency-cruiser.cjs` | Created | 12 forbidden dependency rules |
-| `.dependency-cruiser-allowlist.cjs` | Created | Template cho allowlist |
+| `.dependency-cruiser-allowlist.md` | Created | Tracking template cho allowlist |
 | `scripts/check-eda-ddd-patterns.mjs` | Created | AST-level pattern check (10 rules) |
 | `scripts/check-eda-ddd-allowlist.txt` | Created | Allowlist cho legacy violations |
 | `package.json` | Modified | Thêm scripts `lint:depcruise`, `lint:eda-ddd`, `lint:all` |
