@@ -1,0 +1,119 @@
+
+> crypto-trading-backend@1.0.0 lint:eda-ddd:json
+> node scripts/check-eda-ddd-patterns.mjs --json
+
+{
+  "summary": {
+    "errors": 1,
+    "warnings": 12,
+    "filesScanned": 985,
+    "parseErrors": 0,
+    "durationSeconds": 1.929
+  },
+  "violations": [
+    {
+      "file": "src/modules/auth/domain/ports/auth-repository.port.ts",
+      "rule": "port-must-export-symbol",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository port 'src/modules/auth/domain/ports/auth-repository.port.ts' (or a sibling injection-tokens.ts) SHOULD export a DI token constant ending in '_REPOSITORY'.",
+      "fix": "Add to injection-tokens.ts: export const <NAME>_REPOSITORY = Symbol('<NAME>_REPOSITORY');"
+    },
+    {
+      "file": "src/modules/exchange-rate/infrastructure/persistence/exchange-rate-audit.repository.impl.ts",
+      "rule": "repo-impl-must-implement-port",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository impl 'src/modules/exchange-rate/infrastructure/persistence/exchange-rate-audit.repository.impl.ts' does not 'implements exchange-rate-auditRepositoryPort'.",
+      "fix": "class exchange-rate-audit.repository implements exchange-rate-auditRepositoryPort { ... }"
+    },
+    {
+      "file": "src/modules/orders/domain/aggregates/order-placement-draft.aggregate.spec.ts",
+      "rule": "aggregate-file-naming",
+      "severity": "error",
+      "line": 1,
+      "message": "File 'src/modules/orders/domain/aggregates/order-placement-draft.aggregate.spec.ts' in domain/aggregates/ MUST end with '.aggregate.ts'.",
+      "fix": "Rename file to order-placement-draft.aggregate.spec.aggregate.ts"
+    },
+    {
+      "file": "src/modules/orders/infrastructure/persistence/order.repository.impl.ts",
+      "rule": "repo-impl-must-implement-port",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository impl 'src/modules/orders/infrastructure/persistence/order.repository.impl.ts' does not 'implements orderRepositoryPort'.",
+      "fix": "class order.repository implements orderRepositoryPort { ... }"
+    },
+    {
+      "file": "src/modules/system-config/infrastructure/persistence/system-config.repository.impl.ts",
+      "rule": "repo-impl-must-implement-port",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository impl 'src/modules/system-config/infrastructure/persistence/system-config.repository.impl.ts' does not 'implements system-configRepositoryPort'.",
+      "fix": "class system-config.repository implements system-configRepositoryPort { ... }"
+    },
+    {
+      "file": "src/modules/treasury/domain/ports/treasury-main-wallet-repository.port.ts",
+      "rule": "port-must-export-symbol",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository port 'src/modules/treasury/domain/ports/treasury-main-wallet-repository.port.ts' (or a sibling injection-tokens.ts) SHOULD export a DI token constant ending in '_REPOSITORY'.",
+      "fix": "Add to injection-tokens.ts: export const <NAME>_REPOSITORY = Symbol('<NAME>_REPOSITORY');"
+    },
+    {
+      "file": "src/modules/treasury/domain/ports/treasury-onchain-read-repository.port.ts",
+      "rule": "port-must-export-symbol",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository port 'src/modules/treasury/domain/ports/treasury-onchain-read-repository.port.ts' (or a sibling injection-tokens.ts) SHOULD export a DI token constant ending in '_REPOSITORY'.",
+      "fix": "Add to injection-tokens.ts: export const <NAME>_REPOSITORY = Symbol('<NAME>_REPOSITORY');"
+    },
+    {
+      "file": "src/modules/treasury/domain/ports/treasury-operation-repository.port.ts",
+      "rule": "port-must-export-symbol",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository port 'src/modules/treasury/domain/ports/treasury-operation-repository.port.ts' (or a sibling injection-tokens.ts) SHOULD export a DI token constant ending in '_REPOSITORY'.",
+      "fix": "Add to injection-tokens.ts: export const <NAME>_REPOSITORY = Symbol('<NAME>_REPOSITORY');"
+    },
+    {
+      "file": "src/modules/treasury/domain/ports/treasury-transaction-wallet-repository.port.ts",
+      "rule": "port-must-export-symbol",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository port 'src/modules/treasury/domain/ports/treasury-transaction-wallet-repository.port.ts' (or a sibling injection-tokens.ts) SHOULD export a DI token constant ending in '_REPOSITORY'.",
+      "fix": "Add to injection-tokens.ts: export const <NAME>_REPOSITORY = Symbol('<NAME>_REPOSITORY');"
+    },
+    {
+      "file": "src/modules/users/domain/ports/users-repository.port.ts",
+      "rule": "port-must-export-symbol",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository port 'src/modules/users/domain/ports/users-repository.port.ts' (or a sibling injection-tokens.ts) SHOULD export a DI token constant ending in '_REPOSITORY'.",
+      "fix": "Add to injection-tokens.ts: export const <NAME>_REPOSITORY = Symbol('<NAME>_REPOSITORY');"
+    },
+    {
+      "file": "src/modules/wallets/infrastructure/persistence/admin-wallet-adjustment.repository.impl.ts",
+      "rule": "repo-impl-must-implement-port",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository impl 'src/modules/wallets/infrastructure/persistence/admin-wallet-adjustment.repository.impl.ts' does not 'implements admin-wallet-adjustmentRepositoryPort'.",
+      "fix": "class admin-wallet-adjustment.repository implements admin-wallet-adjustmentRepositoryPort { ... }"
+    },
+    {
+      "file": "src/modules/wallets/infrastructure/persistence/wallet-ledger.repository.impl.ts",
+      "rule": "repo-impl-must-implement-port",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository impl 'src/modules/wallets/infrastructure/persistence/wallet-ledger.repository.impl.ts' does not 'implements wallet-ledgerRepositoryPort'.",
+      "fix": "class wallet-ledger.repository implements wallet-ledgerRepositoryPort { ... }"
+    },
+    {
+      "file": "src/modules/wallets/infrastructure/persistence/wallet.repository.impl.ts",
+      "rule": "repo-impl-must-implement-port",
+      "severity": "warn",
+      "line": 1,
+      "message": "Repository impl 'src/modules/wallets/infrastructure/persistence/wallet.repository.impl.ts' does not 'implements walletRepositoryPort'.",
+      "fix": "class wallet.repository implements walletRepositoryPort { ... }"
+    }
+  ]
+}

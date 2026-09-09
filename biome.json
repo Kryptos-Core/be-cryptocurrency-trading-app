@@ -7,7 +7,13 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["src/**/*.ts", "scripts/**/*.ts"]
+    "includes": [
+      "src/**/*.ts",
+      "scripts/**/*.ts",
+      "scripts/**/*.mjs",
+      "!.dependency-cruiser.cjs",
+      "!.dependency-cruiser-allowlist.cjs"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -36,7 +42,8 @@
       "style": {
         "noCommonJs": "off",
         "noNonNullAssertion": "warn",
-        "useImportType": "off"
+        "useImportType": "warn",
+        "useExportType": "warn"
       },
       "suspicious": {
         "noDebugger": "error",
@@ -81,13 +88,74 @@
         "src/modules/treasury/**/*.ts",
         "src/modules/**/domain/**/*.ts",
         "src/common/ddd/**/*.ts",
-        "src/common/domain-events/**/*.ts",
         "src/modules/blockchain/**/*.ts"
       ],
       "linter": {
         "rules": {
           "style": {
-            "noNonNullAssertion": "error"
+            "noNonNullAssertion": "error",
+            "useImportType": "error",
+            "useExportType": "error",
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/entities",
+                      "@/entities/*",
+                      "@/modules/*/infrastructure",
+                      "@/modules/*/infrastructure/*",
+                      "@nestjs/common",
+                      "@nestjs/core",
+                      "@nestjs/platform-*",
+                      "@nestjs/typeorm",
+                      "@nestjs/config",
+                      "@nestjs/cqrs",
+                      "@nestjs/event-emitter",
+                      "typeorm",
+                      "typeorm/*",
+                      "rxjs",
+                      "reflect-metadata"
+                    ],
+                    "message": "Domain layer MUST be framework- and infrastructure-agnostic. See docs/LINTING_RULES.md for the layered architecture rules."
+                  }
+                ]
+              }
+            }
+          },
+          "suspicious": {
+            "noExplicitAny": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/common/domain-events/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noNonNullAssertion": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/modules/**/domain/aggregates/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/modules/*/application", "@/modules/*/infrastructure"],
+                    "message": "Domain aggregate MUST NOT depend on application or infrastructure layers."
+                  }
+                ]
+              }
+            }
           }
         }
       }
@@ -101,6 +169,25 @@
             "noUnusedVariables": "warn"
           },
           "style": {
+            "noNonNullAssertion": "warn"
+          },
+          "suspicious": {
+            "noExplicitAny": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["scripts/**/*.mjs"],
+      "linter": {
+        "rules": {
+          "recommended": true,
+          "correctness": {
+            "noUnusedImports": "warn",
+            "noUnusedVariables": "warn"
+          },
+          "style": {
+            "noCommonJs": "off",
             "noNonNullAssertion": "warn"
           },
           "suspicious": {

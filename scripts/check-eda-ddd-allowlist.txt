@@ -1,0 +1,12 @@
+# check-eda-ddd-patterns.mjs allowlist
+#
+# Format:
+#   <relative_path>|<rule_id>|<reason>|<expiry_date>
+#
+# Lines starting with `#` are comments.
+# An empty expiry_date means "no expiry" (use sparingly).
+#
+# Example:
+#   src/modules/foo/domain/services/foo.service.ts|no-injectable-in-domain-services|legacy-pending-refactor|2026-12-31
+#
+# Use `npm run lint:eda-ddd:verbose` to see the rule_id for each violation.

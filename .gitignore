@@ -26,3 +26,8 @@ src/seed/data/users.json
 coverage/
 .coverage-tmp/
 src/coverage/
+
+# Depcruise graph + lint reports
+reports/depcruise-graph.html
+reports/depcruise-baseline.json
+reports/depcruise-latest.json

@@ -863,6 +863,101 @@ export const NOTIFICATION_PROVIDERS: Provider[] = [
 
 ---
 
+## 10. Linting & Enforcement
+
+Dự án sử dụng **ba công cụ bổ trợ** để cưỡng bức tuân thủ kiến trúc DDD/EDA mô tả trong tài liệu này. Mỗi công cụ cover một khía cạnh khác nhau:
+
+| Công cụ | Vai trò | Phạm vi |
+|---|---|---|
+| [Biome 2.x](https://biomejs.dev/) | Style + import path ràng buộc theo layer | `src/modules/**/domain/**` |
+| [dependency-cruiser 16.x](https://github.com/sverweij/dependency-cruiser) | Forbidden dependency giữa các layer/bounded-context | toàn bộ `src/` |
+| `scripts/check-eda-ddd-patterns.mjs` (AST) | Code-shape: class extends base, file naming, use-case structure | toàn bộ `src/` |
+
+### 10.1. Cách chạy
+
+```bash
+# Chạy từng phần
+npm run lint                       # Biome (style + import path rules)
+npm run lint:boundaries            # Cross-context import check (script cũ)
+npm run lint:depcruise             # Dependency boundaries (depcruise)
+npm run lint:depcruise:graph       # Sinh reports/depcruise-graph.html
+npm run lint:eda-ddd               # AST-level EDA/DDD patterns
+npm run lint:eda-ddd:verbose       # Chi tiết từng violation
+npm run lint:eda-ddd:json          # Output JSON cho CI
+
+# Chạy tất cả (CI gate)
+npm run lint:all
+```
+
+### 10.2. Tóm tắt rule
+
+#### Biome (xem `biome.json`)
+
+- **Global**: `useImportType: warn`, `useExportType: warn`, `noUnusedImports: error`.
+- **Domain layer override** (`src/modules/**/domain/**`, `src/common/ddd/**`, `src/modules/blockchain/**`, `src/modules/treasury/**`):
+  - `noNonNullAssertion: error`
+  - `useImportType: error`, `useExportType: error`
+  - `noRestrictedImports: error` — cấm `@/entities`, `@/entities/*`, `@/modules/*/infrastructure`, `@nestjs/*`, `typeorm`, `rxjs`, `reflect-metadata`.
+
+#### dependency-cruiser (xem `.dependency-cruiser.cjs`)
+
+- `no-domain-import-typeorm-entities` — domain không import từ `src/entities/`.
+- `no-domain-import-other-domain` — domain không import domain context khác.
+- `no-domain-import-application` — domain không import application.
+- `no-domain-import-infrastructure` — domain không import infrastructure.
+- `no-domain-import-controllers` — domain không import controllers.
+- `no-domain-import-nestjs-decorators` — domain không dùng `@nestjs/*`.
+- `no-domain-import-typeorm` — domain không dùng package `typeorm`.
+- `no-application-import-other-application` — application layer không được gọi chéo qua `application/`.
+- `no-application-import-infrastructure-of-other-context` — không được inject infrastructure của context khác.
+- `no-controller-import-other-controller` — controllers không depend lẫn nhau.
+- `no-common-import-modules` — `src/common/**` không được depend `src/modules/**`.
+- `no-typeorm-entity-import-in-application-or-controllers` (warn) — application/controllers nên nhận domain model, không phải TypeORM entity.
+
+#### AST script (xem `scripts/check-eda-ddd-patterns.mjs`)
+
+| Rule | Severity | Mô tả |
+|---|---|---|
+| `aggregate-must-extend-aggregateroot` | error | Class trong `domain/aggregates/` phải `extends AggregateRoot`. |
+| `aggregate-file-naming` | error | File trong `domain/aggregates/` phải kết thúc `.aggregate.ts` (trừ `.spec.ts`). |
+| `aggregate-class-naming` | warn | Class trong `domain/aggregates/` nên kết thúc `Aggregate`. |
+| `no-injectable-in-domain-services` | error | Class trong `domain/services/` không được có `@Injectable()`. |
+| `use-case-must-have-class` | error | File `.use-case.ts` phải chứa class. |
+| `use-case-must-have-execute` | error | Class `*UseCase` phải có method `execute()`. |
+| `port-must-export-symbol` | warn | Port file (hoặc sibling `injection-tokens.ts`) nên export DI token `_REPOSITORY`. |
+| `domain-event-must-extend-base` | error | Class trong `domain/events/` phải `extends DomainEvent`. |
+| `value-object-must-extend-base` | error | Class trong `domain/value-objects/` phải `extends ValueObject`. |
+| `repo-impl-must-implement-port` | warn | `*.repository.impl.ts` phải `implements <Name>RepositoryPort`. |
+| `controller-file-naming` | warn | File trong `controllers/` nên kết thúc `.controller.ts`. |
+
+### 10.3. Cách xử lý violation
+
+1. **Fix đúng cách**: Sửa code để tuân thủ rule. Đây là cách ưu tiên.
+2. **Suppress per-file**: Thêm `// eda-ddd-allow: <rule-id>` vào **20 dòng đầu** của file cho AST script.
+3. **Allowlist có thời hạn**: Thêm vào `scripts/check-eda-ddd-allowlist.txt`:
+   ```
+   <relative_path>|<rule_id>|<reason>|<expiry_date>
+   ```
+   Ví dụ: `src/modules/foo/domain/services/foo.service.ts|no-injectable-in-domain-services|legacy-pending-refactor|2026-12-31`.
+
+### 10.4. Quy trình áp dụng mới
+
+1. Mọi PR mới phải pass `npm run lint:all`.
+2. Trước khi tạo feature mới, đọc [docs/LINTING_RULES.md](./LINTING_RULES.md) để hiểu các rule và mục đích của chúng.
+3. Review định kỳ (quarterly): quét `scripts/check-eda-ddd-allowlist.txt`, xóa/gia hạn entry đã hết hạn.
+4. Khi thêm bounded context mới, đảm bảo file mới tuân thủ tất cả rule ngay từ đầu — không cần allowlist.
+
+### 10.5. Bổ sung rule mới
+
+Khi muốn thêm rule mới:
+
+1. Thêm vào `biome.json` nếu rule đó về style/import.
+2. Thêm vào `.dependency-cruiser.cjs` nếu rule về dependency giữa các module.
+3. Thêm rule function mới vào `scripts/check-eda-ddd-patterns.mjs` và đăng ký vào `ALL_RULES` nếu rule cần AST-level check.
+4. Cập nhật [docs/LINTING_RULES.md](./LINTING_RULES.md) với mô tả rule mới.
+
+---
+
 ## Quick Reference: Layer Responsibilities
 
 ```

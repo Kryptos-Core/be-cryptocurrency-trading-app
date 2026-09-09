@@ -1,0 +1,48 @@
+
+> crypto-trading-backend@1.0.0 lint:depcruise
+> depcruise src --config .dependency-cruiser.cjs
+
+
+  warn no-typeorm-entity-import-in-application-or-controllers: src/modules/orders/application/use-cases/create-order.use-case.ts ΓåÆ src/entities/order.entity.ts
+  warn no-typeorm-entity-import-in-application-or-controllers: src/modules/markets/application/queries/get-market-pair.query.ts ΓåÆ src/entities/read-market-pair.entity.ts
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/trading-price-validator.service.ts ΓåÆ node_modules/@nestjs/common/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/strategies/price-time-priority.strategy.ts ΓåÆ node_modules/@nestjs/common/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/strategies/price-time-priority.strategy.spec.ts ΓåÆ node_modules/@nestjs/testing/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/strategies/market-order.strategy.ts ΓåÆ node_modules/@nestjs/common/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/strategies/market-order.strategy.spec.ts ΓåÆ node_modules/@nestjs/testing/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/orderbook/sell-queue.service.ts ΓåÆ node_modules/@nestjs/common/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/orderbook/sell-queue.service.spec.ts ΓåÆ node_modules/@nestjs/testing/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/orderbook/order-book.service.ts ΓåÆ node_modules/@nestjs/common/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/orderbook/order-book.service.spec.ts ΓåÆ node_modules/@nestjs/testing/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/orderbook/buy-queue.service.ts ΓåÆ node_modules/@nestjs/common/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/orderbook/buy-queue.service.spec.ts ΓåÆ node_modules/@nestjs/testing/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/matching.service.ts ΓåÆ node_modules/@nestjs/config/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/matching.service.ts ΓåÆ node_modules/@nestjs/common/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/matching.service.spec.ts ΓåÆ node_modules/@nestjs/testing/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/matching.service.spec.ts ΓåÆ node_modules/@nestjs/config/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/circuit-breaker.service.ts ΓåÆ node_modules/@nestjs/common/index.js
+  error no-domain-import-nestjs-decorators: src/modules/matching/domain/services/circuit-breaker.service.spec.ts ΓåÆ node_modules/@nestjs/testing/index.js
+  error no-domain-import-nestjs-decorators: src/modules/blockchain/domain/services/deposit-fx.service.ts ΓåÆ node_modules/@nestjs/common/index.js
+  error no-domain-import-infrastructure: src/modules/matching/domain/services/matching.service.ts ΓåÆ src/modules/matching/infrastructure/observers/index.ts
+  error no-domain-import-infrastructure: src/modules/matching/domain/services/matching.service.spec.ts ΓåÆ src/modules/matching/infrastructure/observers/index.ts
+  error no-common-import-modules: src/common/reconciliation/reconciliation.module.ts ΓåÆ src/modules/blockchain/blockchain.module.ts
+  error no-common-import-modules: src/common/reconciliation/blockchain-confirmation.scheduler.ts ΓåÆ src/modules/blockchain/application/use-cases/withdrawals/onchain-withdrawal.service.ts
+  error no-common-import-modules: src/common/outbox/projection-consumer-runner.service.ts ΓåÆ src/modules/notifications/onchain-deposit-outbox-notification.service.ts
+  error no-common-import-modules: src/common/outbox/outbox.module.ts ΓåÆ src/modules/system-config/system-config.module.ts
+  error no-common-import-modules: src/common/outbox/outbox.module.ts ΓåÆ src/modules/redis/redis.module.ts
+  error no-common-import-modules: src/common/outbox/outbox.module.ts ΓåÆ src/modules/notifications/notifications.module.ts
+  error no-common-import-modules: src/common/outbox/outbox-integration-sync.service.ts ΓåÆ src/modules/notifications/onchain-deposit-outbox-notification.service.ts
+  error no-common-import-modules: src/common/outbox/outbox-integration-sync.service.spec.ts ΓåÆ src/modules/notifications/onchain-deposit-outbox-notification.service.ts
+  error no-common-import-modules: src/common/outbox/outbox-admin.service.ts ΓåÆ src/modules/system-config/system-config.service.ts
+  error no-common-import-modules: src/common/outbox/outbox-admin.service.spec.ts ΓåÆ src/modules/system-config/system-config.service.ts
+  error no-common-import-modules: src/common/bull-board/bull-board.service.ts ΓåÆ src/modules/treasury/constants.ts
+  error no-common-import-modules: src/common/bull-board/bull-board.service.ts ΓåÆ src/modules/payment-config/payment-config.service.ts
+  error no-common-import-modules: src/common/bull-board/bull-board.service.ts ΓåÆ src/modules/matching/infrastructure/queue/matching-queue.service.ts
+  error no-common-import-modules: src/common/bull-board/bull-board.service.ts ΓåÆ src/modules/blockchain/deposit-watcher/deposit-watcher.constants.ts
+  error no-common-import-modules: src/common/bull-board/bull-board.module.ts ΓåÆ src/modules/treasury/constants.ts
+  error no-common-import-modules: src/common/bull-board/bull-board.module.ts ΓåÆ src/modules/payment-config/payment-config.service.ts
+  error no-common-import-modules: src/common/bull-board/bull-board.module.ts ΓåÆ src/modules/matching/infrastructure/queue/matching-queue.service.ts
+  error no-common-import-modules: src/common/bull-board/bull-board.module.ts ΓåÆ src/modules/blockchain/deposit-watcher/deposit-watcher.constants.ts
+
+x 40 dependency violations (38 errors, 2 warnings). 1051 modules, 3589 dependencies cruised.
+
