@@ -36,7 +36,6 @@ biome.json
 .editorconfig
 test
 tests
-scripts
 docs
 docs/
 .arch-builder

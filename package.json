@@ -10,6 +10,7 @@
     "build": "nest build",
     "start:prod": "cross-env NODE_ENV=production node dist/main",
     "start:staging": "cross-env NODE_ENV=staging nest start",
+
     "lint": "biome lint ./src ./scripts",
     "lint:fix": "biome lint --write ./src ./scripts",
     "lint:boundaries": "node scripts/check-module-boundaries.mjs",
@@ -20,13 +21,24 @@
     "lint:eda-ddd:verbose": "node scripts/check-eda-ddd-patterns.mjs --verbose",
     "lint:eda-ddd:json": "node scripts/check-eda-ddd-patterns.mjs --json",
     "lint:all": "npm run lint && npm run lint:boundaries && npm run lint:depcruise && npm run lint:eda-ddd",
+
     "audit:config": "node scripts/audit-config-keys.mjs",
+
     "db:migrate": "cross-env NODE_ENV=development ts-node -r tsconfig-paths/register src/seed/run-migrations.ts",
-    "db:migrate:prod": "node dist/seed/run-migrations.js",
-    "db:seed": "cross-env NODE_ENV=development ts-node -r tsconfig-paths/register src/seed/run-seed.ts",
-    "docker:infra:up": "docker-compose -f docker-compose.infrastructure.yml --env-file .env.development up -d",
-    "docker:infra:down": "docker-compose -f docker-compose.infrastructure.yml --env-file .env.development down",
-    "deploy:prod:full": "docker-compose -f docker-compose.prod.yml --env-file .env.prod up -d --build && docker-compose -f docker-compose.prod.yml --env-file .env.prod exec app npm run db:migrate:prod && docker-compose -f docker-compose.prod.yml --env-file .env.prod exec clickhouse clickhouse-client --host 127.0.0.1 --port 9000 --query \"$(cat scripts/docker/clickhouse-init.sql)\""
+    "db:migrate:staging": "node dist/seed/run-migrations.js",
+
+    "db:seed:development": "cross-env NODE_ENV=development ts-node -r tsconfig-paths/register src/seed/run-seed.ts",
+    "db:seed:staging": "cross-env NODE_ENV=staging ts-node -r tsconfig-paths/register src/seed/run-seed.ts",
+
+    "docker:infra:up": "docker-compose -f docker-compose.infrastructure.development.yml --env-file .env.development up -d",
+    "docker:infra:down": "docker-compose -f docker-compose.infrastructure.development.yml --env-file .env.development down",
+
+    "docker:infra:staging:up": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging up -d",
+    "docker:infra:staging:down": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging down",
+
+    "deploy:staging:full": "npm run deploy:staging:up && npm run deploy:staging:migrate",
+    "deploy:staging:up": "docker-compose -f docker-compose.staging.yml --env-file .env.staging --profile clickhouse up -d --build",
+    "deploy:staging:migrate": "docker-compose -f docker-compose.staging.yml --env-file .env.staging --profile clickhouse exec app npm run db:migrate:staging"
   },
   "engines": {
     "node": ">=22.0.0 <23"

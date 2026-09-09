@@ -8,6 +8,8 @@
 # App listen port 8082 để tránh đụng với dev (8081).
 # Xem docs/DOCKER_SETUP.md để biết chi tiết.
 
+name: crypto-trading-staging
+
 include:
   - ./docker-compose.infrastructure.staging.yml
 

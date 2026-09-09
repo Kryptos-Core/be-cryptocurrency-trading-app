@@ -7,7 +7,7 @@ dist/
 .env.development
 .env.staging
 .env.prod
-.env.*
+# .env.*
 
 # Firebase / GCP service account keys (must never be in VCS)
 firebase-service-account.json

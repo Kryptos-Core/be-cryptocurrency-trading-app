@@ -11,8 +11,8 @@ RUN npm ci --legacy-peer-deps
 
 COPY src ./src
 COPY scripts ./scripts
-# tsc-alias rewrite alias @/* -> relative path, runtime không cần tsconfig-paths/register
-RUN npm run build && npx tsc-alias -p tsconfig.prod-runtime.json
+
+RUN npm run build && npx tsc-alias -p tsconfig.build.json
 
 # Non-root user (uid 1001) cho security baseline
 RUN mkdir -p public logs && \
