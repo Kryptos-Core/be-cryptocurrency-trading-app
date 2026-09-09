@@ -21,7 +21,9 @@ RUN mkdir -p public logs && \
     chown -R nestjs:nodejs /app
 USER nestjs
 
-ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
+# NODE_ENV=development: bật Swagger UI (/api/docs) + auto-migration khi boot.
+# Staging/prod dùng Dockerfile riêng với NODE_ENV=production qua compose env.
+ENV NODE_ENV=development PORT=3000 HOST=0.0.0.0
 
 EXPOSE 3000
 

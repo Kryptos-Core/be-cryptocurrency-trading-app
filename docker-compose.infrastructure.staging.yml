@@ -1,0 +1,179 @@
+# ============================================================
+# Staging infrastructure (Postgres + Redis always; Kafka / ClickHouse /
+# Timescale qua --profile). Paired with .env.staging (mandatory — no .env fallback).
+#
+# Container / network / volume names khác với development để tránh xung đột khi
+# cùng host. Postgres + Redis KHÔNG expose port ra host (container-to-container
+# trong network; nếu cần debug thì SSH tunnel).
+#
+# Usage:
+#   docker compose --env-file .env.staging -f docker-compose.infrastructure.staging.yml up -d
+#   docker compose --env-file .env.staging -f docker-compose.infrastructure.staging.yml --profile kafka up -d
+#   docker compose --env-file .env.staging -f docker-compose.infrastructure.staging.yml --profile clickhouse up -d
+#   docker compose --env-file .env.staging -f docker-compose.infrastructure.staging.yml --profile timescale up -d
+#
+# Xem docs/DOCKER_SETUP.md để biết chi tiết.
+# ============================================================
+
+name: crypto-trading-staging
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: crypto-trading-staging-postgres
+    restart: unless-stopped
+    networks: [crypto-trading-network]
+    environment:
+      POSTGRES_USER: ${CORE_DB_USERNAME:?required}
+      POSTGRES_PASSWORD: ${CORE_DB_PASSWORD:?required}
+      POSTGRES_DB: ${CORE_DB_NAME:?required}
+      TZ: UTC
+    volumes:
+      - crypto-trading-staging-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CORE_DB_USERNAME} -d ${CORE_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: 3 }
+
+  redis:
+    image: redis:7-alpine
+    container_name: crypto-trading-staging-redis
+    restart: unless-stopped
+    networks: [crypto-trading-network]
+    command: >-
+      sh -c 'if [ -z "$REDIS_PASSWORD" ]; then redis-server --appendonly yes; else redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"; fi'
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      TZ: UTC
+    volumes:
+      - crypto-trading-staging-redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ${REDIS_PASSWORD:+-a $REDIS_PASSWORD} ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: 3 }
+
+  # Kafka — KRaft combined mode. Bật bằng --profile kafka khi cần test event bus.
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: crypto-trading-staging-kafka
+    restart: unless-stopped
+    networks: [crypto-trading-network]
+    profiles: [kafka]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_EXTERNAL:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:${KAFKA_EXTERNAL_PORT:-29092},CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://${APP_HOSTNAME:-localhost}:${KAFKA_EXTERNAL_PORT:-29092}
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_DATA_DIRS: /var/lib/kafka/data
+      TZ: UTC
+    volumes:
+      - crypto-trading-staging-kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/usr/bin/kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: 3 }
+
+  # ClickHouse — analytics / audit log. Bật bằng --profile clickhouse.
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.6-alpine
+    container_name: crypto-trading-staging-clickhouse
+    restart: unless-stopped
+    networks: [crypto-trading-network]
+    profiles: [clickhouse]
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-default}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+      TZ: UTC
+    volumes:
+      - crypto-trading-staging-clickhouse-data:/var/lib/clickhouse
+      - ./scripts/docker/clickhouse-init.sql:/docker-entrypoint-initdb.d/clickhouse-init.sql:ro
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--host", "127.0.0.1", "--port", "9000", "--query", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: 3 }
+
+  # TimescaleDB — market read store. Bật bằng --profile timescale.
+  timescaledb:
+    image: timescale/timescaledb:2.17.2-pg16
+    container_name: crypto-trading-staging-timescaledb
+    restart: unless-stopped
+    networks: [crypto-trading-network]
+    profiles: [timescale]
+    environment:
+      POSTGRES_USER: ${MARKET_TS_USERNAME:?required}
+      POSTGRES_PASSWORD: ${MARKET_TS_PASSWORD:?required}
+      POSTGRES_DB: ${MARKET_TS_DB:?required}
+      TIMESCALEDB_TELEMETRY: 'off'
+      TS_TUNE_MEMORY: 512MB
+      TS_TUNE_MAX_CONNS: 100
+      TZ: UTC
+    volumes:
+      - crypto-trading-staging-timescaledb-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MARKET_TS_USERNAME} -d ${MARKET_TS_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: 3 }
+
+networks:
+  crypto-trading-network: { name: crypto-trading-staging-network }
+
+volumes:
+  crypto-trading-staging-postgres-data:
+  crypto-trading-staging-redis-data:
+  crypto-trading-staging-kafka-data:
+  crypto-trading-staging-clickhouse-data:
+  crypto-trading-staging-timescaledb-data:

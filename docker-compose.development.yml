@@ -1,5 +1,13 @@
-# Pairs with docker-compose.infrastructure.development.yml.
+# App service cho development. Include infrastructure (postgres + redis always,
+# kafka/clickhouse/timescale qua --profile).
+#
 # Env: .env.development (REQUIRED, no .env fallback).
+# NODE_ENV=development: bật Swagger UI (/api/docs) + auto-migration khi boot.
+#
+# Xem docs/DOCKER_SETUP.md để biết chi tiết + smoke test commands.
+
+include:
+  - ./docker-compose.infrastructure.development.yml
 
 services:
   app:
@@ -12,21 +20,16 @@ services:
     env_file:
       - .env.development
     environment:
-      NODE_ENV: production
+      # Force dev mode regardless of what's in .env.development.
+      NODE_ENV: development
       PORT: "3000"
       CORE_DB_HOST: postgres
-      CORE_DB_PORT: "5432"
       REDIS_HOST: redis
-      REDIS_PORT: "6379"
       MARKET_TS_HOST: timescaledb
-      APP_HOSTNAME: ${APP_HOSTNAME:-localhost}
-      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8081}
-      CORS_ORIGIN: ${CORS_ORIGIN:-*}
-      SWAGGER_ENABLED: "true"
     ports:
       - "127.0.0.1:8081:3000"
     volumes:
-      # See scripts/docker/ensure-firebase-perms.sh if app fails with EACCES.
+      # Xem scripts/docker/ensure-firebase-perms.sh nếu app fail với EACCES.
       - ./firebase-service-account.json:/app/firebase-service-account.json:ro
     depends_on:
       postgres:
@@ -41,20 +44,6 @@ services:
       start_period: 90s
     networks:
       - crypto-trading-network
-    deploy:
-      resources:
-        limits:
-          cpus: "1.5"
-          memory: 1536M
-        reservations:
-          cpus: "0.3"
-          memory: 384M
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "20m"
-        max-file: "3"
-    # Security baseline (least-privilege for VPS deploy)
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -66,3 +55,6 @@ services:
     read_only: false
     tmpfs:
       - /tmp:size=200M,mode=1777
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: 3 }

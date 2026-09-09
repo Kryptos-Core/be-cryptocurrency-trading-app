@@ -1,52 +1,29 @@
 # ============================================================
-# Development infrastructure (Postgres, Redis, Kafka, ClickHouse, TimescaleDB).
-# Pair: .env.development (mandatory — no .env fallback).
-# Included by docker-compose.development.yml.
+# Development infrastructure (Postgres + Redis always; Kafka / ClickHouse /
+# Timescale qua --profile). Paired with .env.development (mandatory — no .env fallback).
 #
-# Usage (standalone infra):
+# Usage:
 #   docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml up -d
 #   docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml --profile kafka up -d
 #   docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml --profile clickhouse up -d
 #   docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml --profile timescale up -d
 #
-# Profiles:
-#   - kafka: Kafka (KRaft combined mode — broker + controller)
-#   - clickhouse: ClickHouse
-#   - timescale: TimescaleDB
+# Xem docs/DOCKER_SETUP.md để biết chi tiết + lý do từng config.
 # ============================================================
 
 name: crypto-trading-dev
-
-x-logging: &default-logging
-  driver: "json-file"
-  options:
-    max-size: "20m"
-    max-file: "3"
-
-x-security-infra: &security-infra
-  security_opt:
-    - no-new-privileges:true
-  cap_drop:
-    - ALL
-  cap_add:
-    - CHOWN
-    - SETUID
-    - SETGID
-    - DAC_OVERRIDE  # Postgres/Redis need to bind low ports? No, but they need to write as postgres/redis user
 
 services:
   postgres:
     image: postgres:16-alpine
     container_name: crypto-trading-dev-postgres
     restart: unless-stopped
-    networks:
-      - crypto-trading-network
+    networks: [crypto-trading-network]
     environment:
-      POSTGRES_USER: ${CORE_DB_USERNAME:?CORE_DB_USERNAME is required}
-      POSTGRES_PASSWORD: ${CORE_DB_PASSWORD:?CORE_DB_PASSWORD is required}
-      POSTGRES_DB: ${CORE_DB_NAME:?CORE_DB_NAME is required}
-      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
-      TZ: 'UTC'
+      POSTGRES_USER: ${CORE_DB_USERNAME:?required}
+      POSTGRES_PASSWORD: ${CORE_DB_PASSWORD:?required}
+      POSTGRES_DB: ${CORE_DB_NAME:?required}
+      TZ: UTC
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432"
     volumes:
@@ -58,19 +35,23 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-    logging: *default-logging
-    <<: *security-infra
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: 3 }
 
   redis:
     image: redis:7-alpine
     container_name: crypto-trading-dev-redis
     restart: unless-stopped
-    networks:
-      - crypto-trading-network
-    command: >
+    networks: [crypto-trading-network]
+    command: >-
       sh -c 'if [ -z "$REDIS_PASSWORD" ]; then redis-server --appendonly yes; else redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"; fi'
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      TZ: UTC
     ports:
       - "127.0.0.1:${REDIS_HOST_PORT:-16379}:6379"
     volumes:
@@ -81,35 +62,38 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
-    logging: *default-logging
-    <<: *security-infra
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: 3 }
 
-  # Kafka — KRaft combined mode (broker + controller on same process, single node, RF=1).
-  # See docs/kafka-kraft.md for the rationale and operational notes.
+  # Kafka — KRaft combined mode (broker + controller, single node, RF=1).
+  # Chi tiết: docs/kafka-kraft.md.
   kafka:
     image: confluentinc/cp-kafka:7.6.1
     container_name: crypto-trading-dev-kafka
     restart: unless-stopped
-    networks:
-      - crypto-trading-network
-    profiles: ['kafka']
+    networks: [crypto-trading-network]
+    profiles: [kafka]
     environment:
       KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: 'broker,controller'
-      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka:9093'
-      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
-      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_EXTERNAL:PLAINTEXT'
-      KAFKA_LISTENERS: 'PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:${KAFKA_EXTERNAL_PORT:-29092},CONTROLLER://0.0.0.0:9093'
-      KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://${APP_HOSTNAME:-localhost}:${KAFKA_EXTERNAL_PORT:-29092}'
-      KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_EXTERNAL:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:${KAFKA_EXTERNAL_PORT:-29092},CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://${APP_HOSTNAME:-localhost}:${KAFKA_EXTERNAL_PORT:-29092}
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
       KAFKA_LOG_RETENTION_HOURS: 168
       KAFKA_DATA_DIRS: /var/lib/kafka/data
-      TZ: 'UTC'
+      TZ: UTC
     volumes:
       - crypto-trading-dev-kafka-data:/var/lib/kafka/data
     ports:
@@ -120,24 +104,27 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
-    logging: *default-logging
-    <<: *security-infra
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: 3 }
 
-  # ClickHouse — schema SQL trong docker-entrypoint-initdb.d chay tu dong lan dau.
-  # Volume reuse (restart) khong chay lai init SQL; dung npm run db:migrate:ch de apply thu cong.
+  # ClickHouse — schema SQL tự chạy lần đầu. Volume reuse không chạy lại init SQL;
+  # dùng `npm run db:migrate:ch` để apply thủ công.
   clickhouse:
     image: clickhouse/clickhouse-server:24.6-alpine
     container_name: crypto-trading-dev-clickhouse
     restart: unless-stopped
-    networks:
-      - crypto-trading-network
-    profiles: ['clickhouse']
+    networks: [crypto-trading-network]
+    profiles: [clickhouse]
     environment:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-default}
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
-      TZ: 'UTC'
+      TZ: UTC
     ports:
       - "${BIND_HOST:-127.0.0.1}:${CLICKHOUSE_PORT:-8123}:8123"
       - "${BIND_HOST:-127.0.0.1}:${CLICKHOUSE_TCP_PORT:-9000}:9000"
@@ -145,34 +132,34 @@ services:
       - crypto-trading-dev-clickhouse-data:/var/lib/clickhouse
       - ./scripts/docker/clickhouse-init.sql:/docker-entrypoint-initdb.d/clickhouse-init.sql:ro
     ulimits:
-      nofile:
-        soft: 262144
-        hard: 262144
+      nofile: { soft: 262144, hard: 262144 }
     healthcheck:
       test: ["CMD", "clickhouse-client", "--host", "127.0.0.1", "--port", "9000", "--query", "SELECT 1"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
-    logging: *default-logging
-    <<: *security-infra
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: 3 }
 
-  # TimescaleDB — PostgreSQL with TimescaleDB extension.
   timescaledb:
     image: timescale/timescaledb:2.17.2-pg16
     container_name: crypto-trading-dev-timescaledb
     restart: unless-stopped
-    networks:
-      - crypto-trading-network
-    profiles: ['timescale']
+    networks: [crypto-trading-network]
+    profiles: [timescale]
     environment:
-      POSTGRES_USER: ${MARKET_TS_USERNAME:?MARKET_TS_USERNAME is required}
-      POSTGRES_PASSWORD: ${MARKET_TS_PASSWORD:?MARKET_TS_PASSWORD is required}
-      POSTGRES_DB: ${MARKET_TS_DB:?MARKET_TS_DB is required}
+      POSTGRES_USER: ${MARKET_TS_USERNAME:?required}
+      POSTGRES_PASSWORD: ${MARKET_TS_PASSWORD:?required}
+      POSTGRES_DB: ${MARKET_TS_DB:?required}
       TIMESCALEDB_TELEMETRY: 'off'
       TS_TUNE_MEMORY: 512MB
       TS_TUNE_MAX_CONNS: 100
-      TZ: 'UTC'
+      TZ: UTC
     ports:
       - "${BIND_HOST:-127.0.0.1}:${MARKET_TS_PORT:-5433}:5432"
     volumes:
@@ -183,16 +170,19 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-    logging: *default-logging
-    <<: *security-infra
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: 3 }
 
 networks:
-  crypto-trading-network:
-    name: crypto-trading-dev-network
+  crypto-trading-network: { name: crypto-trading-dev-network }
 
 volumes:
   crypto-trading-dev-postgres-data:
-  crypto-trading-dev-timescaledb-data:
   crypto-trading-dev-redis-data:
-  crypto-trading-dev-clickhouse-data:
   crypto-trading-dev-kafka-data:
+  crypto-trading-dev-clickhouse-data:
+  crypto-trading-dev-timescaledb-data:

@@ -23,22 +23,25 @@ Kiến trúc chi tiết: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### 1. Infrastructure (Docker)
 
-Compose file chính ở repo root (`docker-compose.yml`) include `docker-compose.infrastructure.yml`.
+Xem chi tiết tại **[docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md)** — quick reference:
 
 ```bash
-# Chỉ infrastructure (Postgres + Redis) — npm script wrapper
-npm run docker:infra:up
-npm run docker:infra:up:full   # + Kafka + ClickHouse + TimescaleDB
-npm run docker:infra:down      # Tắt
+# Dev local
+cp .env.development.example .env.development
+# Paste secrets theo docs/SECRETS_QUICKSTART.md
+docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml up -d
+docker compose --env-file .env.development -f docker-compose.development.yml up -d --build
 
-# Hoặc dùng docker compose trực tiếp (tương đương)
-docker compose -f docker-compose.yml up -d
-docker compose -f docker-compose.yml --profile kafka --profile clickhouse --profile timescale up -d
+# Staging VPS — xem docs/DOCKER_SETUP.md#staging-vps-cloud
 ```
+
+Mỗi môi trường có 1 cặp file compose + env. KHÔNG dùng `.env` chung. KISS +
+zero-trust security baseline áp dụng cho MỌI container.
 
 ### 2. Biến môi trường
 
-Tạo file `.env.development` từ `.env.development.example`. **Không commit file chứa secret.**
+Tạo file `.env.development` từ `.env.development.example`. **Không commit file
+chứa secret.** Generate secrets theo **[docs/SECRETS_QUICKSTART.md](docs/SECRETS_QUICKSTART.md)**.
 
 ### 3. Cài đặt, migration, seed, chạy
 

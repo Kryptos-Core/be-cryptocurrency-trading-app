@@ -283,128 +283,50 @@ chmod 600 .env.development
 
 ---
 
-## 7. Tạo docker-compose.development.yml MỚI cho service `app`
+## 7. Tạo file Docker
 
-> **Cập nhật 2026-09-06:** 3 Go services (`market-aggregator`,
-> `matching-engine`, `public-ws-gateway`) đã được gỡ khỏi repo. File
-> `docker-compose.development.yml` hiện tại chỉ chứa service `app` duy nhất
-> (NestJS). Không cần copy Go services.
+Compose files + Dockerfile đã có sẵn trong repo (đã đơn giản hóa theo KISS):
 
-File `docker-compose.development.yml` cần include infra và định nghĩa service `app`:
+- `Dockerfile.development` — local dev (multi-stage lite, `NODE_ENV=development`)
+- `Dockerfile.staging` — staging (multi-stage production, `NODE_ENV=production` qua compose)
+- `docker-compose.development.yml` (+ `docker-compose.infrastructure.development.yml`)
+- `docker-compose.staging.yml` (+ `docker-compose.infrastructure.staging.yml`)
 
-```yaml
-include:
-  - ./docker-compose.infrastructure.development.yml
-
-x-security-app: &security-app
-  security_opt:
-    - no-new-privileges:true
-  cap_drop:
-    - ALL
-  cap_add:
-    - CHOWN
-    - SETUID
-    - SETGID
-    - DAC_OVERRIDE
-  read_only: false
-  tmpfs:
-    - /tmp:size=200M,mode=1777
-
-services:
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile.prod
-      target: production
-      args:
-        - NODE_ENV=production
-    container_name: crypto-app
-    image: crypto-backend:dev
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8081:3000"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    env_file:
-      - .env.development
-    environment:
-      NODE_ENV: production
-      CORE_DB_HOST: postgres
-      REDIS_HOST: redis
-      PORT: 3000
-      CORS_ORIGIN: ${CORS_ORIGIN}
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/v1/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - crypto-trading-network
-    volumes:
-      - ./logs:/app/logs:rw
-    deploy:
-      resources:
-        limits:
-          cpus: '1.5'
-          memory: 1.5G
-        reservations:
-          cpus: '0.3'
-          memory: 384M
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "20m"
-        max-file: "3"
-    <<: *security-app
-```
+Tất cả secrets đi qua `.env.development` (gitignored) hoặc `.env.staging`. Generate secrets theo **[docs/SECRETS_QUICKSTART.md](SECRETS_QUICKSTART.md)** trước khi boot container.
 
 ---
 
 ## 8. Deploy infrastructure + app
 
+Xem **[docs/DOCKER_SETUP.md#staging-vps-cloud](DOCKER_SETUP.md#staging-vps-cloud)** để có commands end-to-end. Quick reference:
+
 ```bash
 cd /opt/crypto-trading/be-cryptocurrency-trading-app
 
-# 1. Pull images
-sudo docker compose --env-file .env.development \
-  -f docker-compose.infrastructure.development.yml \
+# 1. Pull images + boot infrastructure
+sudo docker compose --env-file .env.staging \
+  -f docker-compose.infrastructure.staging.yml \
   --profile kafka --profile clickhouse --profile timescale \
-  pull
-
-# 2. Start infrastructure (KHONG bat optional profiles neu khong can)
-sudo docker compose --env-file .env.development \
-  -f docker-compose.infrastructure.development.yml \
   up -d
 
-# 3. Verify infrastructure
-sudo docker compose --env-file .env.development \
-  -f docker-compose.infrastructure.development.yml \
-  ps
+# 2. Verify
+sudo docker compose --env-file .env.staging \
+  -f docker-compose.infrastructure.staging.yml ps
 
-# 4. Build + start app
-sudo docker compose --env-file .env.development \
-  -f docker-compose.development.yml \
-  up -d --build
+# 3. Build + start app
+sudo docker compose --env-file .env.staging \
+  -f docker-compose.staging.yml up -d --build
 
-# 5. Run migrations (CRITICAL - first deploy only)
-sudo docker compose --env-file .env.development \
-  -f docker-compose.development.yml \
-  exec app npm run db:migrate:prod
+# 4. Migration (lần đầu — staging dùng NODE_ENV=production nên KHÔNG auto-migrate)
+sudo docker compose --env-file .env.staging \
+  -f docker-compose.staging.yml exec app npm run db:migrate:prod
 
-# 6. Verify
-curl -fsS http://127.0.0.1:8081/api/v1/health
+# 5. Verify env khớp schema
+sudo docker compose --env-file .env.staging \
+  -f docker-compose.staging.yml exec app npm run audit:config
 
-# 7. Verify env khớp schema (sau khi rotate secrets)
-sudo docker compose --env-file .env.development \
-  -f docker-compose.development.yml \
-  exec app npm run audit:config
-
-# 8. Verify các module mới khởi động OK
-sudo docker compose -f docker-compose.development.yml logs --tail=200 app | grep -E '(ai-assistant|treasury-e2e|system-config|outbox-relay|deposit-watcher)'
+# 6. Verify health
+curl -fsS http://127.0.0.1:8082/api/v1/health/ready
 ```
 
 ---
