@@ -15,6 +15,7 @@ import {
   TelemetryContextInterceptor,
 } from './common/interceptors';
 import { setupSwagger } from './config/swagger.config';
+import { bootstrapSecrets } from './config/bootstrap-secrets';
 
 const logger = new Logger('Bootstrap');
 
@@ -50,6 +51,10 @@ function setupProcessErrorHandlers(): void {
 async function bootstrap() {
   setupProcessErrorHandlers();
   enablePostgresQuestionMarkAdapter();
+
+  // Populate process.env from GCP Secret Manager BEFORE NestFactory.create so
+  // ConfigModule.forRoot({ validate }) sees the resolved values.
+  await bootstrapSecrets();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 

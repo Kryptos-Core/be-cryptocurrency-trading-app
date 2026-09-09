@@ -90,6 +90,10 @@ export interface AppConfig {
     bcryptRounds: number;
     apiKey?: string;
   };
+  secretManager: {
+    enabled: boolean;
+    projectId: string;
+  };
   external?: {
     apiUrl?: string;
     apiKey?: string;
@@ -261,6 +265,11 @@ export class AppConfigBuilder {
     return this;
   }
 
+  setSecretManager(enabled: boolean, projectId: string): this {
+    this.config.secretManager = { enabled, projectId };
+    return this;
+  }
+
   setExternal(apiUrl?: string, apiKey?: string): this {
     this.config.external = { apiUrl, apiKey };
     return this;
@@ -385,6 +394,9 @@ export class AppConfigBuilder {
     }
     if (!this.config.jwt) {
       throw new Error('JWT configuration is required');
+    }
+    if (!this.config.secretManager) {
+      throw new Error('Secret Manager configuration is required');
     }
 
     return this.config as AppConfig;
@@ -539,6 +551,10 @@ export function createAppConfig(env: EnvironmentVariables): AppConfig {
         bscChapelRpcUrl: env.BSC_CHAPEL_RPC_URL || 'https://data-seed-prebsc-1-s1.binance.org:8545',
         bscChapelChainId: env.BSC_CHAPEL_CHAIN_ID ?? 97,
       },
+    )
+    .setSecretManager(
+      env.USE_SECRET_MANAGER === true,
+      env.GOOGLE_CLOUD_PROJECT?.trim() || 'kryptos-core-418c7',
     )
     .build();
 }

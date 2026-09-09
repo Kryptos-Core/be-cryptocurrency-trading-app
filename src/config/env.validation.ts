@@ -315,6 +315,15 @@ export class EnvironmentVariables {
   @IsOptional()
   READ_MODEL_ONCHAIN_DEPOSITS?: string;
 
+  // GCP Secret Manager (optional in dev, required when USE_SECRET_MANAGER=true)
+  @IsBoolean()
+  @IsOptional()
+  USE_SECRET_MANAGER?: boolean = false;
+
+  @IsString()
+  @IsOptional()
+  GOOGLE_CLOUD_PROJECT?: string;
+
   @IsString()
   @IsOptional()
   MM_DEFAULT_SPREAD_BPS?: string;
@@ -364,7 +373,6 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   JWT_EXPIRATION?: string = '24h';
-
   @IsString()
   @IsOptional()
   JWT_REFRESH_SECRET?: string;
@@ -900,6 +908,8 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     'MATCHING_BOOK_FULL_REFRESH',
     'READ_MARKETS_FROM_PROJECTION',
     'READ_MODEL_ONCHAIN_DEPOSITS',
+    'USE_SECRET_MANAGER',
+    'GOOGLE_CLOUD_PROJECT',
     'JWT_SECRET',
     'JWT_EXPIRATION',
     'JWT_REFRESH_SECRET',
@@ -1053,7 +1063,24 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
   applyOnchainSandboxRpcDefaults(validatedConfig);
   assertOnchainSandboxRpcOrThrow(validatedConfig);
 
+  assertSecretManagerConfigOrThrow(validatedConfig);
+
   return validatedConfig;
+}
+
+/**
+ * When `USE_SECRET_MANAGER=true`, require `GOOGLE_CLOUD_PROJECT` to be set.
+ * In all other modes the Secret Manager module is bypassed entirely.
+ */
+export function assertSecretManagerConfigOrThrow(config: EnvironmentVariables): void {
+  if (!config.USE_SECRET_MANAGER) {
+    return;
+  }
+  if (!config.GOOGLE_CLOUD_PROJECT?.trim()) {
+    throw new Error(
+      'Environment validation failed: USE_SECRET_MANAGER=true requires GOOGLE_CLOUD_PROJECT to be set.',
+    );
+  }
 }
 
 /** Map legacy DB_* env to CORE_DB_* when CORE_DB_* is omitted. */

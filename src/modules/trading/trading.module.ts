@@ -1,6 +1,8 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
+import type { StringValue } from 'ms';
+import { parseJwtExpiration } from '@/config/jwt-expiration.util';
 import { OutboxModule } from '@/common/outbox/outbox.module';
 import { MarketsModule } from '@/modules/markets/markets.module';
 import { GetWorkspaceStateQuery } from './application/queries/get-workspace-state.query';
@@ -18,10 +20,20 @@ import { TradingGateway } from './websocket/trading.gateway';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET'),
-        signOptions: { expiresIn: '86400s' },
-      }),
+      useFactory: (configService: ConfigService): JwtModuleOptions => {
+        const secret = configService.get<string>('JWT_SECRET');
+        if (!secret) {
+          throw new Error('JWT_SECRET is required but was not provided via environment / ConfigService.');
+        }
+        return {
+          secret,
+          // Trading-facing tokens are short-lived by policy; default mirrors
+          // the auth module. Callers can override via JWT_EXPIRATION.
+          signOptions: {
+            expiresIn: parseJwtExpiration(configService.get<string>('JWT_EXPIRATION')) as StringValue,
+          },
+        };
+      },
     }),
   ],
   controllers: [],

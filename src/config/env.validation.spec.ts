@@ -1,6 +1,10 @@
 import 'reflect-metadata';
 import { Environment } from '@/common/enums';
-import { assertOnchainSandboxRpcOrThrow, validateEnvironment } from './env.validation';
+import {
+  assertOnchainSandboxRpcOrThrow,
+  assertSecretManagerConfigOrThrow,
+  validateEnvironment,
+} from './env.validation';
 
 function minimalValidConfig(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -96,5 +100,57 @@ describe('assertOnchainSandboxRpcOrThrow', () => {
         ONCHAIN_OPERATOR_MODE: 'production',
       } as any),
     ).not.toThrow();
+  });
+});
+
+describe('assertSecretManagerConfigOrThrow', () => {
+  it('no-ops when USE_SECRET_MANAGER is falsy', () => {
+    expect(() => assertSecretManagerConfigOrThrow({} as any)).not.toThrow();
+    expect(() => assertSecretManagerConfigOrThrow({ USE_SECRET_MANAGER: false } as any)).not.toThrow();
+  });
+
+  it('passes when USE_SECRET_MANAGER=true and GOOGLE_CLOUD_PROJECT is set', () => {
+    expect(() =>
+      assertSecretManagerConfigOrThrow({
+        USE_SECRET_MANAGER: true,
+        GOOGLE_CLOUD_PROJECT: 'my-gcp-project',
+      } as any),
+    ).not.toThrow();
+  });
+
+  it('throws when USE_SECRET_MANAGER=true and GOOGLE_CLOUD_PROJECT is missing or blank', () => {
+    expect(() =>
+      assertSecretManagerConfigOrThrow({
+        USE_SECRET_MANAGER: true,
+      } as any),
+    ).toThrow(/USE_SECRET_MANAGER=true requires GOOGLE_CLOUD_PROJECT/);
+    expect(() =>
+      assertSecretManagerConfigOrThrow({
+        USE_SECRET_MANAGER: true,
+        GOOGLE_CLOUD_PROJECT: '   ',
+      } as any),
+    ).toThrow(/USE_SECRET_MANAGER=true requires GOOGLE_CLOUD_PROJECT/);
+  });
+});
+
+describe('validateEnvironment — Secret Manager wiring', () => {
+  it('accepts minimal config with USE_SECRET_MANAGER unset (defaults to false)', () => {
+    const v = validateEnvironment(minimalValidConfig());
+    expect(v.USE_SECRET_MANAGER).toBe(false);
+    expect(v.GOOGLE_CLOUD_PROJECT).toBeUndefined();
+  });
+
+  it('throws when USE_SECRET_MANAGER=true but GOOGLE_CLOUD_PROJECT is missing', () => {
+    expect(() =>
+      validateEnvironment(minimalValidConfig({ USE_SECRET_MANAGER: true })),
+    ).toThrow(/USE_SECRET_MANAGER=true requires GOOGLE_CLOUD_PROJECT/);
+  });
+
+  it('accepts USE_SECRET_MANAGER=true with GOOGLE_CLOUD_PROJECT set', () => {
+    const v = validateEnvironment(
+      minimalValidConfig({ USE_SECRET_MANAGER: true, GOOGLE_CLOUD_PROJECT: 'gcp-prod-1' }),
+    );
+    expect(v.USE_SECRET_MANAGER).toBe(true);
+    expect(v.GOOGLE_CLOUD_PROJECT).toBe('gcp-prod-1');
   });
 });

@@ -19,8 +19,8 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import {
-  Inject,
   Injectable,
   Logger,
   Module,
@@ -67,18 +67,46 @@ const SECRET_NAMES = {
 
 type SecretName = keyof typeof SECRET_NAMES;
 
+/**
+ * Convert an env-var style name (e.g. `JWT_SECRET`) to the GCP Secret
+ * Manager resource ID (`jwt-secret`). Exported so `bootstrap-secrets.ts`
+ * can use the exact same transformation and stay in sync with `SECRET_NAMES`.
+ */
+export function toSecretResourceId(envName: string): string {
+  return envName.toLowerCase().replace(/_/g, '-');
+}
+
+/**
+ * Default project ID used when `GOOGLE_CLOUD_PROJECT` is unset. Keeping it
+ * here (instead of inside the service constructor) makes it easy to assert
+ * in tests and easy for operators to discover.
+ */
+export const DEFAULT_SECRET_MANAGER_PROJECT_ID = 'kryptos-core-418c7';
+
 @Injectable()
 export class SecretManagerService implements OnModuleInit {
   private readonly logger = new Logger(SecretManagerService.name);
   private cache = new Map<string, string>();
   private enabled: boolean;
+  private readonly projectId: string;
+  private readonly client: SecretManagerServiceClient | null = null;
 
-  constructor(
-    @Inject('SECRET_MANAGER_PROJECT') private readonly projectId: string,
-  ) {
-    this.enabled =
-      process.env.USE_SECRET_MANAGER === 'true' &&
-      Boolean(process.env.GOOGLE_CLOUD_PROJECT);
+  constructor(private readonly configService: ConfigService) {
+    // Resolve the project from ConfigService first (so test doubles can override),
+    // then fall back to process.env / DEFAULT.
+    const project = configService.get<string>('GOOGLE_CLOUD_PROJECT');
+    this.projectId = project?.trim() || DEFAULT_SECRET_MANAGER_PROJECT_ID;
+
+    // ConfigService wins because it reflects validated env values.
+    const flag = configService.get<string>('USE_SECRET_MANAGER');
+    this.enabled = String(flag ?? '').toLowerCase() === 'true';
+
+    if (this.enabled) {
+      // Lazily construct the client — keeps dev startup cheap and
+      // ensures we never instantiate a network-touching object in
+      // environments where secrets come from `.env`.
+      this.client = new SecretManagerServiceClient();
+    }
   }
 
   async onModuleInit() {
@@ -91,6 +119,16 @@ export class SecretManagerService implements OnModuleInit {
     this.logger.log(`Loading secrets from GCP Secret Manager (project=${this.projectId})…`);
   }
 
+  /** Whether Secret Manager is enabled for the current run. */
+  isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  /** Project ID used to look up secrets. */
+  getProjectId(): string {
+    return this.projectId;
+  }
+
   /**
    * Load a secret at runtime. Caches in-memory for performance.
    * Throws if neither Secret Manager nor env var has the value.
@@ -101,7 +139,7 @@ export class SecretManagerService implements OnModuleInit {
       return this.cache.get(name)!;
     }
 
-    if (this.enabled) {
+    if (this.enabled && this.client) {
       try {
         const value = await this.fetchFromGcp(SECRET_NAMES[name]);
         this.cache.set(name, value);
@@ -141,10 +179,13 @@ export class SecretManagerService implements OnModuleInit {
   }
 
   private async fetchFromGcp(secretId: string): Promise<string> {
-    // Dynamic import so the package is only required in prod
-    const { SecretManagerServiceClient } = await import('@google-cloud/secret-manager');
-    const client = new SecretManagerServiceClient();
-    const [version] = await client.accessSecretVersion({
+    // Caller guarantees `client` is non-null when `enabled` is true; the
+    // null-check is here so the function remains safe even if a test
+    // constructs a service manually.
+    if (!this.client) {
+      throw new Error('Secret Manager client is not initialised (USE_SECRET_MANAGER=false).');
+    }
+    const [version] = await this.client.accessSecretVersion({
       name: `projects/${this.projectId}/secrets/${secretId}/versions/latest`,
     });
     const payload = version.payload?.data?.toString();
@@ -162,13 +203,7 @@ export class SecretManagerService implements OnModuleInit {
  */
 @Module({
   imports: [ConfigModule],
-  providers: [
-    {
-      provide: 'SECRET_MANAGER_PROJECT',
-      useFactory: () => process.env.GOOGLE_CLOUD_PROJECT || 'kryptos-core-418c7',
-    },
-    SecretManagerService,
-  ],
+  providers: [SecretManagerService],
   exports: [SecretManagerService],
 })
 export class SecretManagerModule {}

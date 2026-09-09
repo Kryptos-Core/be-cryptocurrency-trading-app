@@ -1,8 +1,10 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import type { StringValue } from 'ms';
+import { parseJwtExpiration } from '@/config/jwt-expiration.util';
 import { MailService } from '@/common/services';
 import { User } from '@/entities/user.entity';
 import { PASSWORD_HASHER } from '@/modules/auth/application/ports/password-hasher.token';
@@ -36,12 +38,18 @@ import { WalletConnectAuthService } from './wallet-connect-auth.service';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET'),
-        signOptions: {
-          expiresIn: String(configService.get('JWT_EXPIRATION') || '24h'),
-        },
-      }),
+      useFactory: (configService: ConfigService): JwtModuleOptions => {
+        const secret = configService.get<string>('JWT_SECRET');
+        if (!secret) {
+          throw new Error('JWT_SECRET is required but was not provided via environment / ConfigService.');
+        }
+        return {
+          secret,
+          signOptions: {
+            expiresIn: parseJwtExpiration(configService.get<string>('JWT_EXPIRATION')) as StringValue,
+          },
+        };
+      },
     }),
     TypeOrmModule.forFeature([User]),
     forwardRef(() => BlockchainModule),

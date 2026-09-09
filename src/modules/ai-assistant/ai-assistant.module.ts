@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
 import { AiConversation } from '@/entities/ai-conversation.entity';
 import { AiConversationDocChunk } from '@/entities/ai-conversation-doc-chunk.entity';
 import { AiMessage } from '@/entities/ai-message.entity';
@@ -36,9 +36,13 @@ import { SeedAiHelpDocsUseCase } from './application/use-cases/seed-ai-help-docs
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET'),
-      }),
+      useFactory: (configService: ConfigService): JwtModuleOptions => {
+        const secret = configService.get<string>('JWT_SECRET');
+        if (!secret) {
+          throw new Error('JWT_SECRET is required but was not provided via environment / ConfigService.');
+        }
+        return { secret };
+      },
     }),
     MarketsModule,
     OrdersModule,

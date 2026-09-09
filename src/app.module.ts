@@ -6,8 +6,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { APP_GUARD } from '@nestjs/core';
-import type { NextFunction, Request, Response } from 'express';
+import { APP_GUARD } from '@nestjs/core';import type { NextFunction, Request, Response } from 'express';
 import { ApplicationBusModule } from './common/application-bus/application-bus.module';
 import { BullBoardModule } from './common/bull-board/bull-board.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
@@ -19,6 +18,7 @@ import { DatabaseProvidersModule } from './config/database.module';
 import { validateEnvironment } from './config/env.validation';
 import { nestEnvFilePaths } from './config/load-env-files';
 import { getBullRedisConfig } from './config/redis.config';
+import { SecretManagerModule } from './config/secret-manager.module';
 import { getTypeOrmConfig } from './config/typeorm.config';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -119,6 +119,7 @@ class BullBoardAuthMiddleware {
     }),
     TelemetryModule,
     RedisModule,
+    SecretManagerModule,
     ApplicationBusModule,
     UnitOfWorkModule,
     OutboxModule,
