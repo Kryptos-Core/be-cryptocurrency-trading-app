@@ -491,7 +491,7 @@ export function createAppConfig(env: EnvironmentVariables): AppConfig {
         .split(',')
         .map((broker) => broker.trim())
         .filter(Boolean),
-      kafkaClientId: env.KAFKA_CLIENT_ID || 'crypto-trading-backend-outbox',
+      kafkaClientId: env.KAFKA_CLIENT_ID || 'kryptos-core-backend-outbox',
       kafkaTopicPrefix: env.KAFKA_TOPIC_PREFIX || '',
     })
     .setRedis(

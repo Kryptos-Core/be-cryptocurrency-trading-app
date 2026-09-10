@@ -234,6 +234,24 @@ export class EnvironmentVariables {
   KAFKA_TOPIC_PREFIX?: string;
 
   /**
+   * Enable Kafka consumer scaffolding (Phase 5d).
+   * When true: reads events from Kafka topics instead of processed_integration_events.
+   * Default false — use DB-based projection consumers unless Kafka consumer is explicitly needed.
+   */
+  @IsString()
+  @IsOptional()
+  KAFKA_CONSUMERS_ENABLED?: string = 'false';
+
+  /**
+   * Consumer group prefix for Kafka consumers. Combined with consumer-group-specific suffix.
+   * e.g. KAFKA_CONSUMER_GROUP_PREFIX=kryptos-core + suffix=orders-consumer
+   *      → groupId = kryptos-core-orders-consumer
+   */
+  @IsString()
+  @IsOptional()
+  KAFKA_CONSUMER_GROUP_PREFIX?: string = 'kryptos-core';
+
+  /**
    * Enable Kafka idempotent producer (de-duplicates retries at the broker side
    * within a single producer session) and `acks: -1` (all in-sync replicas).
    * Default true — recommended for any deployment where producer retries are
@@ -895,6 +913,8 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     'KAFKA_BROKERS',
     'KAFKA_CLIENT_ID',
     'KAFKA_TOPIC_PREFIX',
+    'KAFKA_CONSUMERS_ENABLED',
+    'KAFKA_CONSUMER_GROUP_PREFIX',
     'MARKET_READ_MODEL_ALERT_MAX_LAG_SECONDS',
     'MARKET_READ_MODEL_ALERT_CRITICAL_MAX_LAG_SECONDS',
     'TYPEORM_DEBUG_SQL',

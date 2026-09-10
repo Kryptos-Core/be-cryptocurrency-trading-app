@@ -126,7 +126,7 @@ export class KafkaOutboxEventPublisher implements OutboxEventPublisher {
     }
 
     const clientId =
-      this.configService.get<string>('KAFKA_CLIENT_ID') ?? 'crypto-trading-backend-outbox';
+      this.configService.get<string>('KAFKA_CLIENT_ID') ?? 'kryptos-core-backend-outbox';
 
     const requestTimeout = Math.max(
       5000,

@@ -23,7 +23,7 @@ make docker-rebuild SERVICE=matching-engine
 make docker-down
 ```
 
-Tất cả containers join network `crypto-trading-network` để resolve Postgres / Redis / Kafka bằng hostname Docker. Chi tiết: [`go-services/README.md`](../go-services/README.md), [`../README.md`](../README.md).
+Tất cả containers join network `kryptos-core-network` để resolve Postgres / Redis / Kafka bằng hostname Docker. Chi tiết: [`go-services/README.md`](../go-services/README.md), [`../README.md`](../README.md).
 
 ## Current status
 
@@ -62,7 +62,7 @@ public-ws-gateway      profile: go-canary
 
 ### Shared Docker network
 
-Tất cả containers (infrastructure lẫn Go services) join network `crypto-trading-network` (name cố định). Nhờ đó NestJS backend container trong `docker-compose.prod.yml` / `docker-compose.staging.yml` có thể resolve host `market-aggregator`, `matching-engine`, `public-ws-gateway` mà không cần link thủ công. File `docker-compose.infrastructure.yml` (cũng include bởi `docker-compose.yml` ở repo root) define network này.
+Tất cả containers (infrastructure lẫn Go services) join network `kryptos-core-network` (name cố định). Nhờ đó NestJS backend container trong `docker-compose.prod.yml` / `docker-compose.staging.yml` có thể resolve host `market-aggregator`, `matching-engine`, `public-ws-gateway` mà không cần link thủ công. File `docker-compose.infrastructure.yml` (cũng include bởi `docker-compose.yml` ở repo root) define network này.
 
 ### Local dev compose
 
@@ -72,14 +72,14 @@ Repo root `docker-compose.yml` (include `docker-compose.infrastructure.yml`) th�
 docker compose -f docker-compose.yml up -d --profile services
 ```
 
-Cùng network `crypto-trading-network`, image build từ `./go-services/<service>/Dockerfile`.
+Cùng network `kryptos-core-network`, image build từ `./go-services/<service>/Dockerfile`.
 
 ## Build and validation
 
 From the repository root:
 
 ```bash
-cd /home/ubuntu/crypto-trading
+cd /home/ubuntu/kryptos-core
 
 go test ./go-services/market-aggregator/...
 go test ./go-services/matching-engine/...
@@ -100,7 +100,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod --profile go-risk
 ## Deploy market-aggregator first
 
 ```bash
-cd /home/ubuntu/crypto-trading
+cd /home/ubuntu/kryptos-core
 
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build market-aggregator
 

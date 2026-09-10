@@ -8,7 +8,7 @@
 # App listen port 8082 để tránh đụng với dev (8081).
 # Xem docs/DOCKER_SETUP.md để biết chi tiết.
 
-name: crypto-trading-staging
+name: kryptos-core-staging
 
 include:
   - ./docker-compose.infrastructure.staging.yml
@@ -18,8 +18,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.staging
-    container_name: crypto-app-staging
-    image: crypto-backend:staging
+    container_name: kryptos-core-app-staging
+    image: kryptos-core-backend:staging
     restart: unless-stopped
     env_file:
       - .env.staging
@@ -47,7 +47,7 @@ services:
       retries: 3
       start_period: 90s
     networks:
-      - crypto-trading-network
+      - kryptos-core-network
     deploy:
       resources:
         limits: { cpus: '1.0', memory: 1024M }

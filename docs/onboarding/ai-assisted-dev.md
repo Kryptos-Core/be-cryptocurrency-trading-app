@@ -4,7 +4,7 @@
 
 ## Triết lý Vibe Code
 
-AI accelerates, human steers. Đặc biệt trong backend crypto trading — mọi code liên quan đến tiền, lệnh, và blockchain **phải được review kỹ trước khi merge**, bất kể AI hay human viết.
+AI accelerates, human steers. Đặc biệt trong backend kryptos core — mọi code liên quan đến tiền, lệnh, và blockchain **phải được review kỹ trước khi merge**, bất kể AI hay human viết.
 
 ## Cursor — AI Inline
 

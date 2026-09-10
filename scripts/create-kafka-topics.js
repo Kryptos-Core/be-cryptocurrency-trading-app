@@ -11,12 +11,12 @@ const { execSync } = require('child_process');
 const { KAFKA_BROKER = 'localhost:9092' } = process.env;
 
 const TOPICS = [
-  { name: 'crypto-trading.orderplaced', partitions: 6, replicationFactor: 1 },
-  { name: 'crypto-trading.ordercancelled', partitions: 6, replicationFactor: 1 },
-  { name: 'crypto-trading.tradeexecuted', partitions: 6, replicationFactor: 1 },
-  { name: 'crypto-trading.depositconfirmed', partitions: 3, replicationFactor: 1 },
-  { name: 'crypto-trading.walletbalancechanged', partitions: 6, replicationFactor: 1 },
-  { name: 'crypto-trading.market.ticker', partitions: 3, replicationFactor: 1 },
+  { name: 'kryptos-core.orderplaced', partitions: 6, replicationFactor: 1 },
+  { name: 'kryptos-core.ordercancelled', partitions: 6, replicationFactor: 1 },
+  { name: 'kryptos-core.tradeexecuted', partitions: 6, replicationFactor: 1 },
+  { name: 'kryptos-core.depositconfirmed', partitions: 3, replicationFactor: 1 },
+  { name: 'kryptos-core.walletbalancechanged', partitions: 6, replicationFactor: 1 },
+  { name: 'kryptos-core.market.ticker', partitions: 3, replicationFactor: 1 },
 ];
 
 function runCommand(cmd, options = {}) {

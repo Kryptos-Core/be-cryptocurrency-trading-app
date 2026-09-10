@@ -14,8 +14,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.development
-    container_name: crypto-app
-    image: crypto-backend:dev
+    container_name: kryptos-core-app
+    image: kryptos-core-backend:dev
     restart: unless-stopped
     env_file:
       - .env.development
@@ -43,7 +43,7 @@ services:
       retries: 3
       start_period: 90s
     networks:
-      - crypto-trading-network
+      - kryptos-core-network
     security_opt:
       - no-new-privileges:true
     cap_drop:

@@ -24,7 +24,7 @@ export interface KafkaConsumerConfig {
  * Kafka Topic Consumer
  */
 export interface KafkaTopicConsumer {
-  topic: string;
+  eventType: string;
   consumerGroup: string;
   fromBeginning: boolean;
 }
@@ -89,7 +89,7 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
 
   private async initializeKafka(): Promise<void> {
     const brokers = this.parseBrokers();
-    const clientId = this.configService.get<string>('KAFKA_CLIENT_ID') ?? 'crypto-trading-backend';
+    const clientId = this.configService.get<string>('KAFKA_CLIENT_ID') ?? 'kryptos-core-backend';
 
     this.kafka = new Kafka({
       clientId,
@@ -124,7 +124,7 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
     }
 
     const topics = this.getTopicsToConsume();
-    const groupIdPrefix = this.configService.get<string>('KAFKA_CONSUMER_GROUP_PREFIX') ?? 'crypto-trading';
+    const groupIdPrefix = this.configService.get<string>('KAFKA_CONSUMER_GROUP_PREFIX') ?? 'kryptos-core';
 
     for (const topicConfig of topics) {
       const consumerGroup = `${groupIdPrefix}-${topicConfig.consumerGroup}`;
@@ -137,8 +137,9 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
         });
 
         await consumer.connect();
+        const topic = this.resolveTopic(topicConfig.eventType);
         await consumer.subscribe({
-          topic: topicConfig.topic,
+          topic,
           fromBeginning: topicConfig.fromBeginning,
         });
 
@@ -149,10 +150,10 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
         });
 
         this.consumers.set(consumerGroup, consumer);
-        this.logger.log(`Kafka consumer started: topic=${topicConfig.topic} group=${consumerGroup}`);
+        this.logger.log(`Kafka consumer started: topic=${topic} group=${consumerGroup}`);
       } catch (error) {
         this.logger.error(
-          `Failed to start Kafka consumer for ${topicConfig.topic}: ${error instanceof Error ? error.message : String(error)}`,
+          `Failed to start Kafka consumer for ${topicConfig.eventType}: ${error instanceof Error ? error.message : String(error)}`,
         );
       }
     }
@@ -161,44 +162,56 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
   }
 
   private getTopicsToConsume(): KafkaTopicConsumer[] {
-    // Map topics to consumer groups based on event type
+    // NOTE: topic names are resolved dynamically via resolveTopic() using
+    // the same KAFKA_TOPIC_PREFIX pattern as the producer, so they always align.
     return [
       {
-        topic: 'crypto.orders.created',
+        eventType: 'orders.created',
         consumerGroup: 'orders-consumer',
         fromBeginning: false,
       },
       {
-        topic: 'crypto.orders.cancelled',
+        eventType: 'orders.cancelled',
         consumerGroup: 'orders-consumer',
         fromBeginning: false,
       },
       {
-        topic: 'crypto.trades.executed',
+        eventType: 'trades.executed',
         consumerGroup: 'trades-consumer',
         fromBeginning: false,
       },
       {
-        topic: 'crypto.wallet_ledger.created',
+        eventType: 'wallet.ledger.created',
         consumerGroup: 'wallet-consumer',
         fromBeginning: false,
       },
       {
-        topic: 'crypto.market.ticker',
+        eventType: 'market.ticker',
         consumerGroup: 'market-consumer',
         fromBeginning: false,
       },
       {
-        topic: 'crypto.market.ohlcv',
+        eventType: 'market.ohlcv',
         consumerGroup: 'market-consumer',
         fromBeginning: false,
       },
       {
-        topic: 'crypto.market.orderbook',
+        eventType: 'market.orderbook',
         consumerGroup: 'market-consumer',
         fromBeginning: false,
       },
     ];
+  }
+
+  /**
+   * Resolve Kafka topic from event type — mirrors producer logic in
+   * kafka-outbox-event-publisher.service.ts (resolveTopic).
+   * Ensures consumer always subscribes to the same topics the producer publishes.
+   */
+  private resolveTopic(eventType: string): string {
+    const prefix = (this.configService.get<string>('KAFKA_TOPIC_PREFIX') ?? '').trim();
+    const fallback = eventType.toLowerCase().replace(/[^a-z0-9]+/g, '.');
+    return prefix ? `${prefix}.${fallback}` : fallback;
   }
 
   private async handleMessage(

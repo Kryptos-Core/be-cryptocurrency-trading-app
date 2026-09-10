@@ -40,7 +40,7 @@ Transfer .enc file + key sang VPS          └───────────�
 | `<SEED_KEY>` | Giá trị `SEED_DATA_ENCRYPTION_KEY` (64 hex chars) |
 | `<VPS_USER>` | User SSH trên VPS (ví dụ: `deploy`, `root`) |
 | `<VPS_HOST>` | IP hoặc domain của VPS |
-| `<DB_PASSWORD>` | Password của PostgreSQL user `crypto_user` |
+| `<DB_PASSWORD>` | Password của PostgreSQL user `kryptos_user` |
 
 ---
 
@@ -64,7 +64,7 @@ npm install
 ```bash
 cp .env.prod.example .env.prod
 # Hoặc copy từ VPS nếu có sẵn:
-# scp <VPS_USER>@<VPS_HOST>:/opt/crypto-trading/.env.prod .env.prod
+# scp <VPS_USER>@<VPS_HOST>:/opt/kryptos-core/.env.prod .env.prod
 ```
 
 ### 0.4. Build production
@@ -238,7 +238,7 @@ SSH vào VPS, thêm vào `.env.prod`:
 ```bash
 ssh <VPS_USER>@<VPS_HOST>
 # Trên VPS:
-nano /opt/crypto-trading/.env.prod
+nano /opt/kryptos-core/.env.prod
 # Thêm dòng:
 # SEED_DATA_ENCRYPTION_KEY=<key-cua-ban>
 ```
@@ -251,7 +251,7 @@ echo "SEED_DATA_ENCRYPTION_KEY=<key-cua-ban>" >> .env.prod
 
 # Copy lên VPS (file này nên được truyền qua kênh an toàn)
 scp .env.prod <VPS_USER>@<VPS_HOST>:/tmp/.env.prod.seeded
-ssh <VPS_USER>@<VPS_HOST> "mv /tmp/.env.prod.seeded /opt/crypto-trading/.env.prod"
+ssh <VPS_USER>@<VPS_HOST> "mv /tmp/.env.prod.seeded /opt/kryptos-core/.env.prod"
 ```
 
 **Cách 3 — Dùng `sops` (nếu đã cấu hình)**
@@ -261,15 +261,15 @@ ssh <VPS_USER>@<VPS_HOST> "mv /tmp/.env.prod.seeded /opt/crypto-trading/.env.pro
 sops -e .env.prod > .env.prod.enc
 scp .env.prod.enc <VPS_USER>@<VPS_HOST>:/tmp/
 # Trên VPS:
-sops -d /tmp/.env.prod.enc > /opt/crypto-trading/.env.prod
+sops -d /tmp/.env.prod.enc > /opt/kryptos-core/.env.prod
 ```
 
 ### 3.3. Di chuyển file seed vào đúng vị trí
 
 ```bash
 ssh <VPS_USER>@<VPS_HOST>
-sudo mv /tmp/users.json.enc /opt/crypto-trading/src/seed/data/users.json.enc
-sudo chown deploy:deploy /opt/crypto-trading/src/seed/data/users.json.enc
+sudo mv /tmp/users.json.enc /opt/kryptos-core/src/seed/data/users.json.enc
+sudo chown deploy:deploy /opt/kryptos-core/src/seed/data/users.json.enc
 ```
 
 ---
@@ -280,10 +280,10 @@ sudo chown deploy:deploy /opt/crypto-trading/src/seed/data/users.json.enc
 
 ```bash
 ssh <VPS_USER>@<VPS_HOST>
-cd /opt/crypto-trading
+cd /opt/kryptos-core
 
 # Chạy seed script trong container
-docker exec -it crypto-trading-app-1 node -r tsconfig-paths/register dist/seed/run-seed.js
+docker exec -it kryptos-core-app-1 node -r tsconfig-paths/register dist/seed/run-seed.js
 ```
 
 > **Lưu ý:** Container phải được build với seed scripts trong `dist/`. Đảm bảo `Dockerfile.prod` đã copy `src/seed/` vào image.
@@ -292,7 +292,7 @@ docker exec -it crypto-trading-app-1 node -r tsconfig-paths/register dist/seed/r
 
 ```bash
 ssh <VPS_USER>@<VPS_HOST>
-cd /opt/crypto-trading
+cd /opt/kryptos-core
 
 # Pull code mới nhất
 git pull origin main
@@ -309,7 +309,7 @@ NODE_ENV=production SEED_DATA_ENCRYPTION_KEY=<key> npm run db:seed:prod
 ```bash
 # Tạo override file tạm thời để chạy seed
 ssh <VPS_USER>@<VPS_HOST>
-cd /opt/crypto-trading
+cd /opt/kryptos-core
 
 # Chạy seed bằng docker-compose exec
 docker compose exec -T app node -r tsconfig-paths/register dist/seed/run-seed.js
@@ -322,10 +322,10 @@ docker compose exec -T app node -r tsconfig-paths/register dist/seed/run-seed.js
 docker ps | grep crypto
 
 # Kiểm tra logs
-docker logs crypto-trading-app-1 --tail 20
+docker logs kryptos-core-app-1 --tail 20
 
 # Kiểm tra kết nối DB từ container
-docker exec -it crypto-trading-app-1 sh -c "pg_isready -h postgres -U crypto_user -d crypto_trading_platform"
+docker exec -it kryptos-core-app-1 sh -c "pg_isready -h postgres -U kryptos_user -d kryptos_core_platform"
 ```
 
 ### 4.5. Chạy seed thực tế
@@ -345,7 +345,7 @@ npm run db:seed:prod
 🗑️  Clearing user-related data (wallet_ledger, wallets, orders, trades, deposits, withdrawals, users, plus optional legacy tables)...
 ✅ Cleared.
    (seed file is encrypted — decrypting with SEED_DATA_ENCRYPTION_KEY)
-📄 Seed users file: /opt/crypto-trading/src/seed/data/users.json.enc
+📄 Seed users file: /opt/kryptos-core/src/seed/data/users.json.enc
 📥 Seeding 4 users...
 ✅ Users seeded.
 
@@ -362,7 +362,7 @@ npm run db:seed:prod
 
 ```bash
 # Truy cập PostgreSQL trong container
-docker exec -it crypto-trading-db-1 psql -U crypto_user -d crypto_trading_platform
+docker exec -it kryptos-core-db-1 psql -U kryptos_user -d kryptos_core_platform
 
 # Chạy query
 SELECT user_id, email, first_name, last_name, status, role, created_at FROM users;
@@ -428,10 +428,10 @@ Output mong đợi:
 
 ```bash
 # Xác nhận không có users.json plaintext trên VPS
-ls -la /opt/crypto-trading/src/seed/data/
+ls -la /opt/kryptos-core/src/seed/data/
 
 # Nếu có users.json (plaintext), xoá ngay
-sudo rm /opt/crypto-trading/src/seed/data/users.json
+sudo rm /opt/kryptos-core/src/seed/data/users.json
 ```
 
 ### 6.2. Xoá file tạm thời
@@ -479,10 +479,10 @@ npm run db:seed:prod
 
 ```bash
 # Kiểm tra file tồn tại
-ls -la /opt/crypto-trading/src/seed/data/
+ls -la /opt/kryptos-core/src/seed/data/
 
 # Copy lại nếu thiếu
-scp src/seed/data/users.json.enc <VPS_USER>@<VPS_HOST>:/opt/crypto-trading/src/seed/data/
+scp src/seed/data/users.json.enc <VPS_USER>@<VPS_HOST>:/opt/kryptos-core/src/seed/data/
 ```
 
 ### Lỗi: `ECONNREFUSED` kết nối PostgreSQL
@@ -492,7 +492,7 @@ scp src/seed/data/users.json.enc <VPS_USER>@<VPS_HOST>:/opt/crypto-trading/src/s
 docker ps | grep postgres
 
 # Kiểm tra log
-docker logs crypto-trading-db-1 --tail 30
+docker logs kryptos-core-db-1 --tail 30
 
 # Restart nếu cần
 docker compose restart postgres
@@ -525,7 +525,7 @@ Script seed tự động TRUNCATE bảng `users` trước khi insert. Nếu vẫ
 
 ```bash
 # Kiểm tra email trùng lặp trong DB
-docker exec -it crypto-trading-db-1 psql -U crypto_user -d crypto_trading_platform \
+docker exec -it kryptos-core-db-1 psql -U kryptos_user -d kryptos_core_platform \
   -c "SELECT email FROM users GROUP BY email HAVING COUNT(*) > 1;"
 ```
 
@@ -533,7 +533,7 @@ docker exec -it crypto-trading-db-1 psql -U crypto_user -d crypto_trading_platfo
 
 ```bash
 # Build lại image với seed scripts
-docker build -f Dockerfile.prod -t crypto-trading-app:latest .
+docker build -f Dockerfile.prod -t kryptos-core-app:latest .
 docker compose -f docker-compose.prod.yml up -d --build app
 ```
 
@@ -544,21 +544,21 @@ docker compose -f docker-compose.prod.yml up -d --build app
 ### Xem users đã seed
 
 ```bash
-docker exec -it crypto-trading-db-1 psql -U crypto_user -d crypto_trading_platform \
+docker exec -it kryptos-core-db-1 psql -U kryptos_user -d kryptos_core_platform \
   -c "SELECT email, role, status, created_at FROM users ORDER BY created_at;"
 ```
 
 ### Đếm số users
 
 ```bash
-docker exec -it crypto-trading-db-1 psql -U crypto_user -d crypto_trading_platform \
+docker exec -it kryptos-core-db-1 psql -U kryptos_user -d kryptos_core_platform \
   -c "SELECT role, COUNT(*) FROM users GROUP BY role;"
 ```
 
 ### Xem seed log gần nhất
 
 ```bash
-docker logs crypto-trading-app-1 --since 5m | grep -E "(seed|Successfully|Cleared)"
+docker logs kryptos-core-app-1 --since 5m | grep -E "(seed|Successfully|Cleared)"
 ```
 
 ### Reset hoàn toàn và seed lại

@@ -58,7 +58,7 @@ nano .env.development   # paste secrets vào đúng vị trí
 
 # Staging VPS
 ssh deployer@<VPS_IP>
-cd /opt/crypto-trading/be-cryptocurrency-trading-app
+cd /opt/kryptos-core/be-cryptocurrency-trading-app
 cp .env.staging.example .env.staging
 chmod 600 .env.staging
 nano .env.staging

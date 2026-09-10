@@ -150,7 +150,7 @@ Xem [DEPLOY-VPS-DEV.md](DEPLOY-VPS-DEV.md) cho phần OS-level setup
 
 ```bash
 ssh deployer@<VPS_IP>
-cd /opt/crypto-trading/be-cryptocurrency-trading-app
+cd /opt/kryptos-core/be-cryptocurrency-trading-app
 
 # 1. Clone / pull code mới nhất
 git pull origin develop
@@ -161,7 +161,7 @@ chmod 600 .env.staging
 nano .env.staging   # paste secrets — xem docs/SECRETS_QUICKSTART.md
 
 # 3. Chuẩn bị Firebase service account
-mkdir -p /opt/crypto-trading/secrets
+mkdir -p /opt/kryptos-core/secrets
 cp /path/to/firebase-service-account.json ./firebase-service-account.json
 chmod 644 firebase-service-account.json
 ./scripts/docker/ensure-firebase-perms.sh

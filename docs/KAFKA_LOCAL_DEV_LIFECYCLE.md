@@ -48,12 +48,12 @@ EVENT_PUBLISHER_DRIVER=noop
 # Uncomment khi muốn bật Kafka
 # KAFKAJS_NO_PARTITIONER_WARNING=1
 # KAFKA_BROKERS=localhost:29092
-# KAFKA_CLIENT_ID=crypto-trading-backend-outbox
-# KAFKA_TOPIC_PREFIX=crypto-trading
+# KAFKA_CLIENT_ID=kryptos-core-backend-outbox
+# KAFKA_TOPIC_PREFIX=kryptos-core
 # KAFKA_CLUSTER_ID=generate_once
 # KAFKA_DLQ_TOPIC_ENABLED=true
 # KAFKA_CONSUMERS_ENABLED=true
-# KAFKA_CONSUMER_GROUP_PREFIX=crypto-trading
+# KAFKA_CONSUMER_GROUP_PREFIX=kryptos-core
 ```
 
 Mapping `env.validation.ts` (xem `src/config/env.validation.ts`):
@@ -150,11 +150,11 @@ Phần này dựng lại **từ `git log`** để trả lời câu hỏi "logic 
 
 ### 2.7 Commit `ad01de9` — refactor: standardize container names in Docker Compose files (2026-07-30)
 
-- Đổi container name `kafka` / `zookeeper` → `crypto-trading-dev-kafka` / `crypto-trading-dev-zookeeper`. **Đồng thời `restart: "no"` được đổi lại thành `restart: unless-stopped`** — đây là bước chuyển quan trọng (xem §3).
+- Đổi container name `kafka` / `zookeeper` → `kryptos-core-dev-kafka` / `kryptos-core-dev-zookeeper`. **Đồng thời `restart: "no"` được đổi lại thành `restart: unless-stopped`** — đây là bước chuyển quan trọng (xem §3).
 
 ### 2.8 Commit `575b0d6` — refactor: update environment configuration and Docker setup (2026-07-30)
 
-- Bổ sung network `crypto-trading-dev-network`, env validation `?:VAR is required`, harden healthcheck (`start_period`), volume đổi tên `crypto-trading-dev-kafka-data` (đồng bộ prefix), `KAFKA_ADVERTISED_LISTENERS` dùng `${APP_HOSTNAME:-localhost}` / `${KAFKA_EXTERNAL_PORT:-29092}`.
+- Bổ sung network `kryptos-core-dev-network`, env validation `?:VAR is required`, harden healthcheck (`start_period`), volume đổi tên `kryptos-core-dev-kafka-data` (đồng bộ prefix), `KAFKA_ADVERTISED_LISTENERS` dùng `${APP_HOSTNAME:-localhost}` / `${KAFKA_EXTERNAL_PORT:-29092}`.
 - Vẫn giữ `restart: unless-stopped` cho Kafka + Zookeeper.
 
 ### 2.9 Tóm tắt timeline
@@ -270,17 +270,17 @@ node scripts/docker/cleanup-kafka-volumes.js -y
 
 Script này (sau migration KRaft 2026-08-16):
 
-1. `docker stop crypto-trading-dev-kafka` (best-effort)
+1. `docker stop kryptos-core-dev-kafka` (best-effort)
 2. `docker rm ...` (best-effort)
 3. Tạo folder `kafka-volume-backup-{ts}` và `tar.gz` 1 named volume ra đó (qua `alpine:latest`) — chỉ `kafka_data` (volume chứa cả `__cluster_metadata`, log segments, offsets)
-4. `docker volume rm crypto-trading-dev-kafka-data`
+4. `docker volume rm kryptos-core-dev-kafka-data`
 5. `docker compose --profile kafka up -d` lại từ đầu (KRaft sẽ tự re-init với `CLUSTER_ID` cố định)
 
 Sau đó kiểm tra:
 
 ```bash
-docker logs crypto-trading-dev-kafka --tail 50
-docker exec crypto-trading-dev-kafka kafka-broker-api-versions --bootstrap-server localhost:9092
+docker logs kryptos-core-dev-kafka --tail 50
+docker exec kryptos-core-dev-kafka kafka-broker-api-versions --bootstrap-server localhost:9092
 ```
 
 ### 4.3 Tạo / list topic
@@ -297,15 +297,15 @@ KAFKA_BROKER=localhost:29092 npm run kafka:topics:create
 `scripts/create-kafka-topics.js` định nghĩa các topic:
 
 ```text
-crypto-trading.orderplaced        partitions 6, RF 1
-crypto-trading.ordercancelled      partitions 6, RF 1
-crypto-trading.tradeexecuted       partitions 6, RF 1
-crypto-trading.depositconfirmed    partitions 3, RF 1
-crypto-trading.walletbalancechanged partitions 6, RF 1
-crypto-trading.market.ticker       partitions 3, RF 1
+kryptos-core.orderplaced        partitions 6, RF 1
+kryptos-core.ordercancelled      partitions 6, RF 1
+kryptos-core.tradeexecuted       partitions 6, RF 1
+kryptos-core.depositconfirmed    partitions 3, RF 1
+kryptos-core.walletbalancechanged partitions 6, RF 1
+kryptos-core.market.ticker       partitions 3, RF 1
 ```
 
-⚠ Lưu ý: tên topic trong script (`crypto-trading.*`) **không trùng** với `KafkaOutboxEventPublisher.resolveTopic()` mặc định (`{prefix}.{eventType.toLowerCase().replace(/[^a-z0-9]+/g, '.')}`). Topic thực tế phát ra từ code NestJS là `crypto-trading.order.created`, `crypto-trading.trade.executed`, … (xem `OutboxIntegrationEventType` ở `src/common/integration-events/integration-event-catalog.ts`). Script `create-kafka-topics.js` chỉ phù hợp khi cần tạo trước các topic tương ứng — nên cập nhật danh sách cho khớp với runtime.
+⚠ Lưu ý: tên topic trong script (`kryptos-core.*`) **không trùng** với `KafkaOutboxEventPublisher.resolveTopic()` mặc định (`{prefix}.{eventType.toLowerCase().replace(/[^a-z0-9]+/g, '.')}`). Topic thực tế phát ra từ code NestJS là `kryptos-core.order.created`, `kryptos-core.trade.executed`, … (xem `OutboxIntegrationEventType` ở `src/common/integration-events/integration-event-catalog.ts`). Script `create-kafka-topics.js` chỉ phù hợp khi cần tạo trước các topic tương ứng — nên cập nhật danh sách cho khớp với runtime.
 
 ### 4.4 Bật Kafka cho backend (khi container đã chạy)
 
@@ -314,21 +314,21 @@ Sửa `.env.development`:
 ```env
 EVENT_PUBLISHER_DRIVER=kafka
 KAFKA_BROKERS=localhost:29092
-KAFKA_CLIENT_ID=crypto-trading-backend-outbox
-KAFKA_TOPIC_PREFIX=crypto-trading
+KAFKA_CLIENT_ID=kryptos-core-backend-outbox
+KAFKA_TOPIC_PREFIX=kryptos-core
 KAFKA_DLQ_TOPIC_ENABLED=true
 ```
 
 Restart NestJS (`npm run dev`). Theo dõi:
 
 ```bash
-docker logs crypto-trading-dev-kafka --tail 100 -f
+docker logs kryptos-core-dev-kafka --tail 100 -f
 ```
 
 Verify controller quorum sau khi start:
 
 ```bash
-docker exec crypto-trading-dev-kafka \
+docker exec kryptos-core-dev-kafka \
   kafka-metadata-quorum --bootstrap-server localhost:9092 describe --status
 ```
 
@@ -341,7 +341,7 @@ Trích từ `docker-compose.infrastructure.development.yml` (snapshot 2026-08-16
 ```yaml
 kafka:
   image: confluentinc/cp-kafka:7.6.1
-  container_name: crypto-trading-dev-kafka
+  container_name: kryptos-core-dev-kafka
   restart: unless-stopped
   profiles: ['kafka']
   environment:
@@ -361,7 +361,7 @@ kafka:
     KAFKA_LOG_RETENTION_HOURS: 168
     KAFKA_DATA_DIRS: /var/lib/kafka/data
   volumes:
-    - crypto-trading-dev-kafka-data:/var/lib/kafka/data
+    - kryptos-core-dev-kafka-data:/var/lib/kafka/data
   ports:
     - "${BIND_HOST:-127.0.0.1}:${KAFKA_EXTERNAL_PORT:-29092}:29092"
   healthcheck:

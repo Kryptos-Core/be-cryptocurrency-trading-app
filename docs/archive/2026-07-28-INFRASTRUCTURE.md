@@ -64,7 +64,7 @@ Cấu hình sử dụng **Docker Compose profiles** để linh hoạt khởi đ�
 ```yaml
 postgres:
   image: postgres:16-alpine
-  container_name: crypto_trading_postgres
+  container_name: kryptos_core_postgres
   restart: unless-stopped
   environment:
     POSTGRES_USER:     ${CORE_DB_USERNAME}
@@ -103,7 +103,7 @@ postgres:
 ```yaml
 redis:
   image: redis:7-alpine
-  container_name: crypto_trading_redis
+  container_name: kryptos_core_redis
   restart: unless-stopped
   ports:
     - "${REDIS_PORT:-6379}:6379"
@@ -129,14 +129,14 @@ redis:
 ```yaml
 zookeeper:
   image: confluentinc/cp-zookeeper:7.6.1
-  container_name: crypto_trading_zookeeper
+  container_name: kryptos_core_zookeeper
   environment:
     ZOOKEEPER_CLIENT_PORT: 2181
     ZOOKEEPER_TICK_TIME: 2000
 
 kafka:
   image: confluentinc/cp-kafka:7.6.1
-  container_name: crypto_trading_kafka
+  container_name: kryptos_core_kafka
   depends_on:
     zookeeper:
       condition: service_healthy
@@ -174,7 +174,7 @@ kafka:
 ```yaml
 clickhouse:
   image: clickhouse/clickhouse-server:24.6-alpine
-  container_name: crypto_trading_clickhouse
+  container_name: kryptos_core_clickhouse
   restart: unless-stopped
   ports:
     - "${CLICKHOUSE_HTTP_PORT:-8123}:8123"
@@ -197,7 +197,7 @@ clickhouse:
 ```yaml
 timescaledb:
   image: timescale/timescaledb:2.17.2-pg16
-  container_name: crypto_trading_timescaledb
+  container_name: kryptos_core_timescaledb
   restart: unless-stopped
   ports:
     - "${MARKET_TS_PORT:-5433}:5432"
@@ -282,7 +282,7 @@ FROM system.events;
 | Property | Value |
 |----------|-------|
 | Engine | PostgreSQL 16 (Alpine) |
-| Container | `crypto_trading_postgres` |
+| Container | `kryptos_core_postgres` |
 | Port | `5432` |
 | Driver | TypeORM, `pg` |
 | Synchronize | `false` (migrations only) |
@@ -347,7 +347,7 @@ extra: {
 | Property | Value |
 |----------|-------|
 | Engine | TimescaleDB 2.17.2 trên PostgreSQL 16 |
-| Container | `crypto_trading_timescaledb` |
+| Container | `kryptos_core_timescaledb` |
 | Port | `5433` |
 | Mục đích | Market OHLCV time-series data |
 | Feature flags | `MARKET_TS_TIMESCALE_ENABLED`, `MARKET_TS_RETENTION_ENABLED`, `MARKET_TS_COMPRESSION_ENABLED` |
@@ -395,7 +395,7 @@ SELECT add_compression_policy(
 | Property | Value |
 |----------|-------|
 | Engine | ClickHouse 24.6 (Alpine) |
-| Container | `crypto_trading_clickhouse` |
+| Container | `kryptos_core_clickhouse` |
 | HTTP Port | `8123` |
 | TCP Port | `9000` |
 | Database | `analytics` |
@@ -517,7 +517,7 @@ BullModule.forRootAsync({
 
 ```typescript
 const kafka = new Kafka({
-  clientId: process.env.KAFKA_CLIENT_ID ?? 'crypto-trading-backend-outbox',
+  clientId: process.env.KAFKA_CLIENT_ID ?? 'kryptos-core-backend-outbox',
   brokers: (process.env.KAFKA_BROKERS ?? 'localhost:29092').split(','),
   requestTimeout: Number(process.env.KAFKA_REQUEST_TIMEOUT_MS ?? 30000),
   connectionTimeout: Number(process.env.KAFKA_CONNECTION_TIMEOUT_MS ?? 10000),
@@ -542,7 +542,7 @@ Events được publish theo pattern:
 {prefix}.{event_type_lowercase}
 ```
 
-Ví dụ: `crypto-trading.order.placed`, `crypto-trading.trade.executed`
+Ví dụ: `kryptos-core.order.placed`, `kryptos-core.trade.executed`
 
 **Topic Resolution Logic:**
 
@@ -921,8 +921,8 @@ EVENT_PUBLISHER_DRIVER: 'noop' | 'kafka' | 'redis' | 'bullmq';
 | Variable | Default | Mô tả |
 |----------|---------|--------|
 | `KAFKA_BROKERS` | `localhost:29092` | Broker list |
-| `KAFKA_CLIENT_ID` | `crypto-trading-backend-outbox` | Client ID |
-| `KAFKA_TOPIC_PREFIX` | `crypto-trading` | Topic prefix |
+| `KAFKA_CLIENT_ID` | `kryptos-core-backend-outbox` | Client ID |
+| `KAFKA_TOPIC_PREFIX` | `kryptos-core` | Topic prefix |
 | `EVENT_PUBLISHER_DRIVER` | `noop` | Outbox driver |
 | `EVENT_OUTBOX_MAX_ATTEMPTS` | `5` | Max retry attempts |
 | `KAFKA_DLQ_TOPIC_ENABLED` | `true` | Enable DLQ |
@@ -994,7 +994,7 @@ npm test
 npm run test:e2e
 
 # 5. Docker build (production image)
-docker build -t crypto-trading-be:latest .
+docker build -t kryptos-core-be:latest .
 ```
 
 #### Recommended GitHub Actions Pipeline
@@ -1018,7 +1018,7 @@ jobs:
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
-          POSTGRES_DB: crypto_trading_test
+          POSTGRES_DB: kryptos_core_test
         ports:
           - 5432:5432
       redis:
@@ -1054,7 +1054,7 @@ jobs:
           CORE_DB_HOST: localhost
           CORE_DB_USERNAME: test
           CORE_DB_PASSWORD: test
-          CORE_DB_NAME: crypto_trading_test
+          CORE_DB_NAME: kryptos_core_test
           REDIS_HOST: localhost
 ```
 

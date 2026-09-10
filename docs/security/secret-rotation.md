@@ -129,14 +129,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 **Postgres:**
 ```sql
 -- Trên prod DB
-ALTER USER crypto_user WITH PASSWORD '<new-password-from-secrets-bundle>';
+ALTER USER kryptos_user WITH PASSWORD '<new-password-from-secrets-bundle>';
 
 -- Update .env on VPS
 -- CORE_DB_PASSWORD=<new-value>
 
 -- Restart service
 -- Test connection
-psql -h 127.0.0.1 -U crypto_user -d crypto_trading_platform -c "SELECT 1;"
+psql -h 127.0.0.1 -U kryptos_user -d kryptos_core_platform -c "SELECT 1;"
 ```
 
 **Redis:**

@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================
-# Rollback Script for Crypto Trading Backend
+# Rollback Script for Kryptos Core Backend
 # Usage: ./scripts/rollback.sh [IMAGE_TAG]
 #
 # Arguments:
@@ -21,7 +21,7 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 IMAGE_TAG="${1:-previous}"
-IMAGE_NAME="crypto-trading-backend"
+IMAGE_NAME="kryptos-core-backend"
 
 log_info() {
     echo -e "${BLUE}[INFO]${NC} $1"

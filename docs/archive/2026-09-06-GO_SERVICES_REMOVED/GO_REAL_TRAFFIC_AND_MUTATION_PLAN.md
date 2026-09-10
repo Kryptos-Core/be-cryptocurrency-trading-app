@@ -38,11 +38,11 @@ Go binaries currently provide runtime health/metrics/logging skeletons. The next
 
 Configured Kafka topics observed in production:
 
-- `crypto-trading.orderplaced`
-- `crypto-trading.ordercancelled`
-- `crypto-trading.tradeexecuted`
-- `crypto-trading.walletbalancechanged`
-- `crypto-trading.market.ticker`
+- `kryptos-core.orderplaced`
+- `kryptos-core.ordercancelled`
+- `kryptos-core.tradeexecuted`
+- `kryptos-core.walletbalancechanged`
+- `kryptos-core.market.ticker`
 - `market.ticker`
 
 Canonical event types in TypeScript:
@@ -66,8 +66,8 @@ Payload contracts:
 
 Implement a real Kafka consumer that reads:
 
-- `crypto-trading.tradeexecuted`
-- `crypto-trading.market.ticker`
+- `kryptos-core.tradeexecuted`
+- `kryptos-core.market.ticker`
 - optionally `market.ticker`
 
 Outputs:
@@ -95,9 +95,9 @@ No DB mutations.
 
 Implement a real Kafka consumer that reads:
 
-- `crypto-trading.orderplaced`
-- `crypto-trading.ordercancelled`
-- optionally `crypto-trading.tradeexecuted` for parity comparison
+- `kryptos-core.orderplaced`
+- `kryptos-core.ordercancelled`
+- optionally `kryptos-core.tradeexecuted` for parity comparison
 
 Outputs:
 

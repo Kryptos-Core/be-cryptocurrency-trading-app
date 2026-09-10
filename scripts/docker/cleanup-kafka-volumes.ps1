@@ -18,7 +18,7 @@ if ($y) { $AutoConfirm = $true }
 $ErrorActionPreference = 'Stop'
 
 # Auto-detect the Docker Compose project name from the running kafka container.
-$KafkaContainer = if ($env:KAFKA_CONTAINER) { $env:KAFKA_CONTAINER } else { 'crypto-trading-dev-kafka' }
+$KafkaContainer = if ($env:KAFKA_CONTAINER) { $env:KAFKA_CONTAINER } else { 'kryptos-core-dev-kafka' }
 $DetectedProject = ''
 try {
     $DetectedProject = docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' $KafkaContainer 2>$null
@@ -27,20 +27,20 @@ try {
 
 if ($DetectedProject) {
     $VolumePrefix = $DetectedProject
-} elseif (docker volume ls -q | Select-String -SimpleMatch 'crypto-trading-dev_crypto-trading-dev-kafka-data') {
-    $VolumePrefix = 'crypto-trading-dev'
-} elseif (docker volume ls -q | Select-String -SimpleMatch 'crypto-trading-staging_crypto-trading-staging-kafka-data') {
-    $VolumePrefix = 'crypto-trading-staging'
-} elseif (docker volume ls -q | Select-String -SimpleMatch 'crypto-trading-prod_crypto-trading-prod-kafka-data') {
-    $VolumePrefix = 'crypto-trading-prod'
+} elseif (docker volume ls -q | Select-String -SimpleMatch 'kryptos-core-dev_kryptos-core-dev-kafka-data') {
+    $VolumePrefix = 'kryptos-core-dev'
+} elseif (docker volume ls -q | Select-String -SimpleMatch 'kryptos-core-staging_kryptos-core-staging-kafka-data') {
+    $VolumePrefix = 'kryptos-core-staging'
+} elseif (docker volume ls -q | Select-String -SimpleMatch 'kryptos-core-prod_kryptos-core-prod-kafka-data') {
+    $VolumePrefix = 'kryptos-core-prod'
 } else {
     $VolumePrefix = 'be-cryptocurrency-trading-app'
 }
 
 $TargetVolumes = @(
-    "${VolumePrefix}_crypto-trading-dev-kafka-data",
-    "${VolumePrefix}_crypto-trading-staging-kafka-data",
-    "${VolumePrefix}_crypto-trading-prod-kafka-data",
+    "${VolumePrefix}_kryptos-core-dev-kafka-data",
+    "${VolumePrefix}_kryptos-core-staging-kafka-data",
+    "${VolumePrefix}_kryptos-core-prod-kafka-data",
     "${VolumePrefix}_kafka_data"
 )
 # Filter to only volumes that actually exist.

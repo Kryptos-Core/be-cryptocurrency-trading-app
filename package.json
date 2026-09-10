@@ -1,5 +1,5 @@
 {
-  "name": "crypto-trading-backend",
+  "name": "kryptos-core-backend",
   "version": "1.0.0",
   "description": "NestJS Cryptocurrency Trading Platform Backend",
   "author": "",
@@ -36,9 +36,16 @@
     "docker:infra:staging:up": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging up -d",
     "docker:infra:staging:down": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging down",
 
+    "docker:infra:staging:up:clickhouse": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging --profile clickhouse up -d",
+    "docker:infra:staging:up:kafka":      "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging --profile kafka up -d",
+    "docker:infra:staging:up:timescale":  "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging --profile timescale up -d",
+    "docker:infra:staging:up:all":       "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging --profile kafka --profile clickhouse --profile timescale up -d",
+    "docker:infra:staging:down:volumes": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging down --volumes",
+
     "deploy:staging:full": "npm run deploy:staging:up && npm run deploy:staging:migrate",
-    "deploy:staging:up": "docker-compose -f docker-compose.staging.yml --env-file .env.staging --profile clickhouse up -d --build",
-    "deploy:staging:migrate": "docker-compose -f docker-compose.staging.yml --env-file .env.staging --profile clickhouse exec app npm run db:migrate:staging"
+    "deploy:staging:up": "docker-compose -f docker-compose.staging.yml --env-file .env.staging up -d --build",
+    "deploy:staging:down": "docker-compose -f docker-compose.staging.yml --env-file .env.staging down",
+    "deploy:staging:migrate": "docker-compose -f docker-compose.staging.yml --env-file .env.staging exec app npm run db:migrate:staging"
   },
   "engines": {
     "node": ">=22.0.0 <23"

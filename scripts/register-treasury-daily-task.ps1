@@ -1,5 +1,5 @@
 param(
-  [string]$TaskName = 'CryptoTradingTreasuryDaily',
+  [string]$TaskName = 'KryptosCoreTreasuryDaily',
   [string]$RunAt = '02:30',
   [string]$RepoPath = (Resolve-Path "$PSScriptRoot\..").Path,
   [switch]$RunWithHighest

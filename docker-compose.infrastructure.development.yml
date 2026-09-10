@@ -11,14 +11,14 @@
 # Xem docs/DOCKER_SETUP.md để biết chi tiết + lý do từng config.
 # ============================================================
 
-name: crypto-trading-dev
+name: kryptos-core-dev
 
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: crypto-trading-dev-postgres
+    container_name: kryptos-core-dev-postgres
     restart: unless-stopped
-    networks: [crypto-trading-network]
+    networks: [kryptos-core-network]
     environment:
       POSTGRES_USER: ${CORE_DB_USERNAME:?required}
       POSTGRES_PASSWORD: ${CORE_DB_PASSWORD:?required}
@@ -27,7 +27,7 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432"
     volumes:
-      - crypto-trading-dev-postgres-data:/var/lib/postgresql/data
+      - kryptos-core-dev-postgres-data:/var/lib/postgresql/data
       - ./scripts/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${CORE_DB_USERNAME} -d ${CORE_DB_NAME}"]
@@ -44,9 +44,9 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: crypto-trading-dev-redis
+    container_name: kryptos-core-dev-redis
     restart: unless-stopped
-    networks: [crypto-trading-network]
+    networks: [kryptos-core-network]
     command: >-
       sh -c 'if [ -z "$REDIS_PASSWORD" ]; then redis-server --appendonly yes; else redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"; fi'
     environment:
@@ -55,7 +55,7 @@ services:
     ports:
       - "127.0.0.1:${REDIS_HOST_PORT:-16379}:6379"
     volumes:
-      - crypto-trading-dev-redis-data:/data
+      - kryptos-core-dev-redis-data:/data
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ${REDIS_PASSWORD:+-a $REDIS_PASSWORD} ping"]
       interval: 10s
@@ -73,9 +73,9 @@ services:
   # Chi tiết: docs/kafka-kraft.md.
   kafka:
     image: confluentinc/cp-kafka:7.6.1
-    container_name: crypto-trading-dev-kafka
+    container_name: kryptos-core-dev-kafka
     restart: unless-stopped
-    networks: [crypto-trading-network]
+    networks: [kryptos-core-network]
     profiles: [kafka]
     environment:
       KAFKA_NODE_ID: 1
@@ -95,7 +95,7 @@ services:
       KAFKA_DATA_DIRS: /var/lib/kafka/data
       TZ: UTC
     volumes:
-      - crypto-trading-dev-kafka-data:/var/lib/kafka/data
+      - kryptos-core-dev-kafka-data:/var/lib/kafka/data
     ports:
       - "${BIND_HOST:-127.0.0.1}:${KAFKA_EXTERNAL_PORT:-29092}:29092"
     healthcheck:
@@ -115,9 +115,9 @@ services:
   # dùng `npm run db:migrate:ch` để apply thủ công.
   clickhouse:
     image: clickhouse/clickhouse-server:24.6-alpine
-    container_name: crypto-trading-dev-clickhouse
+    container_name: kryptos-core-dev-clickhouse
     restart: unless-stopped
-    networks: [crypto-trading-network]
+    networks: [kryptos-core-network]
     profiles: [clickhouse]
     environment:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-default}
@@ -129,7 +129,7 @@ services:
       - "${BIND_HOST:-127.0.0.1}:${CLICKHOUSE_PORT:-8123}:8123"
       - "${BIND_HOST:-127.0.0.1}:${CLICKHOUSE_TCP_PORT:-9000}:9000"
     volumes:
-      - crypto-trading-dev-clickhouse-data:/var/lib/clickhouse
+      - kryptos-core-dev-clickhouse-data:/var/lib/clickhouse
       - ./scripts/docker/clickhouse-init.sql:/docker-entrypoint-initdb.d/clickhouse-init.sql:ro
     ulimits:
       nofile: { soft: 262144, hard: 262144 }
@@ -148,9 +148,9 @@ services:
 
   timescaledb:
     image: timescale/timescaledb:2.17.2-pg16
-    container_name: crypto-trading-dev-timescaledb
+    container_name: kryptos-core-dev-timescaledb
     restart: unless-stopped
-    networks: [crypto-trading-network]
+    networks: [kryptos-core-network]
     profiles: [timescale]
     environment:
       POSTGRES_USER: ${MARKET_TS_USERNAME:?required}
@@ -163,7 +163,7 @@ services:
     ports:
       - "${BIND_HOST:-127.0.0.1}:${MARKET_TS_PORT:-5433}:5432"
     volumes:
-      - crypto-trading-dev-timescaledb-data:/var/lib/postgresql/data
+      - kryptos-core-dev-timescaledb-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${MARKET_TS_USERNAME} -d ${MARKET_TS_DB}"]
       interval: 10s
@@ -178,11 +178,11 @@ services:
       options: { max-size: 20m, max-file: 3 }
 
 networks:
-  crypto-trading-network: { name: crypto-trading-dev-network }
+  kryptos-core-network: { name: kryptos-core-dev-network }
 
 volumes:
-  crypto-trading-dev-postgres-data:
-  crypto-trading-dev-redis-data:
-  crypto-trading-dev-kafka-data:
-  crypto-trading-dev-clickhouse-data:
-  crypto-trading-dev-timescaledb-data:
+  kryptos-core-dev-postgres-data:
+  kryptos-core-dev-redis-data:
+  kryptos-core-dev-kafka-data:
+  kryptos-core-dev-clickhouse-data:
+  kryptos-core-dev-timescaledb-data:

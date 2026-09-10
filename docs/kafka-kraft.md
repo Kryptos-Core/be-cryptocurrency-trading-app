@@ -48,7 +48,7 @@ Key choices:
 - **`CLUSTER_ID`** is fixed (`MkU3OEVBNTcwNTJENDM2Qk`, the Confluent example UUID). Single-broker combined mode does not require auto-generation; baking it in keeps restarts idempotent and avoids a one-time bootstrap step.
 - **`CONTROLLER` listener** binds on `:9093` on the loopback interface inside the container. It is **never advertised** to clients; `KAFKA_ADVERTISED_LISTENERS` only exposes `PLAINTEXT` and `PLAINTEXT_EXTERNAL`.
 - **`KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1` / `MIN_ISR=1`** are set so transactional producers (we do not currently use them, but the outbox relay is the candidate) do not fail on a 1-broker cluster.
-- **`KAFKA_AUTO_CREATE_TOPICS_ENABLE=true`** is preserved from the legacy compose so that the existing outbox relay (`crypto-trading.*` topics) works without manual topic creation.
+- **`KAFKA_AUTO_CREATE_TOPICS_ENABLE=true`** is preserved from the legacy compose so that the existing outbox relay (`kryptos-core.*` topics) works without manual topic creation.
 - The healthcheck `kafka-broker-api-versions --bootstrap-server localhost:9092` works identically in KRaft — the broker still speaks the same Kafka wire protocol.
 
 ### Listeners
@@ -90,31 +90,31 @@ After the container reports `healthy`:
 
 ```bash
 # 1. Confirm the broker is reachable on both listeners
-docker exec crypto-trading-dev-kafka \
+docker exec kryptos-core-dev-kafka \
   kafka-broker-api-versions --bootstrap-server localhost:9092
 
-docker exec crypto-trading-dev-kafka \
+docker exec kryptos-core-dev-kafka \
   kafka-broker-api-versions --bootstrap-server ${APP_HOSTNAME}:29092
 
 # 2. Inspect the controller quorum (must show LeaderId=1, IsLeader=true)
-docker exec crypto-trading-dev-kafka \
+docker exec kryptos-core-dev-kafka \
   kafka-metadata-quorum --bootstrap-server localhost:9092 describe --status
 
 # 3. End-to-end producer/consumer smoke
-docker exec crypto-trading-dev-kafka \
+docker exec kryptos-core-dev-kafka \
   kafka-topics --bootstrap-server kafka:9092 --create \
     --topic smoke-test --partitions 1 --replication-factor 1
 
-docker exec crypto-trading-dev-kafka \
+docker exec kryptos-core-dev-kafka \
   kafka-console-producer --bootstrap-server kafka:9092 --topic smoke-test \
     < /dev/null
 
-docker exec crypto-trading-dev-kafka \
+docker exec kryptos-core-dev-kafka \
   kafka-console-consumer --bootstrap-server kafka:9092 --topic smoke-test \
     --from-beginning --timeout-ms 5000
 
 # 4. List the existing application topics (auto-created on first publish)
-docker exec crypto-trading-dev-kafka \
+docker exec kryptos-core-dev-kafka \
   kafka-topics --bootstrap-server localhost:9092 --list
 ```
 

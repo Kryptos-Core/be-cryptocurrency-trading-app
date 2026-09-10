@@ -582,7 +582,7 @@ Tasks:
 ```env
 # Producer side
 KAFKA_BROKERS=127.0.0.1:9092
-KAFKA_CLIENT_ID=crypto-trading-backend
+KAFKA_CLIENT_ID=kryptos-core-backend
 KAFKA_TOPIC_PREFIX=crypto
 EVENT_PUBLISHER_DRIVER=noop      # hoặc 'kafka' khi bật
 # SASL/SSL — CHƯA CÓ, cần bổ sung khi lên production
@@ -1188,7 +1188,7 @@ Runbook cần có:
 ```env
 # ── Kafka Producer ───────────────────────────────────────────────────────────
 KAFKA_BROKERS=127.0.0.1:9092
-KAFKA_CLIENT_ID=crypto-trading-backend
+KAFKA_CLIENT_ID=kryptos-core-backend
 KAFKA_TOPIC_PREFIX=crypto
 # SASL/SSL — CHƯA implement, bổ sung khi lên production
 # KAFKA_SSL=false
@@ -1226,7 +1226,7 @@ OUTBOX_RELAY_LOCK_TTL_SEC=45
 
 # ── Kafka Consumer (Phase 5b — chưa implement) ─────────────────────────────
 KAFKA_CONSUMERS_ENABLED=false
-KAFKA_CONSUMER_GROUP_PREFIX=crypto-trading
+KAFKA_CONSUMER_GROUP_PREFIX=kryptos-core
 KAFKA_DLQ_TOPIC=crypto.dlq         # CHƯA implement, cần bổ sung
 
 # ── Read Source Feature Flags ────────────────────────────────────────────────

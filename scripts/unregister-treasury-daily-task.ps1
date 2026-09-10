@@ -1,5 +1,5 @@
 param(
-  [string]$TaskName = 'CryptoTradingTreasuryDaily'
+  [string]$TaskName = 'KryptosCoreTreasuryDaily'
 )
 
 $ErrorActionPreference = 'Stop'

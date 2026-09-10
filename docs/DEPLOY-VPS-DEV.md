@@ -1,4 +1,4 @@
-# Deploy Crypto Trading BE — VPS Development
+# Deploy kryptos core BE — VPS Development
 
 > **Last reviewed: 2026-09-07**
 > **Status: ✅ DEPLOYED & RUNNING**
@@ -152,7 +152,7 @@ sudo systemctl status cloudflared
 
 Trong **Zero Trust** → **Access** → **Applications** → **Add an application** → **Self-hosted**:
 
-- Name: `Crypto Trading Demo`
+- Name: `kryptos core Demo`
 - Domains: `crypto.kryptos-demo.dev`, `api-crypto.kryptos-demo.dev`, `apk.kryptos-demo.dev`
 - Session duration: 24 hours
 - Identity providers: **One-time PIN**
@@ -207,7 +207,7 @@ sudo systemctl restart fail2ban
 # 5. Auditd
 sudo apt install -y auditd
 cat <<'EOF' | sudo tee /etc/audit/rules.d/10-env-files.rules
--w /opt/crypto-trading/ -p wa -k env_change
+-w /opt/kryptos-core/ -p wa -k env_change
 -w /opt/flight-booking/ -p wa -k env_change
 -w /etc/cloudflared/ -p wa -k cloudflared_change
 -w /etc/ssh/sshd_config -p wa -k sshd_change
@@ -242,13 +242,13 @@ docker compose version   # verify v2
 ## 5. Filesystem layout
 
 ```bash
-sudo mkdir -p /opt/crypto-trading/be-cryptocurrency-trading-app
-sudo mkdir -p /opt/crypto-trading/fe-cryptocurrency-trading-app
+sudo mkdir -p /opt/kryptos-core/be-cryptocurrency-trading-app
+sudo mkdir -p /opt/kryptos-core/fe-cryptocurrency-trading-app
 sudo mkdir -p /opt/flight-booking/be-flight-booking
 sudo mkdir -p /opt/flight-booking/fe-flight-booking
 sudo mkdir -p /opt/shared/scripts
 sudo mkdir -p /opt/backups
-sudo chown -R deployer:deployer /opt/crypto-trading /opt/flight-booking /opt/shared /opt/backups
+sudo chown -R deployer:deployer /opt/kryptos-core /opt/flight-booking /opt/shared /opt/backups
 ```
 
 ---
@@ -256,7 +256,7 @@ sudo chown -R deployer:deployer /opt/crypto-trading /opt/flight-booking /opt/sha
 ## 6. Clone code + tạo `.env.development`
 
 ```bash
-cd /opt/crypto-trading/be-cryptocurrency-trading-app
+cd /opt/kryptos-core/be-cryptocurrency-trading-app
 git clone <git-repo-url> .
 
 # Copy file example, sau do edit de set gia tri that
@@ -301,7 +301,7 @@ Tất cả secrets đi qua `.env.development` (gitignored) hoặc `.env.staging`
 Xem **[docs/DOCKER_SETUP.md#staging-vps-cloud](DOCKER_SETUP.md#staging-vps-cloud)** để có commands end-to-end. Quick reference:
 
 ```bash
-cd /opt/crypto-trading/be-cryptocurrency-trading-app
+cd /opt/kryptos-core/be-cryptocurrency-trading-app
 
 # 1. Pull images + boot infrastructure
 sudo docker compose --env-file .env.staging \
@@ -466,7 +466,7 @@ sudo fail2ban-client status sshd
 ### 11.1. Rollback 1 service
 
 ```bash
-cd /opt/crypto-trading/be-cryptocurrency-trading-app
+cd /opt/kryptos-core/be-cryptocurrency-trading-app
 sudo docker compose --env-file .env.development \
   -f docker-compose.development.yml \
   restart app
@@ -475,7 +475,7 @@ sudo docker compose --env-file .env.development \
 ### 11.2. Rollback toàn bộ stack
 
 ```bash
-cd /opt/crypto-trading/be-cryptocurrency-trading-app
+cd /opt/kryptos-core/be-cryptocurrency-trading-app
 sudo docker compose --env-file .env.development \
   -f docker-compose.infrastructure.development.yml \
   -f docker-compose.development.yml \
@@ -483,7 +483,7 @@ sudo docker compose --env-file .env.development \
 
 # Restore tu backup
 ls /opt/backups/db/
-pg_restore -h 127.0.0.1 -U crypto_user -d crypto_trading_platform /opt/backups/db/crypto-2026-XX-XX.sql
+pg_restore -h 127.0.0.1 -U kryptos_user -d kryptos_core_platform /opt/backups/db/crypto-2026-XX-XX.sql
 ```
 
 ### 11.3. Revoke tất cả secrets nếu bị compromise
@@ -532,8 +532,8 @@ TIMESTAMP=$(date +%Y%m%d)
 BACKUP_DIR=/opt/backups/db
 mkdir -p "$BACKUP_DIR"
 
-sudo docker exec crypto-trading-dev-postgres \
-  pg_dump -U crypto_user -d crypto_trading_platform \
+sudo docker exec kryptos-core-dev-postgres \
+  pg_dump -U kryptos_user -d kryptos_core_platform \
   > "$BACKUP_DIR/crypto-postgres-$TIMESTAMP.sql"
 
 # Cleanup: giu 2 tuan

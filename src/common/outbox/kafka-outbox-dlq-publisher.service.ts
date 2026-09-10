@@ -147,7 +147,7 @@ export class KafkaOutboxDlqPublisher implements OutboxDlqPublisher {
     }
 
     const clientId =
-      this.configService.get<string>('KAFKA_CLIENT_ID') ?? 'crypto-trading-backend-outbox-dlq';
+      this.configService.get<string>('KAFKA_CLIENT_ID') ?? 'kryptos-core-backend-outbox-dlq';
 
     const kafka = new Kafka({
       clientId,

@@ -48,7 +48,7 @@ export class MailService {
   ): Promise<void> {
     const from =
       this.configService.get<string>('SMTP_FROM') ||
-      'Crypto Trading App <no-reply@crypto-trading.local>';
+      'Kryptos Core App <no-reply@kryptos-core.local>';
 
     try {
       const transporter = this.getTransporter();

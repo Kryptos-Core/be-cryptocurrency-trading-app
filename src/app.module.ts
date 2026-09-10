@@ -9,6 +9,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { APP_GUARD } from '@nestjs/core';import type { NextFunction, Request, Response } from 'express';
 import { ApplicationBusModule } from './common/application-bus/application-bus.module';
 import { BullBoardModule } from './common/bull-board/bull-board.module';
+import { ClickHouseModule } from './common/clickhouse/clickhouse.module';
+import { KafkaModule } from './common/kafka/kafka.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { I18nModule } from './common/i18n';
 import { OutboxModule } from './common/outbox/outbox.module';
@@ -109,6 +111,7 @@ class BullBoardAuthMiddleware {
       inject: [ConfigService],
       useFactory: getTypeOrmConfig,
     }),
+    DatabaseProvidersModule, // TimescaleDB read store provider (MARKET_TS_DB) — opt-in via MARKET_TS_ENABLED
     I18nModule, // Global i18n service for email templates
     BullModule.forRootAsync({
       imports: [ConfigModule],
@@ -123,6 +126,8 @@ class BullBoardAuthMiddleware {
     ApplicationBusModule,
     UnitOfWorkModule,
     OutboxModule,
+    ClickHouseModule, // ClickHouse audit sink — opt-in via ANALYTICS_ENABLED
+    KafkaModule, // Kafka consumer scaffolding — opt-in via KAFKA_CONSUMERS_ENABLED
     BullBoardModule, // mounts Bull Board UI at /admin/queues (admin-only)
     BinanceRestModule,
     BinanceProxyModule,

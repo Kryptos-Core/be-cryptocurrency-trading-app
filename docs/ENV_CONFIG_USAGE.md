@@ -51,11 +51,11 @@ Sau đó điền thông tin và chạy ứng dụng (đảm bảo `NODE_ENV` kh�
 | `KAFKAJS_NO_PARTITIONER_WARNING` | Tắt warning kafkajs (tùy chọn). |
 | `KAFKA_BROKERS` | Danh sách broker, ví dụ `localhost:29092` (dev) hoặc `kafka:9092` (production compose). |
 | `KAFKA_CLIENT_ID` | Client id cho outbox publisher. |
-| `KAFKA_TOPIC_PREFIX` | Tiền tố topic (mặc định `crypto-trading`). |
+| `KAFKA_TOPIC_PREFIX` | Tiền tố topic (mặc định `kryptos-core`). |
 | `KAFKA_CLUSTER_ID` | Cluster id — generate một lần. |
 | `KAFKA_DLQ_TOPIC_ENABLED` | Bật dead-letter topic (mirror runtime setting `kafka.dlq_topic_enabled`). |
 | `KAFKA_CONSUMERS_ENABLED` | Bật consumer groups. |
-| `KAFKA_CONSUMER_GROUP_PREFIX` | Tiền tố group, ví dụ `crypto-trading`. |
+| `KAFKA_CONSUMER_GROUP_PREFIX` | Tiền tố group, ví dụ `kryptos-core`. |
 | `KAFKA_PRODUCER_IDEMPOTENT` | Mặc định `true`; producer idempotent + `acks=-1` (kafkajs force). |
 | `KAFKA_PRODUCER_MAX_IN_FLIGHT` | Mặc định `1` (kafkajs cap ≤5 khi idempotent). |
 | `KAFKA_REQUEST_TIMEOUT_MS` | Mặc định `30000`. |

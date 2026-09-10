@@ -15,23 +15,23 @@ set -e
 # Auto-detect the Docker Compose project name from the running kafka container.
 # The project name is taken from the `name:` field of the compose file used to
 # bring up the kafka service. We fall back to historical prefixes if no container is found.
-KAFKA_CONTAINER="${KAFKA_CONTAINER:-crypto-trading-dev-kafka}"
+KAFKA_CONTAINER="${KAFKA_CONTAINER:-kryptos-core-dev-kafka}"
 DETECTED_PROJECT=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$KAFKA_CONTAINER" 2>/dev/null || true)
 if [[ -n "$DETECTED_PROJECT" ]]; then
     VOLUME_PREFIX="$DETECTED_PROJECT"
-elif docker volume ls -q | grep -q '^crypto-trading-dev_crypto-trading-dev-kafka-data$'; then
-    VOLUME_PREFIX="crypto-trading-dev"
-elif docker volume ls -q | grep -q '^crypto-trading-staging_crypto-trading-staging-kafka-data$'; then
-    VOLUME_PREFIX="crypto-trading-staging"
-elif docker volume ls -q | grep -q '^crypto-trading-prod_crypto-trading-prod-kafka-data$'; then
-    VOLUME_PREFIX="crypto-trading-prod"
+elif docker volume ls -q | grep -q '^kryptos-core-dev_kryptos-core-dev-kafka-data$'; then
+    VOLUME_PREFIX="kryptos-core-dev"
+elif docker volume ls -q | grep -q '^kryptos-core-staging_kryptos-core-staging-kafka-data$'; then
+    VOLUME_PREFIX="kryptos-core-staging"
+elif docker volume ls -q | grep -q '^kryptos-core-prod_kryptos-core-prod-kafka-data$'; then
+    VOLUME_PREFIX="kryptos-core-prod"
 else
     VOLUME_PREFIX="be-cryptocurrency-trading-app"
 fi
 TARGET_VOLUMES=(
-    "${VOLUME_PREFIX}_crypto-trading-dev-kafka-data"
-    "${VOLUME_PREFIX}_crypto-trading-staging-kafka-data"
-    "${VOLUME_PREFIX}_crypto-trading-prod-kafka-data"
+    "${VOLUME_PREFIX}_kryptos-core-dev-kafka-data"
+    "${VOLUME_PREFIX}_kryptos-core-staging-kafka-data"
+    "${VOLUME_PREFIX}_kryptos-core-prod-kafka-data"
     "${VOLUME_PREFIX}_kafka_data"
 )
 BACKUP_DIR="kafka-volume-backup-$(date +'%Y%m%d%H%M%S')"

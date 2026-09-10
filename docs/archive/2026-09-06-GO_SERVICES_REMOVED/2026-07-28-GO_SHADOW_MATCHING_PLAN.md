@@ -71,10 +71,10 @@ import (
 
     "github.com/segmentio/kafka-go"
 
-    "crypto-trading/aggregator/kafka"
-    "crypto-trading/aggregator/engine"
-    "crypto-trading/aggregator/redis"
-    "crypto-trading/aggregator/metrics"
+    "kryptos-core/aggregator/kafka"
+    "kryptos-core/aggregator/engine"
+    "kryptos-core/aggregator/redis"
+    "kryptos-core/aggregator/metrics"
 )
 
 func main() {
@@ -311,7 +311,7 @@ Trước khi bắt đầu Phase 6:
 ## Next Steps
 
 1. Create `go-shadow-service/` directory
-2. Initialize Go module: `go mod init github.com/crypto-trading/go-shadow-service`
+2. Initialize Go module: `go mod init github.com/kryptos-core/go-shadow-service`
 3. Implement Phase 6: Market aggregator
 4. Run shadow parity tests
 5. Progress to Phase 7 when parity > 99%

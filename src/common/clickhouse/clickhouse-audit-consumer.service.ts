@@ -196,43 +196,47 @@ export class ClickHouseAuditConsumerService {
   }
 
   private async insertToClickHouse(events: ClickHouseAuditEvent[]): Promise<{ processed: number; failed: number }> {
-    if (!this.clickhouseConfig) {
-      return { processed: 0, failed: events.length };
+    if (!this.clickhouseConfig || events.length === 0) {
+      return { processed: 0, failed: 0 };
     }
 
-    const config = this.clickhouseConfig;
+    // JSONEachRow: each row is a valid JSON object on its own line.
+    // This eliminates SQL injection risk by separating data from query.
+    const body = events
+      .map((e) =>
+        JSON.stringify({
+          event_id: e.event_id,
+          event_type: e.event_type,
+          aggregate_type: e.aggregate_type,
+          aggregate_id: e.aggregate_id,
+          occurred_at: e.occurred_at.toISOString(),
+          producer: e.producer,
+          schema_version: e.schema_version,
+          correlation_id: e.correlation_id,
+          partition_key: e.partition_key,
+          payload: e.payload,
+          ingested_at: e.ingested_at.toISOString(),
+        }),
+      )
+      .join('\n');
 
-    // Build INSERT query
-    const values = events
-      .map((e) => {
-        const payloadEscaped = e.payload.replace(/'/g, "''");
-        return `('${e.event_id}', '${e.event_type}', '${e.aggregate_type}', '${e.aggregate_id}', '${e.occurred_at.toISOString()}', '${e.producer}', ${e.schema_version}, ${e.correlation_id ? `'${e.correlation_id}'` : 'NULL'}, ${e.partition_key ? `'${e.partition_key}'` : 'NULL'}, '${payloadEscaped}', '${e.ingested_at.toISOString()}')`;
-      })
-      .join(',\n');
-
-    const query = `
-      INSERT INTO ${config.database}.event_audit_log (
-        event_id, event_type, aggregate_type, aggregate_id,
-        occurred_at, producer, schema_version, correlation_id,
-        partition_key, payload, ingested_at
-      ) VALUES
-      ${values}
-    `;
+    const query = `INSERT INTO ${this.clickhouseConfig.database}.event_audit_log FORMAT JSONEachRow`;
 
     try {
-      const response = await this.queryClickHouse(query);
+      await this.queryClickHouse(query, body);
       this.metricsService.incrementClickHouseAuditProcessed(events.length);
       return { processed: events.length, failed: 0 };
     } catch (error) {
       this.logger.error(
         `ClickHouse insert failed: ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof Error ? error.stack : undefined,
       );
       this.metricsService.incrementClickHouseAuditFailed(events.length);
       return { processed: 0, failed: events.length };
     }
   }
 
-  private async queryClickHouse(query: string): Promise<unknown> {
+  private async queryClickHouse(query: string, body?: string): Promise<unknown> {
     if (!this.clickhouseConfig) {
       throw new Error('ClickHouse not configured');
     }
@@ -240,13 +244,19 @@ export class ClickHouseAuditConsumerService {
     const { url, user, password, database } = this.clickhouseConfig;
     const auth = Buffer.from(`${user}:${password}`).toString('base64');
 
-    const response = await fetch(`${url}/?default_database=${database}`, {
+    // When body is provided (INSERT FORMAT JSONEachRow), send query as URL param
+    // and body as POST body. Otherwise send query in body (SELECT queries).
+    const endpoint = body
+      ? `${url}/?default_database=${database}&query=${encodeURIComponent(query)}`
+      : `${url}/?default_database=${database}`;
+
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain',
         Authorization: `Basic ${auth}`,
       },
-      body: query,
+      body: body ?? query,
     });
 
     if (!response.ok) {
