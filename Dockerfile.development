@@ -1,6 +1,9 @@
-FROM node:22-alpine
+FROM node:24.15.0-alpine
 
 WORKDIR /app
+
+# Upgrade npm to 12 (node:24.15.0 ships with npm 11).
+RUN npm install -g npm@12.0.2
 
 # Tools: wget/curl cho healthcheck, python3/make/g++ cho build native deps
 RUN apk add --no-cache wget curl python3 make g++

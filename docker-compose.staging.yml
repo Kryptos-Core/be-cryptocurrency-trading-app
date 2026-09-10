@@ -27,12 +27,20 @@ services:
       # Production-like runtime (no Swagger, no auto-migration).
       NODE_ENV: production
       PORT: "3000"
+      # Tắt npm update notice trong container.
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
+      # Seed data mount path (file mounted as read-only volume below).
+      SEED_USERS_JSON: /run/seeds/users.json.enc
       CORE_DB_HOST: postgres
       REDIS_HOST: redis
       MARKET_TS_HOST: timescaledb
     ports:
       - "127.0.0.1:8082:3000"
     volumes:
+      # Mount encrypted seed file as read-only secret volume (production pattern).
+      # File MUST exist on host at src/seed/data/users.json.enc before `up`.
+      # File is decrypted at runtime using SEED_DATA_ENCRYPTION_KEY from .env.staging.
+      - ./src/seed/data/users.json.enc:/run/seeds/users.json.enc:ro
       - ./firebase-service-account.json:/app/firebase-service-account.json:ro
       - ./logs:/app/logs:rw
     depends_on:

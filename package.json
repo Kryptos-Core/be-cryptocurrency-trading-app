@@ -25,10 +25,16 @@
     "audit:config": "node scripts/audit-config-keys.mjs",
 
     "db:migrate": "cross-env NODE_ENV=development ts-node -r tsconfig-paths/register src/seed/run-migrations.ts",
-    "db:migrate:staging": "node dist/seed/run-migrations.js",
+    "db:migrate:staging": "NODE_ENV=staging node dist/seed/run-migrations.js",
 
     "db:seed:development": "cross-env NODE_ENV=development ts-node -r tsconfig-paths/register src/seed/run-seed.ts",
-    "db:seed:staging": "cross-env NODE_ENV=staging ts-node -r tsconfig-paths/register src/seed/run-seed.ts",
+    "db:seed:staging": "NODE_ENV=staging node dist/seed/run-seed.js",
+    "db:clean": "cross-env NODE_ENV=development ts-node -r tsconfig-paths/register src/seed/run-db-clean.ts",
+    "db:reset": "npm run db:clean && npm run db:migrate && npm run db:seed",
+
+    "seed:encrypt": "ts-node -r tsconfig-paths/register src/seed/encrypt-seed-data.ts encrypt",
+    "seed:decrypt": "ts-node -r tsconfig-paths/register src/seed/encrypt-seed-data.ts decrypt",
+    "seed:encrypt:dry": "ts-node -r tsconfig-paths/register src/seed/encrypt-seed-data.ts dry",
 
     "docker:infra:up": "docker-compose -f docker-compose.infrastructure.development.yml --env-file .env.development up -d",
     "docker:infra:down": "docker-compose -f docker-compose.infrastructure.development.yml --env-file .env.development down",
@@ -37,18 +43,19 @@
     "docker:infra:staging:down": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging down",
 
     "docker:infra:staging:up:clickhouse": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging --profile clickhouse up -d",
-    "docker:infra:staging:up:kafka":      "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging --profile kafka up -d",
-    "docker:infra:staging:up:timescale":  "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging --profile timescale up -d",
-    "docker:infra:staging:up:all":       "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging --profile kafka --profile clickhouse --profile timescale up -d",
+    "docker:infra:staging:up:kafka": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging --profile kafka up -d",
+    "docker:infra:staging:up:timescale": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging --profile timescale up -d",
+    "docker:infra:staging:up:all": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging --profile kafka --profile clickhouse --profile timescale up -d",
     "docker:infra:staging:down:volumes": "docker-compose -f docker-compose.infrastructure.staging.yml --env-file .env.staging down --volumes",
 
     "deploy:staging:full": "npm run deploy:staging:up && npm run deploy:staging:migrate",
     "deploy:staging:up": "docker-compose -f docker-compose.staging.yml --env-file .env.staging up -d --build",
     "deploy:staging:down": "docker-compose -f docker-compose.staging.yml --env-file .env.staging down",
-    "deploy:staging:migrate": "docker-compose -f docker-compose.staging.yml --env-file .env.staging exec app npm run db:migrate:staging"
+    "deploy:staging:migrate": "docker-compose -f docker-compose.staging.yml --env-file .env.staging exec app npm run db:migrate:staging",
+    "deploy:staging:seed": "docker-compose -f docker-compose.staging.yml --env-file .env.staging exec app npm run db:seed:staging"
   },
   "engines": {
-    "node": ">=22.0.0 <23"
+    "node": ">=24.15.0"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.40.1",
@@ -116,7 +123,7 @@
     "@types/bs58": "^4.0.4",
     "@types/express": "^4.17.20",
     "@types/jest": "^29.5.11",
-    "@types/node": "^22.10.7",
+    "@types/node": "^24.0.0",
     "@types/ws": "^8.5.10",
     "cross-env": "^7.0.3",
     "dependency-cruiser": "^16.10.4",
