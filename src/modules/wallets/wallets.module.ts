@@ -59,7 +59,7 @@ import { WalletsService } from './wallets.service';
     { provide: WALLET_EVENT_PUBLISHER, useClass: RedisWalletEventPublisher },
     { provide: CURRENCY_LOOKUP, useClass: CurrencyLookupAdapter },
     { provide: EXCHANGE_SERVICE_PORT, useClass: ExchangeServiceAdapter },
-    { provide: SYNTHETIC_WALLET_ROWS, useExisting: SyntheticWalletRowsAdapter },
+    { provide: SYNTHETIC_WALLET_ROWS, useValue: SyntheticWalletRowsAdapter },
     BalanceCalculationService,
     ApplyTransactionUseCase,
     AdminAdjustBalanceUseCase,

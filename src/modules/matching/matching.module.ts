@@ -15,6 +15,8 @@ import {
 import {
   CIRCUIT_BREAKER,
   MATCHING_REPOSITORY,
+  MATCHING_STRATEGY_MARKET,
+  MATCHING_STRATEGY_PRICE_TIME,
   PRICE_VALIDATOR,
   TRADE_AUDIT_LOG_REPOSITORY,
   TRADE_OBSERVERS,
@@ -48,6 +50,8 @@ import { CircuitBreakerService, MatchingService, TradingPriceValidatorService } 
     { provide: TRADE_AUDIT_LOG_REPOSITORY, useClass: TradeAuditLogRepository },
     PriceTimePriorityStrategy,
     MarketOrderStrategy,
+    { provide: MATCHING_STRATEGY_PRICE_TIME, useClass: PriceTimePriorityStrategy },
+    { provide: MATCHING_STRATEGY_MARKET, useClass: MarketOrderStrategy },
     // Application services (framework-bound)
     CircuitBreakerService,
     TradingPriceValidatorService,
@@ -75,7 +79,7 @@ import { CircuitBreakerService, MatchingService, TradingPriceValidatorService } 
     OrderMatchingGatewayAdapter,
     {
       provide: ORDER_MATCHING_GATEWAY,
-      useExisting: OrderMatchingGatewayAdapter,
+      useClass: OrderMatchingGatewayAdapter,
     },
     MatchingProcessor,
   ],

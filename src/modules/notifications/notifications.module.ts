@@ -53,6 +53,6 @@ import {
     SendNotificationUseCase,
     OnchainDepositOutboxNotificationService,
   ],
-  exports: [NotificationsService, OnchainDepositOutboxNotificationService],
+  exports: [NotificationsService, OnchainDepositOutboxNotificationService, NotificationRepository],
 })
 export class NotificationsModule {}

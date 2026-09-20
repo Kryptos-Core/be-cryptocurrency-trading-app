@@ -16,6 +16,8 @@ import {
   type CircuitBreakerPort,
   MATCHING_REPOSITORY,
   type MatchingRepositoryPort,
+  MATCHING_STRATEGY_MARKET,
+  MATCHING_STRATEGY_PRICE_TIME,
   PRICE_VALIDATOR,
   type PriceValidatorPort,
   TRADE_OBSERVERS,
@@ -53,7 +55,9 @@ export class MatchingService {
     private readonly orderBookService: OrderBookService,
     @Inject(MATCHING_REPOSITORY)
     private readonly matchingRepository: MatchingRepositoryPort,
+    @Inject(MATCHING_STRATEGY_PRICE_TIME)
     private readonly priceTimeStrategy: PriceTimePriorityStrategy,
+    @Inject(MATCHING_STRATEGY_MARKET)
     private readonly marketOrderStrategy: MarketOrderStrategy,
     private readonly redisService: RedisService,
     @Inject(TRADE_OBSERVERS)

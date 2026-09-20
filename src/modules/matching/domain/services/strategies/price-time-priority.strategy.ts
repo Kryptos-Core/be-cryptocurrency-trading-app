@@ -1,3 +1,4 @@
+import { Injectable } from '@nestjs/common';
 import type {
   IMatchingStrategy,
   MatchingContext,
@@ -15,6 +16,7 @@ import { DEFAULT_SCALE, fromBaseUnits, toBaseUnits } from '../../../utils';
  *
  * Uses BigInt (int64 base units) for deterministic arithmetic — no floating-point rounding.
  */
+@Injectable()
 export class PriceTimePriorityStrategy implements IMatchingStrategy {
 
   async match(

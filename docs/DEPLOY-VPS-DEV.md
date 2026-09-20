@@ -326,7 +326,7 @@ sudo docker compose --env-file .env.staging \
   -f docker-compose.staging.yml exec app npm run audit:config
 
 # 6. Verify health
-curl -fsS http://127.0.0.1:8082/api/v1/health/ready
+curl -fsS http://127.0.0.1:8083/api/v1/health/ready
 ```
 
 ---

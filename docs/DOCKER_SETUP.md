@@ -210,7 +210,7 @@ docker compose --env-file .env.staging \
 
 ```bash
 # 1. Healthcheck (trên VPS)
-curl -fsS http://127.0.0.1:8082/api/v1/health/ready
+curl -fsS http://127.0.0.1:8083/api/v1/health/ready
 
 # 2. Env audit
 docker compose --env-file .env.staging \
@@ -307,7 +307,7 @@ logging:
 
 | Service | Host port (dev) | Host port (staging) | Container port |
 |---------|-----------------|---------------------|----------------|
-| App (NestJS) | `8081` | `8082` | `3000` |
+| App (NestJS) | `8081` | `8083` | `3000` |
 | Postgres | `15432` | _không expose_ | `5432` |
 | Redis | `16379` | _không expose_ | `6379` |
 | Kafka | `29092` | _không expose_ | `29092` |

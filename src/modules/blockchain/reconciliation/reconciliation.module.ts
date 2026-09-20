@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ReconciliationController } from './reconciliation.controller';
 import { ReconciliationScheduler } from './reconciliation.scheduler';
@@ -10,6 +10,7 @@ import { ReadMarketTrade } from '@/entities/read-market-trade.entity';
 import { Wallet } from '@/entities/wallet.entity';
 import { WalletLedger } from '@/entities/wallet-ledger.entity';
 import { TelemetryModule } from '@/telemetry';
+import { BlockchainModule } from '@/modules/blockchain/blockchain.module';
 
 /**
  * Reconciliation Module (Phase 10)
@@ -33,6 +34,7 @@ import { TelemetryModule } from '@/telemetry';
       WalletLedger,
     ]),
     TelemetryModule,
+    forwardRef(() => BlockchainModule),
   ],
   controllers: [ReconciliationController],
   providers: [ReconciliationService, ReconciliationScheduler, BlockchainConfirmationScheduler],

@@ -150,7 +150,6 @@ const OUTBOX_INNER_PUBLISHER = Symbol('OUTBOX_INNER_PUBLISHER');
       },
     },
     // Port binding: notifications context provides the outbox notification adapter.
-    OnchainDepositOutboxNotificationService,
     {
       provide: ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION,
       useExisting: OnchainDepositOutboxNotificationService,

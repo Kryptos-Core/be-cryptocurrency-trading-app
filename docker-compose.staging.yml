@@ -5,7 +5,7 @@
 # không auto-migration; phải chạy `npm run db:migrate:prod` thủ công sau khi
 # up container).
 #
-# App listen port 8082 để tránh đụng với dev (8081).
+# App listen port 8083 để tránh đụng với dev (8081) và các dự án khác (8082).
 # Xem docs/DOCKER_SETUP.md để biết chi tiết.
 
 name: kryptos-core-staging
@@ -35,7 +35,7 @@ services:
       REDIS_HOST: redis
       MARKET_TS_HOST: timescaledb
     ports:
-      - "127.0.0.1:8082:3000"
+      - "127.0.0.1:8083:3000"
     volumes:
       # Mount encrypted seed file as read-only secret volume (production pattern).
       # File MUST exist on host at src/seed/data/users.json.enc before `up`.
