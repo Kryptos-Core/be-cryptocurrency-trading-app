@@ -2,9 +2,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ServiceUnavailableException } from '@/common/exceptions';
 import { CacheService } from '@/common/services';
 import { BinanceRestClient } from '@/modules/binance-rest/binance-rest-client.service';
-import { GetCurrenciesQuery } from '@/modules/currencies/application/queries/get-currencies.query';
 import {
+  CURRENCY_CATALOG_WARMING,
   CURRENCY_REPOSITORY,
+  type CurrencyCatalogWarmingPort,
   type CurrencyRepositoryPort,
 } from '@/modules/currencies/domain/ports';
 import { MARKET_REPOSITORY, type MarketRepositoryPort } from '@/modules/markets/domain/ports';
@@ -56,9 +57,10 @@ export class ExchangeInfoSyncService {
     private readonly currencyRepository: CurrencyRepositoryPort,
     @Inject(MARKET_REPOSITORY)
     private readonly marketRepository: MarketRepositoryPort,
+    @Inject(CURRENCY_CATALOG_WARMING)
+    private readonly currencyCatalogWarming: CurrencyCatalogWarmingPort,
     private readonly cacheService: CacheService,
     private readonly binanceRestClient: BinanceRestClient,
-    private readonly getCurrenciesQuery: GetCurrenciesQuery,
   ) {}
 
   /**
@@ -226,8 +228,8 @@ export class ExchangeInfoSyncService {
     /** Repopulate Redis (`currencies:active`, `currencies:tradable`, …) so clients do not cold-miss until first HTTP GET. */
     try {
       await Promise.all([
-        this.getCurrenciesQuery.getActive(),
-        this.getCurrenciesQuery.getTradable(),
+        this.currencyCatalogWarming.warmActive(),
+        this.currencyCatalogWarming.warmTradable(),
       ]);
       this.logger.debug('Currency catalog Redis caches warmed after sync');
     } catch (e) {

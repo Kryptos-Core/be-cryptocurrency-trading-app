@@ -6,9 +6,9 @@ import { WalletEncryptionService } from '@/common/services';
 import { newUuid } from '@/common/utils/uuid.util';
 import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
 import { TreasuryE2EConfig } from '@/entities/treasury-e2e-config.entity';
-import type { TokenIssuerPort } from '@/modules/auth/application/ports/token-issuer.port';
-import { TOKEN_ISSUER } from '@/modules/auth/application/ports/token-issuer.token';
-import { buildAuthAccessTokenPayload } from '@/modules/auth/application/use-cases/shared/auth-response.util';
+import type { TokenIssuerPort } from '@/modules/auth/domain/ports/token-issuer.port';
+import { TOKEN_ISSUER } from '@/modules/auth/domain/ports/token-issuer.port';
+import { buildAuthAccessTokenPayload } from '@/modules/auth/domain/services/auth-token.service';
 import {
   LINKED_WALLET_REPOSITORY,
   type LinkedWalletRepositoryPort,

@@ -11,5 +11,7 @@ export type { WalletEventPublisherPort } from './wallet-event-publisher.port';
 export { WALLET_EVENT_PUBLISHER } from './wallet-event-publisher.port';
 export type { LedgerEntryInput, WalletLedgerRepositoryPort } from './wallet-ledger-repository.port';
 export { WALLET_LEDGER_REPOSITORY } from './wallet-ledger-repository.port';
+export type { SyntheticWalletRowsPort, SyntheticWalletRow } from './synthetic-wallet-rows.port';
+export { SYNTHETIC_WALLET_ROWS } from './synthetic-wallet-rows.port';
 export type { WalletRepositoryPort } from './wallet-repository.port';
 export { WALLET_REPOSITORY } from './wallet-repository.port';

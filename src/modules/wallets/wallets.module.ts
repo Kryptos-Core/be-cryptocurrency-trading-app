@@ -24,6 +24,7 @@ import {
   ADMIN_ADJUSTMENT_REPOSITORY,
   CURRENCY_LOOKUP,
   EXCHANGE_SERVICE_PORT,
+  SYNTHETIC_WALLET_ROWS,
   WALLET_EVENT_PUBLISHER,
   WALLET_LEDGER_REPOSITORY,
   WALLET_REPOSITORY,
@@ -33,6 +34,7 @@ import {
   CurrencyLookupAdapter,
   ExchangeServiceAdapter,
   RedisWalletEventPublisher,
+  SyntheticWalletRowsAdapter,
 } from './infrastructure/adapters';
 import {
   AdminWalletAdjustmentRepositoryImpl,
@@ -57,6 +59,7 @@ import { WalletsService } from './wallets.service';
     { provide: WALLET_EVENT_PUBLISHER, useClass: RedisWalletEventPublisher },
     { provide: CURRENCY_LOOKUP, useClass: CurrencyLookupAdapter },
     { provide: EXCHANGE_SERVICE_PORT, useClass: ExchangeServiceAdapter },
+    { provide: SYNTHETIC_WALLET_ROWS, useExisting: SyntheticWalletRowsAdapter },
     BalanceCalculationService,
     ApplyTransactionUseCase,
     AdminAdjustBalanceUseCase,
@@ -77,6 +80,7 @@ import { WalletsService } from './wallets.service';
     WalletsService,
     WALLET_REPOSITORY,
     WALLET_LEDGER_REPOSITORY,
+    SYNTHETIC_WALLET_ROWS,
     WalletRepositoryImpl,
     WalletLedgerRepositoryImpl,
   ],

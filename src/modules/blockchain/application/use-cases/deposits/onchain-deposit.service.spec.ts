@@ -14,7 +14,7 @@ import { ManagedWalletsService } from '@/modules/managed-wallets/managed-wallets
 import { WalletsService } from '@/modules/wallets/wallets.service';
 import { BlockchainProviderFactory } from '../../../blockchain-provider.factory';
 import { ONCHAIN_TRANSACTION_REPOSITORY } from '../../../domain/ports';
-import { DepositFxService } from '../../../domain/services/deposit-fx.service';
+import { DepositFxService } from '../../../application/services/deposit-fx.service';
 import { WalletLinkingService } from '../wallet-linking/wallet-linking.service';
 import { OnchainDepositService } from './onchain-deposit.service';
 

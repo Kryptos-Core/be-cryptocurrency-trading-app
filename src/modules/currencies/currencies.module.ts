@@ -10,7 +10,8 @@ import {
 } from './application/use-cases';
 import { CurrenciesController } from './currencies.controller';
 import { CurrenciesService } from './currencies.service';
-import { CURRENCY_REPOSITORY } from './domain/ports';
+import { CURRENCY_CATALOG_WARMING, CURRENCY_REPOSITORY } from './domain/ports';
+import { CurrencyCatalogWarmingAdapter } from './infrastructure/adapters/currency-catalog-warming.adapter';
 import { CurrencyRepository } from './infrastructure/persistence/currency.repository';
 
 /**
@@ -36,6 +37,9 @@ import { CurrencyRepository } from './infrastructure/persistence/currency.reposi
     // Queries
     GetCurrenciesQuery,
     GetCurrencyByIdQuery,
+    // Catalog warming port → adapter
+    CurrencyCatalogWarmingAdapter,
+    { provide: CURRENCY_CATALOG_WARMING, useExisting: CurrencyCatalogWarmingAdapter },
   ],
   controllers: [CurrenciesController],
   exports: [
@@ -44,6 +48,8 @@ import { CurrencyRepository } from './infrastructure/persistence/currency.reposi
     CURRENCY_REPOSITORY,
     /** Read-side query (e.g. Redis warm-up after exchange catalog sync). */
     GetCurrenciesQuery,
+    /** Port for warming currency catalog Redis caches. */
+    CURRENCY_CATALOG_WARMING,
   ],
 })
 export class CurrenciesModule {}

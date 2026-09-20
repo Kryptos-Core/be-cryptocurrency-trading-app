@@ -1,18 +1,10 @@
 import type { Currency } from '@/entities/currency.entity';
+import type { SyntheticWalletRow } from '../../domain/ports/synthetic-wallet-rows.port';
 
 /** Cap rows so Binance-sized catalogs do not explode list endpoints. */
 export const SYNTHETIC_ZERO_WALLET_ROWS_LIMIT = 48;
 
-export type SyntheticWalletRow = {
-  wallet_id: string;
-  user_id: string;
-  currency_id: string;
-  available: string;
-  frozen: string;
-  updated_at?: Date;
-  currency_symbol: string;
-  currency_name: string;
-};
+export type { SyntheticWalletRow };
 
 /**
  * Deterministic pseudo-UUID per currency so each synthetic row has a stable unique id for clients.
@@ -40,3 +32,4 @@ export function mapTradableCurrenciesToSyntheticWalletRows(
     currency_name: (c.name ?? c.symbol ?? '') as string,
   }));
 }
+

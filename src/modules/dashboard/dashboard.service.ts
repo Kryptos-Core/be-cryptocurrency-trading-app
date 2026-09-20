@@ -9,9 +9,10 @@ import {
 import type { MarketPairRecord } from '@/modules/markets';
 import { MarketsService } from '@/modules/markets/markets.service';
 import {
-  mapTradableCurrenciesToSyntheticWalletRows,
+  SYNTHETIC_WALLET_ROWS,
   type SyntheticWalletRow,
-} from '@/modules/wallets/application/helpers/synthetic-zero-wallet-rows';
+  type SyntheticWalletRowsPort,
+} from '@/modules/wallets/domain/ports';
 import { WALLET_REPOSITORY, type WalletRepositoryPort } from '@/modules/wallets/domain/ports';
 import type {
   DashboardMarketDto,
@@ -56,6 +57,8 @@ export class DashboardService {
     private readonly walletRepository: WalletRepositoryPort,
     @Inject(CURRENCY_REPOSITORY)
     private readonly currencyRepository: CurrencyRepositoryPort,
+    @Inject(SYNTHETIC_WALLET_ROWS)
+    private readonly syntheticWalletRows: SyntheticWalletRowsPort,
     private readonly redisService: RedisService,
   ) {}
 
@@ -82,7 +85,7 @@ export class DashboardService {
     let wallets: DashboardPortfolioWalletSource[] = rawWallets;
     if (userId && rawWallets.length === 0) {
       const tradable = await this.currencyRepository.findTradable();
-      wallets = mapTradableCurrenciesToSyntheticWalletRows(tradable);
+      wallets = this.syntheticWalletRows.build(tradable);
     }
 
     // Index pairs by symbol for O(1) scale lookup

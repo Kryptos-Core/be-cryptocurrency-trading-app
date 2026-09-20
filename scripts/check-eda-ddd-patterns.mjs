@@ -240,6 +240,7 @@ function ruleAggregateFileNaming(file, sourceFile) {
   if (path.basename(dir) !== 'aggregates') return violations;
   if (isAllowlisted(rel, 'aggregate-file-naming')) return violations;
   const fileName = path.basename(file);
+  if (fileName.endsWith('.spec.ts')) return violations;
   if (!fileName.endsWith('.aggregate.ts')) {
     violations.push({
       rule: 'aggregate-file-naming',
@@ -463,22 +464,60 @@ function ruleRepoImplMustImplementPort(file, { sourceFile, source }) {
   const match = fileName.match(/^(.+)\.repository\.impl\.ts$/);
   if (!match) return violations;
   if (shouldSkip('repo-impl-must-implement-port', source, rel)) return violations;
-  const portName = `${match[1]}RepositoryPort`;
+  // Convert kebab-case filename to PascalCase port name (e.g. wallet-ledger → WalletLedger).
+  const pascalFromKebab = match[1]
+    .split('-')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join('');
+  // Build candidate port names. Allow shorter variants by dropping prefix
+  // segments (e.g. admin-wallet-adjustment may implement
+  // AdminAdjustmentRepositoryPort when the "wallet" segment is dropped).
+  const candidatePorts = new Set();
+  const kebabParts = match[1].split('-');
+  // Continuous prefixes from start
+  for (let start = 0; start < kebabParts.length; start += 1) {
+    const variant = kebabParts
+      .slice(start)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+      .join('');
+    candidatePorts.add(`${variant}RepositoryPort`);
+  }
+  // Drop individual middle segments (e.g. admin-wallet-adjustment → admin-adjustment)
+  for (let skip = 1; skip < kebabParts.length - 1; skip += 1) {
+    const variant = kebabParts
+      .filter((_, idx) => idx !== skip)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+      .join('');
+    candidatePorts.add(`${variant}RepositoryPort`);
+  }
+  // Also try matching the class name's "RepositoryImpl" suffix directly
+  // (the file may use one naming convention while the class uses another).
+  for (const cls of iterateClasses(sourceFile)) {
+    if (cls.name?.text && /RepositoryImpl$/.test(cls.name.text)) {
+      const fromClassName = cls.name.text.replace(/RepositoryImpl$/, 'RepositoryPort');
+      candidatePorts.add(fromClassName);
+    }
+  }
   let found = false;
+  let matchedPort = '';
   for (const cls of iterateClasses(sourceFile)) {
     const impls = classImplements(cls);
-    if (impls.includes(portName)) {
-      found = true;
-      break;
+    for (const impl of impls) {
+      if (candidatePorts.has(impl)) {
+        found = true;
+        matchedPort = impl;
+        break;
+      }
     }
+    if (found) break;
   }
   if (!found) {
     violations.push({
       rule: 'repo-impl-must-implement-port',
       severity: 'warn',
       line: 1,
-      message: `Repository impl '${rel}' does not 'implements ${portName}'.`,
-      fix: `class ${path.basename(fileName, '.impl.ts')} implements ${portName} { ... }`,
+      message: `Repository impl '${rel}' does not 'implements ${pascalFromKebab}RepositoryPort'.`,
+      fix: `class ${path.basename(fileName, '.impl.ts')} implements ${pascalFromKebab}RepositoryPort { ... }`,
     });
   }
   return violations;

@@ -64,7 +64,7 @@ import {
   LINKED_WALLET_REPOSITORY,
   ONCHAIN_TRANSACTION_REPOSITORY,
 } from './domain/ports';
-import { DepositFxService } from './domain/services';
+import { DepositFxService } from './application/services';
 import { DepositMatchRequest } from './entities/deposit-match-request.entity';
 import {
   DepositMatchRequestRepository,

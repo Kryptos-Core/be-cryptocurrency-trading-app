@@ -25,7 +25,7 @@ import {
   ONCHAIN_TRANSACTION_REPOSITORY,
   type OnchainTransactionRepositoryPort,
 } from '../../../domain/ports';
-import { DepositFxService } from '../../../domain/services/deposit-fx.service';
+import { DepositFxService } from '../../../application/services/deposit-fx.service';
 import type { SubmitDepositDto } from '../../../dto';
 import { WalletLinkingService } from '../wallet-linking/wallet-linking.service';
 
