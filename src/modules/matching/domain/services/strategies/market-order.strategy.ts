@@ -1,4 +1,3 @@
-import { Injectable, Logger } from '@nestjs/common';
 import type {
   IMatchingStrategy,
   MatchingContext,
@@ -17,9 +16,7 @@ const SCALE_MULTIPLIER = 10n ** BigInt(DEFAULT_SCALE);
  *
  * Uses BigInt (int64 base units) for deterministic arithmetic — no floating-point rounding.
  */
-@Injectable()
 export class MarketOrderStrategy implements IMatchingStrategy {
-  private readonly logger = new Logger(MarketOrderStrategy.name);
 
   async match(
     context: MatchingContext,
@@ -55,9 +52,6 @@ export class MarketOrderStrategy implements IMatchingStrategy {
       // Self-Trade Prevention (STP): evaluated unconditionally before any fill.
       if (maker.user_id && takerOrder.user_id && maker.user_id === takerOrder.user_id) {
         orderBook.popBestMaker(pairId, oppositeSide);
-        this.logger.warn(
-          `STP: skipped self-trade maker=${maker.order_id} taker=${takerOrder.order_id} user=${takerOrder.user_id}`,
-        );
         continue;
       }
 
@@ -78,9 +72,6 @@ export class MarketOrderStrategy implements IMatchingStrategy {
           if (popped) {
             orderBook.addOrder(popped);
           }
-          this.logger.warn(
-            `Price protection: market order ${takerOrder.order_id} stopped at maker ${maker.order_id} price=${maker.price} ref=${fromBaseUnits(ref, DEFAULT_SCALE)} tolerance=${slippageTolerance}`,
-          );
           break;
         }
       }

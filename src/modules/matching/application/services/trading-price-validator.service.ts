@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import Decimal from 'decimal.js';
 import { CoinGeckoProvider } from '@/modules/exchange-rate/providers/coingecko.provider';
 import { SystemConfigService } from '@/modules/system-config/system-config.service';
+import type { PriceValidationResult } from '../../domain/ports/price-validator.port.types';
 
 export interface MarketPriceRef {
   symbol: string;
@@ -9,41 +10,12 @@ export interface MarketPriceRef {
   priceVnd: string;
   updatedAt: string;
   staleMs: number;
-  stale: boolean; // computed: staleMs > DEFAULT_PRICE_STALE_THRESHOLD_MS
-}
-
-export interface PriceValidationResult {
-  valid: boolean;
-  marketPrice: string;
-  tradePrice: string;
-  deviationPct: string;
-  maxAllowedPct: string;
   stale: boolean;
-  staleMs?: number;
-  reason?: string;
 }
 
-const DEFAULT_MAX_SLIPPAGE_RATIO = 0.01; // 1% = 0.01 as decimal ratio
-const DEFAULT_PRICE_STALE_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes (300000ms)
+const DEFAULT_MAX_SLIPPAGE_RATIO = 0.01;
+const DEFAULT_PRICE_STALE_THRESHOLD_MS = 5 * 60 * 1000;
 
-/**
- * TradingPriceValidatorService
- *
- * Validates that trade prices on the internal order book are within acceptable
- * deviation of real-time market prices (via CoinGecko), preventing price manipulation
- * attacks where an attacker places a stale limit order and tricks users into
- * trading at a manipulated price.
- *
- * Design choices:
- *   - CoinsGecko: primary market price source (60s cache already in place)
- *   - Max slippage: configurable via system config key 'trading.max_slippage_pct'
- *   - Stale threshold: prices older than 5 min are considered stale and flagged
- *   - Non-blocking: validation failures do NOT roll back orders — they flag for
- *     review and log warnings. Blocking all trades on stale prices would be too
- *     aggressive (weekend/low-liquidity periods).
- *   - For production real-time millisecond feeds: integrate Binance WebSocket
- *     as a future upgrade path.
- */
 @Injectable()
 export class TradingPriceValidatorService {
   private readonly logger = new Logger(TradingPriceValidatorService.name);
@@ -53,13 +25,6 @@ export class TradingPriceValidatorService {
     private readonly systemConfigService: SystemConfigService,
   ) {}
 
-  /**
-   * Validate that the trade price is within acceptable deviation of the market price.
-   *
-   * @param pairId  e.g. "BTC_USDT" — extracts the quote symbol for price lookup
-   * @param tradePrice  the price at which the trade is being executed
-   * @param side  BUY or SELL — determines whether deviation is favorable or adverse
-   */
   async validate(
     pairId: string,
     tradePrice: string,
@@ -105,9 +70,6 @@ export class TradingPriceValidatorService {
       };
     }
 
-    // Calculate deviation as absolute percentage difference
-    // Config stores '0.01' meaning 0.01 = 1% threshold.
-    // Both deviation and maxAllowed are in percentage units for comparison.
     const deviation = tradeDecimal.minus(marketPrice).abs().div(marketPrice).mul(100);
     const maxAllowed = new Decimal(maxSlippagePct);
 
@@ -138,9 +100,6 @@ export class TradingPriceValidatorService {
     return result;
   }
 
-  /**
-   * Get market price for a given symbol, with staleness indicator.
-   */
   private async getMarketPriceRef(symbol: string): Promise<MarketPriceRef> {
     const staleThreshold = await this.resolveStaleThresholdMs();
     try {
@@ -186,9 +145,6 @@ export class TradingPriceValidatorService {
     }
   }
 
-  // Config stores '0.01' meaning 0.01 decimal = 1%.
-  // To store as percentage value, parse to float then multiply by 100.
-  // So '0.01' → 0.01 * 100 = 1 (meaning 1%).
   private async resolveMaxSlippagePct(): Promise<string> {
     try {
       const val = await this.systemConfigService.get<string>('trading.max_slippage_pct');
@@ -207,7 +163,7 @@ export class TradingPriceValidatorService {
   private staleRef(symbol: string): MarketPriceRef {
     return {
       symbol,
-      priceUsd: '0.000001', // Non-zero placeholder so validation can proceed (marked stale)
+      priceUsd: '0.000001',
       priceVnd: '0.000001',
       updatedAt: new Date(0).toISOString(),
       staleMs: Infinity,

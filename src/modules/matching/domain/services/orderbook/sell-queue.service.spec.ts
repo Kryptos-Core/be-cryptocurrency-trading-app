@@ -1,4 +1,3 @@
-import { Test, type TestingModule } from '@nestjs/testing';
 import type { OrderBookOrder } from '../../../interfaces';
 import { SellQueueService } from './sell-queue.service';
 
@@ -22,12 +21,8 @@ function order(overrides: Partial<OrderBookOrder> & { order_id: string }): Order
 describe('SellQueueService', () => {
   let service: SellQueueService;
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [SellQueueService],
-    }).compile();
-
-    service = module.get(SellQueueService);
+  beforeEach(() => {
+    service = new SellQueueService();
   });
 
   it('sorts by best ask then oldest time', () => {

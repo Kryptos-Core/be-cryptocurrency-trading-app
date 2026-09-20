@@ -1,3 +1,4 @@
+export * from './application/services';
 export * from './application/use-cases';
 export * from './domain/ports';
 export * from './domain/services';

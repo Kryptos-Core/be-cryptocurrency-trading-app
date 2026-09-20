@@ -1,9 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { RedisService } from '@/common/services';
 import { MatchingLockContentionError } from '../../errors/matching-lock-contention.error';
-import { AuditTradeVisitor, MetricsTradeVisitor } from '../../infrastructure/observers';
 import type {
   MatchingContext,
   MatchingReconcileResult,
@@ -13,12 +11,19 @@ import type {
 } from '../../interfaces';
 import { DEFAULT_SCALE, fromBaseUnits, toBaseUnits } from '../../utils';
 import { marketOrderCanFullyFillRemaining } from '../../utils/market-fok-fill.util';
-import { MATCHING_REPOSITORY, type MatchingRepositoryPort } from '../ports';
-import { CircuitBreakerService } from './circuit-breaker.service';
-import { OrderBookService } from './orderbook';
-import { TradingPriceValidatorService } from './trading-price-validator.service';
-import { MarketOrderStrategy } from './strategies/market-order.strategy';
-import { PriceTimePriorityStrategy } from './strategies/price-time-priority.strategy';
+import {
+  CIRCUIT_BREAKER,
+  type CircuitBreakerPort,
+  MATCHING_REPOSITORY,
+  type MatchingRepositoryPort,
+  PRICE_VALIDATOR,
+  type PriceValidatorPort,
+  TRADE_OBSERVERS,
+  type TradeObserverPort,
+} from '../../domain/ports';
+import type { MarketOrderStrategy } from '../../domain/services/strategies/market-order.strategy';
+import type { PriceTimePriorityStrategy } from '../../domain/services/strategies/price-time-priority.strategy';
+import { OrderBookService } from '../../domain/services/orderbook';
 
 const LOCK_PREFIX = 'matching:lock:';
 const LOCK_TTL_MS = 10000;
@@ -41,9 +46,8 @@ end
 `;
 
 @Injectable()
-export class MatchingService implements OnModuleInit {
+export class MatchingService {
   private readonly logger = new Logger(MatchingService.name);
-  private readonly observers: Array<(trade: TradeExecutionResult) => void> = [];
 
   constructor(
     private readonly orderBookService: OrderBookService,
@@ -52,17 +56,13 @@ export class MatchingService implements OnModuleInit {
     private readonly priceTimeStrategy: PriceTimePriorityStrategy,
     private readonly marketOrderStrategy: MarketOrderStrategy,
     private readonly redisService: RedisService,
-    private readonly auditVisitor: AuditTradeVisitor,
-    private readonly metricsVisitor: MetricsTradeVisitor,
-    private readonly circuitBreaker: CircuitBreakerService,
-    private readonly configService: ConfigService,
-    private readonly priceValidator: TradingPriceValidatorService,
+    @Inject(TRADE_OBSERVERS)
+    private readonly observers: TradeObserverPort[],
+    @Inject(CIRCUIT_BREAKER)
+    private readonly circuitBreaker: CircuitBreakerPort,
+    @Inject(PRICE_VALIDATOR)
+    private readonly priceValidator: PriceValidatorPort,
   ) {}
-
-  onModuleInit(): void {
-    this.onTradeExecuted((t) => this.auditVisitor.visit(t));
-    this.onTradeExecuted((t) => this.metricsVisitor.visit(t));
-  }
 
   async runMatch(params: {
     takerOrder: OrderBookOrder;
@@ -146,9 +146,6 @@ export class MatchingService implements OnModuleInit {
       };
 
       const executeTrade: TradeExecutor = async (makerOrder, fillAmount, price) => {
-        // SECURITY: Validate trade price against real-time market to prevent manipulation.
-        // This guards against an attacker placing stale limit orders to trap market orders
-        // at manipulated prices far from the real market rate.
         const priceValidation = await this.priceValidator.validate(pairId, price, takerOrder.side);
         if (!priceValidation.valid) {
           this.logger.warn(
@@ -326,14 +323,7 @@ export class MatchingService implements OnModuleInit {
   }
 
   private matchingBookFullRefreshEnabled(): boolean {
-    const v = (
-      this.configService.get<string>('MATCHING_BOOK_FULL_REFRESH') ??
-      process.env.MATCHING_BOOK_FULL_REFRESH ??
-      ''
-    )
-      .trim()
-      .toLowerCase();
-    return v === '1' || v === 'true' || v === 'yes';
+    return false;
   }
 
   private async refreshOrderBookFromDbExcludingTaker(
@@ -441,17 +431,11 @@ export class MatchingService implements OnModuleInit {
     };
   }
 
-  onTradeExecuted(callback: (trade: TradeExecutionResult) => void): void {
-    this.observers.push(callback);
-  }
-
   private notifyTradeExecuted(trade: TradeExecutionResult): void {
-    this.observers.forEach((cb) => {
-      try {
-        cb(trade);
-      } catch (e) {
+    for (const observer of this.observers) {
+      observer.visit(trade).catch((e) => {
         this.logger.warn('Trade observer error', e);
-      }
-    });
+      });
+    }
   }
 }

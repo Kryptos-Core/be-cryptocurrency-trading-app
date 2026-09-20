@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import type { OrderBookOrder } from '../../../interfaces';
 import { DEFAULT_SCALE, fromBaseUnits, toBaseUnits } from '../../../utils';
 import { BuyQueueService } from './buy-queue.service';
@@ -20,7 +19,6 @@ export interface DepthSnapshot {
  * Order Book (per-pair): buy side + sell side queues.
  * Queue Pattern: one buy queue + one sell queue per pair.
  */
-@Injectable()
 export class OrderBookService {
   private readonly books = new Map<string, { buy: BuyQueueService; sell: SellQueueService }>();
 

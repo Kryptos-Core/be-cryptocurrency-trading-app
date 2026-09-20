@@ -1,4 +1,3 @@
-import { Injectable, Logger } from '@nestjs/common';
 import type {
   IMatchingStrategy,
   MatchingContext,
@@ -16,9 +15,7 @@ import { DEFAULT_SCALE, fromBaseUnits, toBaseUnits } from '../../../utils';
  *
  * Uses BigInt (int64 base units) for deterministic arithmetic — no floating-point rounding.
  */
-@Injectable()
 export class PriceTimePriorityStrategy implements IMatchingStrategy {
-  private readonly logger = new Logger(PriceTimePriorityStrategy.name);
 
   async match(
     context: MatchingContext,
@@ -42,7 +39,6 @@ export class PriceTimePriorityStrategy implements IMatchingStrategy {
       // Guard: LIMIT makers must have a price. Skip corrupted entries rather than matching at 0.
       if (!maker.price) {
         orderBook.popBestMaker(pairId, oppositeSide);
-        this.logger.warn(`Maker ${maker.order_id} has null price for LIMIT type; skipping`);
         continue;
       }
 
@@ -56,9 +52,6 @@ export class PriceTimePriorityStrategy implements IMatchingStrategy {
       // Self-Trade Prevention (STP): evaluated before price check to ensure it is unconditional.
       if (maker.user_id && takerOrder.user_id && maker.user_id === takerOrder.user_id) {
         orderBook.popBestMaker(pairId, oppositeSide);
-        this.logger.warn(
-          `STP: skipped self-trade maker=${maker.order_id} taker=${takerOrder.order_id} user=${takerOrder.user_id}`,
-        );
         continue;
       }
 

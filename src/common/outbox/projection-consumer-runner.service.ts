@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { trace } from '@opentelemetry/api';
 import { MetricsService } from '@/telemetry/metrics.service';
 import { MarketOhlcvReadModelSyncApplierService } from '@/common/read-model/market-ohlcv-read-model-sync-applier.service';
@@ -6,7 +6,6 @@ import { MarketPairReadModelSyncApplierService } from '@/common/read-model/marke
 import { MarketTickerReadModelSyncApplierService } from '@/common/read-model/market-ticker-read-model-sync-applier.service';
 import { OnchainDepositReadModelSyncApplierService } from '@/common/read-model/onchain-deposit-read-model-sync-applier.service';
 import { TradeReadModelSyncApplierService } from '@/common/read-model/trade-read-model-sync-applier.service';
-import { OnchainDepositOutboxNotificationService } from '@/modules/notifications/onchain-deposit-outbox-notification.service';
 import {
   isCanonicalIntegrationEventEnvelope,
   unwrapCanonicalIntegrationEventPayload,
@@ -23,6 +22,10 @@ import {
   CircuitBreakerRegistry,
   CircuitBreakerState,
 } from './circuit-breaker';
+import {
+  ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION,
+  type OnchainDepositOutboxNotificationPort,
+} from './ports/onchain-deposit-outbox-notification.port';
 
 /**
  * ProjectionConsumerRunnerService
@@ -68,7 +71,8 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
     private readonly tradeReadModelApplier: TradeReadModelSyncApplierService,
     private readonly marketTickerReadModelApplier: MarketTickerReadModelSyncApplierService,
     private readonly marketOhlcvReadModelApplier: MarketOhlcvReadModelSyncApplierService,
-    private readonly onchainDepositNotifications: OnchainDepositOutboxNotificationService,
+    @Inject(ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION)
+    private readonly onchainDepositNotifications: OnchainDepositOutboxNotificationPort,
     private readonly metricsService: MetricsService,
   ) {
     this.circuitBreakerRegistry = new CircuitBreakerRegistry(this.logger);

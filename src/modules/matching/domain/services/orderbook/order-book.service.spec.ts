@@ -1,8 +1,5 @@
-import { Test, type TestingModule } from '@nestjs/testing';
 import type { OrderBookOrder } from '../../../interfaces';
-import { BuyQueueService } from './buy-queue.service';
 import { OrderBookService } from './order-book.service';
-import { SellQueueService } from './sell-queue.service';
 
 function order(overrides: Partial<OrderBookOrder> & { order_id: string }): OrderBookOrder {
   return {
@@ -24,12 +21,8 @@ function order(overrides: Partial<OrderBookOrder> & { order_id: string }): Order
 describe('OrderBookService', () => {
   let service: OrderBookService;
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [OrderBookService, BuyQueueService, SellQueueService],
-    }).compile();
-
-    service = module.get(OrderBookService);
+  beforeEach(() => {
+    service = new OrderBookService();
   });
 
   it('adds and removes orders by pair', () => {

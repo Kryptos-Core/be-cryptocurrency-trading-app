@@ -9,6 +9,9 @@ dist/
 .env.prod
 # .env.*
 
+./reports/*.txt
+./reports/*.json
+
 # Firebase / GCP service account keys (must never be in VCS)
 firebase-service-account.json
 **/firebase-service-account*.json

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BaseCommand, type ICommandHandler } from '@/common/cqrs';
-import { MatchingService } from '../../domain/services/matching.service';
+import { MatchingService } from '../services/matching.service';
 import type { MatchOrderJobData } from '../../infrastructure/queue/matching-queue.service';
 import { MatchingQueueService } from '../../infrastructure/queue/matching-queue.service';
 

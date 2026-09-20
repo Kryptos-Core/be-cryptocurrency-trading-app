@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import {
   isCanonicalIntegrationEventEnvelope,
@@ -12,8 +12,11 @@ import { MarketTickerReadModelSyncApplierService } from '@/common/read-model/mar
 import { OnchainDepositReadModelSyncApplierService } from '@/common/read-model/onchain-deposit-read-model-sync-applier.service';
 import { TradeReadModelSyncApplierService } from '@/common/read-model/trade-read-model-sync-applier.service';
 import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
-import { OnchainDepositOutboxNotificationService } from '@/modules/notifications/onchain-deposit-outbox-notification.service';
 import { ProcessedIntegrationEventsService } from './processed-integration-events.service';
+import {
+  ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION,
+  type OnchainDepositOutboxNotificationPort,
+} from './ports/onchain-deposit-outbox-notification.port';
 
 const CONSUMERS = {
   marketPairReadModel: 'market-pair-read-model-sync',
@@ -34,7 +37,8 @@ export class OutboxIntegrationSyncService {
     private readonly tradeReadModelApplier: TradeReadModelSyncApplierService,
     private readonly marketTickerReadModelApplier: MarketTickerReadModelSyncApplierService,
     private readonly marketOhlcvReadModelApplier: MarketOhlcvReadModelSyncApplierService,
-    private readonly onchainDepositNotifications: OnchainDepositOutboxNotificationService,
+    @Inject(ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION)
+    private readonly onchainDepositNotifications: OnchainDepositOutboxNotificationPort,
     private readonly processedEvents: ProcessedIntegrationEventsService,
   ) {}
 

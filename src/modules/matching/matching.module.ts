@@ -12,21 +12,25 @@ import {
   RemoveOrderFromBookUseCase,
   RunMatchUseCase,
 } from './application/use-cases';
-import { MATCHING_REPOSITORY, TRADE_AUDIT_LOG_REPOSITORY } from './domain/ports';
+import {
+  CIRCUIT_BREAKER,
+  MATCHING_REPOSITORY,
+  PRICE_VALIDATOR,
+  TRADE_AUDIT_LOG_REPOSITORY,
+  TRADE_OBSERVERS,
+} from './domain/ports';
 import {
   BuyQueueService,
-  CircuitBreakerService,
   MarketOrderStrategy,
-  MatchingService,
   OrderBookService,
   PriceTimePriorityStrategy,
   SellQueueService,
-  TradingPriceValidatorService,
 } from './domain/services';
 import { OrderMatchingGatewayAdapter } from './infrastructure/adapters';
 import { AuditTradeVisitor, MetricsTradeVisitor } from './infrastructure/observers';
 import { MatchingRepository, TradeAuditLogRepository } from './infrastructure/persistence';
 import { MATCHING_QUEUE, MatchingProcessor, MatchingQueueService } from './infrastructure/queue';
+import { CircuitBreakerService, MatchingService, TradingPriceValidatorService } from './application/services';
 
 @Module({
   imports: [
@@ -44,10 +48,24 @@ import { MATCHING_QUEUE, MatchingProcessor, MatchingQueueService } from './infra
     { provide: TRADE_AUDIT_LOG_REPOSITORY, useClass: TradeAuditLogRepository },
     PriceTimePriorityStrategy,
     MarketOrderStrategy,
-    AuditTradeVisitor,
-    MetricsTradeVisitor,
+    // Application services (framework-bound)
     CircuitBreakerService,
     TradingPriceValidatorService,
+    // Observers bound as multi-provider via TRADE_OBSERVERS token
+    AuditTradeVisitor,
+    MetricsTradeVisitor,
+    {
+      provide: TRADE_OBSERVERS,
+      useClass: AuditTradeVisitor,
+    },
+    {
+      provide: TRADE_OBSERVERS,
+      useClass: MetricsTradeVisitor,
+    },
+    // Port bindings
+    { provide: CIRCUIT_BREAKER, useClass: CircuitBreakerService },
+    { provide: PRICE_VALIDATOR, useClass: TradingPriceValidatorService },
+    // Core service
     MatchingService,
     MatchingQueueService,
     EnqueueMatchUseCase,
@@ -70,6 +88,9 @@ import { MATCHING_QUEUE, MatchingProcessor, MatchingQueueService } from './infra
     MetricsTradeVisitor,
     CircuitBreakerService,
     OrderBookService,
+    TRADE_OBSERVERS,
+    CIRCUIT_BREAKER,
+    PRICE_VALIDATOR,
   ],
 })
 export class MatchingModule {}

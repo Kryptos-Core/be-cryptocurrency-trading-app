@@ -15,6 +15,7 @@ import { ReadMarketPair } from '@/entities/read-market-pair.entity';
 import { ReadMarketTicker } from '@/entities/read-market-ticker.entity';
 import { ReadMarketTrade } from '@/entities/read-market-trade.entity';
 import { ReadOnchainDeposit } from '@/entities/read-onchain-deposit.entity';
+import { OnchainDepositOutboxNotificationService } from '@/modules/notifications/onchain-deposit-outbox-notification.service';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { RedisModule } from '@/modules/redis/redis.module';
 import { SystemConfigModule } from '@/modules/system-config/system-config.module';
@@ -50,6 +51,7 @@ import { OutboxRelayAlertingCollectorService } from './outbox-relay-alerting-col
 import { OutboxReplayAuditService } from './outbox-replay-audit.service';
 import { ProcessedIntegrationEventsService } from './processed-integration-events.service';
 import { ProjectionConsumerRunnerService } from './projection-consumer-runner.service';
+import { ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION } from './ports/onchain-deposit-outbox-notification.port';
 
 /** Internal token: raw inner publisher before circuit breaker wrapping. */
 const OUTBOX_INNER_PUBLISHER = Symbol('OUTBOX_INNER_PUBLISHER');
@@ -146,6 +148,12 @@ const OUTBOX_INNER_PUBLISHER = Symbol('OUTBOX_INNER_PUBLISHER');
             .toLowerCase() !== 'false';
         return enabled ? kafkaDlq : noopDlq;
       },
+    },
+    // Port binding: notifications context provides the outbox notification adapter.
+    OnchainDepositOutboxNotificationService,
+    {
+      provide: ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION,
+      useExisting: OnchainDepositOutboxNotificationService,
     },
     ProjectionConsumerRunnerService,
   ],

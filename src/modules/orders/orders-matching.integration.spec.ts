@@ -6,7 +6,7 @@ import { CacheService, RedisService } from '@/common/services';
 import { MARKET_REPOSITORY } from '@/modules/markets/domain/ports';
 import { EnqueueMatchUseCase } from '@/modules/matching/application/use-cases';
 import { MATCHING_REPOSITORY, TRADE_AUDIT_LOG_REPOSITORY } from '@/modules/matching/domain/ports';
-import { CircuitBreakerService } from '@/modules/matching/domain/services/circuit-breaker.service';
+import { CircuitBreakerService } from '@/modules/matching/application/services/circuit-breaker.service';
 import {
   BuyQueueService,
   OrderBookService,

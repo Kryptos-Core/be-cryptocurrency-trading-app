@@ -73,6 +73,7 @@ import {
 } from './infrastructure/persistence';
 import { EthereumProvider, SolanaProvider, TronProvider } from './infrastructure/providers';
 import { ReadOnchainUserTransactionsQueryService } from './infrastructure/queries/read-onchain-user-transactions.query.service';
+import { ReconciliationModule } from './reconciliation/reconciliation.module';
 import { WalletConnectController } from './wallet-connect/wallet-connect.controller';
 import { WalletConnectService } from './wallet-connect/wallet-connect.service';
 import { WalletConnectSessionManager } from './wallet-connect/wallet-connect-session-manager.service';
@@ -88,6 +89,7 @@ import { WalletConnectSessionManager } from './wallet-connect/wallet-connect-ses
     forwardRef(() => NotificationsModule),
     SystemConfigModule,
     forwardRef(() => UsersModule),
+    ReconciliationModule,
   ],
   controllers: [BlockchainController, WalletConnectController],
   providers: [

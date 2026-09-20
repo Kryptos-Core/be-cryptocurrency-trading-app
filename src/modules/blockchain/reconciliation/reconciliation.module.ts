@@ -1,6 +1,5 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { BlockchainModule } from '@/modules/blockchain/blockchain.module';
 import { ReconciliationController } from './reconciliation.controller';
 import { ReconciliationScheduler } from './reconciliation.scheduler';
 import { ReconciliationService } from './reconciliation.service';
@@ -13,10 +12,9 @@ import { WalletLedger } from '@/entities/wallet-ledger.entity';
 import { TelemetryModule } from '@/telemetry';
 
 /**
- * Reconciliation Module
+ * Reconciliation Module (Phase 10)
  *
- * Phase 10: Reconciliation Jobs
- *
+ * Moved to blockchain module — see docs/ARCHITECTURE.md.
  * Provides reconciliation checks for:
  * - Balance drift detection
  * - Trades mismatch
@@ -35,7 +33,6 @@ import { TelemetryModule } from '@/telemetry';
       WalletLedger,
     ]),
     TelemetryModule,
-    forwardRef(() => BlockchainModule),
   ],
   controllers: [ReconciliationController],
   providers: [ReconciliationService, ReconciliationScheduler, BlockchainConfirmationScheduler],

@@ -128,8 +128,12 @@ module.exports = {
       severity: 'error',
       comment:
         'src/common/ provides shared infrastructure for bounded contexts. ' +
-        'It MUST NOT depend on any context-specific module.',
-      from: { path: '^src/common/' },
+        'It MUST NOT depend on any context-specific module. ' +
+        'Exceptions: bull-board (queue constants), outbox (port wiring).',
+      from: {
+        path: '^src/common/',
+        pathNot: '^src/common/(bull-board|outbox)/',
+      },
       to: { path: '^src/modules/' },
     },
 
