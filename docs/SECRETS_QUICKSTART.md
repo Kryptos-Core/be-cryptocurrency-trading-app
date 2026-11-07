@@ -3,7 +3,7 @@
 > **Last reviewed: 2026-11-07**
 >
 > Hướng dẫn 1 trang để operator generate + paste secrets vào `.env.development`,
-> `.env.staging`, `docker/.env.fresh.dev` hoặc `docker/.env.fresh.staging`).
+> `.env.staging`, `docker/.env.fresh.development` hoặc `docker/.env.fresh.staging`).
 > Sau incident leak 2026-09-07, **KHÔNG BAO GIỜ** commit file
 > env có giá trị thật vào git — tất cả file `*.env.*` đã có trong `.gitignore`.
 
@@ -67,10 +67,10 @@ chmod 600 .env.staging
 nano .env.staging
 
 # Docker (compose) — file env RIÊNG, KHÔNG dùng .env.development/.env.staging
-cp docker/.env.fresh.dev.example docker/.env.fresh.dev       # dev
+cp docker/.env.fresh.development.example docker/.env.fresh.development       # dev
 cp docker/.env.fresh.staging.example docker/.env.fresh.staging  # staging
-chmod 600 docker/.env.fresh.dev docker/.env.fresh.staging
-nano docker/.env.fresh.dev      # paste secrets
+chmod 600 docker/.env.fresh.development docker/.env.fresh.staging
+nano docker/.env.fresh.development      # paste secrets
 ```
 
 > **Docker env file có HAI lớp biến.** Ngoài tên gốc mà app đọc (vd. `CORE_DB_PASSWORD`,
@@ -98,7 +98,7 @@ file env mà KHÔNG có trong class, `ConfigService.get()` sẽ trả về `unde
 
 ```bash
 # Dev: khởi động Docker stack
-docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.development.yml up -d --build
+docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.development.yml up -d --build
 
 # Staging: sau khi `docker compose up -d --build`
 docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging

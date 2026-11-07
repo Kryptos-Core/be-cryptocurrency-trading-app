@@ -3,7 +3,7 @@
 > **Last reviewed: 2026-11-07**
 >
 > Nguồn của sự thật:
-> - Template: [`docker/.env.fresh.dev.example`](../docker/.env.fresh.dev.example) + [`docker/.env.fresh.staging.example`](../docker/.env.fresh.staging.example) (Docker), [`.env.development.example`](../.env.development.example) (chạy ở host)
+> - Template: [`docker/.env.fresh.development.example`](../docker/.env.fresh.development.example) + [`docker/.env.fresh.staging.example`](../docker/.env.fresh.staging.example) (Docker), [`.env.development.example`](../.env.development.example) (chạy ở host)
 > - Schema validate lúc boot: [`src/config/env.validation.ts`](../src/config/env.validation.ts)
 > - Chi tiết cách dùng từng nhóm: [`ENV_CONFIG_USAGE.md`](ENV_CONFIG_USAGE.md)
 
@@ -11,13 +11,13 @@
 
 | File | Dùng cho | Template | Gitignore |
 |------|----------|----------|-----------|
-| `docker/.env.fresh.dev` | Docker compose **dev** (`docker-compose.development.yml`, `docker-compose.infrastructure.development.yml`) | `docker/.env.fresh.dev.example` | ✅ |
+| `docker/.env.fresh.development` | Docker compose **dev** (`docker-compose.development.yml`, `docker-compose.infrastructure.development.yml`) | `docker/.env.fresh.development.example` | ✅ |
 | `docker/.env.fresh.staging` | Docker compose **staging** (`docker-compose.staging.yml`, `docker-compose.infrastructure.staging.yml`) | `docker/.env.fresh.staging.example` | ✅ |
 | `.env.development` | Chạy app trực tiếp ở host (`npm run dev`) | `.env.development.example` | ✅ |
 | `.env.staging` | Chạy app ở host với `NODE_ENV=staging` (PM2 trên VPS) | `.env.staging.example` | ✅ |
 
 > **Quy tắc:** KHÔNG dùng `.env` chung cho compose. Mỗi profile Docker có **file env
-> riêng** (`docker/.env.fresh.dev` cho dev, `docker/.env.fresh.staging` cho staging) —
+> riêng** (`docker/.env.fresh.development` cho dev, `docker/.env.fresh.staging` cho staging) —
 > dev và staging chạy trên **hai VPS host khác nhau**. Generate secrets theo
 > [`SECRETS_QUICKSTART.md`](SECRETS_QUICKSTART.md).
 > Env var được validate lúc boot bởi `src/config/env.validation.ts` (fail-fast).
@@ -26,9 +26,9 @@
 
 Trong `docker/.env.fresh.*` có **hai biến khác nhau, không được trộn**:
 
-| Biến | `.env.fresh.dev` | `.env.fresh.staging` | Vai trò |
+| Biến | `.env.fresh.development` | `.env.fresh.staging` | Vai trò |
 |------|------------------|---------------------|---------|
-| `COMPOSE_PROFILE_ENV` | `.env.fresh.dev` | `.env.fresh.staging` | Chọn file env mà compose `env_file:` load |
+| `COMPOSE_PROFILE_ENV` | `.env.fresh.development` | `.env.fresh.staging` | Chọn file env mà compose `env_file:` load |
 | `COMPOSE_APP_RUNTIME_ENV` | `development` | `production` | Runtime mode của container (`NODE_ENV` trong container) |
 
 > **KHÔNG dùng `NODE_ENV` làm profile selector.** Compose cho **shell environment

@@ -1,8 +1,8 @@
 # App service cho development. Include infrastructure (postgres + redis always,
 # kafka/clickhouse/timescale qua --profile).
 #
-# Env: .env.fresh.dev (REQUIRED, no .env fallback).
-# Profile selection: COMPOSE_PROFILE_ENV trong .env.fresh.dev
+# Env: .env.fresh.development (REQUIRED, no .env fallback).
+# Profile selection: COMPOSE_PROFILE_ENV trong .env.fresh.development
 # (KHÔNG dùng NODE_ENV — shell env có precedence cao hơn --env-file).
 # Runtime mode: COMPOSE_APP_RUNTIME_ENV=development (bật Swagger UI /api/docs +
 # auto-migration khi boot).
@@ -32,7 +32,7 @@ services:
     image: kryptos-core-backend:dev
     restart: unless-stopped
     env_file:
-      # COMPOSE_PROFILE_ENV do --env-file cung cap (.env.fresh.dev). KHONG
+      # COMPOSE_PROFILE_ENV do --env-file cung cap (.env.fresh.development). KHONG
       # hardcode filename o day — dev va staging dung file env khac nhau.
       # Dung ten bien rieng (khong phai NODE_ENV) de bien shell env khong the
       # lam sai profile.

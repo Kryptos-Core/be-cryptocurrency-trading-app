@@ -236,19 +236,19 @@ Tổng hợp từ `docs/KAFKA_EVENT_BUS_SOURCE_OF_TRUTH_PLAN.md` (đã archive) 
 
 ```bash
 # Postgres + Redis (no profile)
-docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml up -d
+docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.infrastructure.development.yml up -d
 
 # Bật thêm Kafka (KRaft, single-broker combined mode)
-docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml --profile kafka up -d
+docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.infrastructure.development.yml --profile kafka up -d
 
 # Dừng sạch (SIGTERM — quan trọng để state nhất quán)
-docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml --profile kafka stop
+docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.infrastructure.development.yml --profile kafka stop
 
 # Start lại
-docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml --profile kafka start
+docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.infrastructure.development.yml --profile kafka start
 
 # Down (xóa container, GIỮ volume — state còn dùng lại được)
-docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml --profile kafka down
+docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.infrastructure.development.yml --profile kafka down
 ```
 
 Hoặc qua npm script (chỉ profile trống + kafka/clickhouse/timescale):
@@ -258,9 +258,9 @@ npm run docker:infra:up         # chỉ postgres + redis
 npm run docker:infra:down
 
 # Logs + kiểm tra sức khoẻ container
-docker compose --env-file docker/.env.fresh.dev \
+docker compose --env-file docker/.env.fresh.development \
   -f docker/docker-compose.infrastructure.development.yml logs -f
-docker compose --env-file docker/.env.fresh.dev \
+docker compose --env-file docker/.env.fresh.development \
   -f docker/docker-compose.infrastructure.development.yml ps
 ```
 

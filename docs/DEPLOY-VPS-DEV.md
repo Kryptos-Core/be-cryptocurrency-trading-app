@@ -467,7 +467,7 @@ sudo fail2ban-client status sshd
 
 ```bash
 cd /opt/kryptos-core/be-cryptocurrency-trading-app
-sudo docker compose --env-file docker/.env.fresh.dev \
+sudo docker compose --env-file docker/.env.fresh.development \
   -f docker/docker-compose.development.yml \
   restart app
 ```
@@ -476,7 +476,7 @@ sudo docker compose --env-file docker/.env.fresh.dev \
 
 ```bash
 cd /opt/kryptos-core/be-cryptocurrency-trading-app
-sudo docker compose --env-file docker/.env.fresh.dev \
+sudo docker compose --env-file docker/.env.fresh.development \
   -f docker/docker-compose.infrastructure.development.yml \
   -f docker/docker-compose.development.yml \
   down

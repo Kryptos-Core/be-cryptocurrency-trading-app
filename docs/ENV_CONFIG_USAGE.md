@@ -28,7 +28,7 @@ Backend sử dụng:
 cp .env.development.example .env.development
 # staging: cp .env.staging.example .env.staging
 # production: file `.env.prod` (không có file .example sẵn — copy từ .env.staging.example rồi điền)
-# Docker dev: cp docker/.env.fresh.dev.example docker/.env.fresh.dev
+# Docker dev: cp docker/.env.fresh.development.example docker/.env.fresh.development
 # Docker staging: cp docker/.env.fresh.staging.example docker/.env.fresh.staging
 ```
 

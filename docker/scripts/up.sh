@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# up.sh — bring up the local stack using .env.fresh.dev / .env.fresh.staging.
+# up.sh — bring up the local stack using .env.fresh.development / .env.fresh.staging.
 #
-# Each compose file pairs with its own env file (.env.fresh.dev cho dev,
+# Each compose file pairs with its own env file (.env.fresh.development cho dev,
 # .env.fresh.staging cho staging). This script defaults to the
 # development compose file but lets you target any environment.
 #

@@ -28,7 +28,7 @@ cp .env.development.example .env.development
 npm run docker:infra:up
 
 # Kiểm tra containers
-docker compose --env-file docker/.env.fresh.dev \
+docker compose --env-file docker/.env.fresh.development \
   -f docker/docker-compose.infrastructure.development.yml ps
 
 # Cài dependencies

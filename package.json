@@ -40,8 +40,8 @@
     "treasury:health": "ts-node -r tsconfig-paths/register scripts/daily-treasury-health-check.ts",
     "treasury:daily": "npm run treasury:e2e && npm run treasury:health",
 
-    "docker:infra:up": "docker compose -f docker/docker-compose.infrastructure.development.yml --env-file docker/.env.fresh.dev up -d",
-    "docker:infra:down": "docker compose -f docker/docker-compose.infrastructure.development.yml --env-file docker/.env.fresh.dev down",
+    "docker:infra:up": "docker compose -f docker/docker-compose.infrastructure.development.yml --env-file docker/.env.fresh.development up -d",
+    "docker:infra:down": "docker compose -f docker/docker-compose.infrastructure.development.yml --env-file docker/.env.fresh.development down",
 
     "docker:infra:staging:up": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging up -d",
     "docker:infra:staging:down": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging down",

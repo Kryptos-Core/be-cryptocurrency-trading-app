@@ -70,7 +70,7 @@ Per environment:
 
 ```bash
 # Dev
-docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml --profile kafka up -d
+docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.infrastructure.development.yml --profile kafka up -d
 
 # Staging
 docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d

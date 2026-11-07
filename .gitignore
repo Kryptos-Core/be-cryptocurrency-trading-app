@@ -7,7 +7,7 @@ dist/
 .env.development
 .env.staging
 .env.fresh
-.env.fresh.dev
+.env.fresh.development
 .env.fresh.staging
 .env.prod
 # .env.*
