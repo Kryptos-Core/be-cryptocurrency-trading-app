@@ -82,10 +82,10 @@ file env mà KHÔNG có trong class, `ConfigService.get()` sẽ trả về `unde
 
 ```bash
 # Dev: khởi động Docker stack
-docker compose --env-file .env.development -f docker-compose.development.yml up -d --build
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.development.yml up -d --build
 
 # Staging: sau khi `docker compose up -d --build`
-docker compose --env-file .env.staging -f docker-compose.staging.yml exec app npm run db:migrate:prod
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.staging.yml exec app npm run db:migrate:prod
 ```
 
 ## 7. Quy trình rotate

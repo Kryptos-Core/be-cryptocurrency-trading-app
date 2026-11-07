@@ -1,6 +1,6 @@
-import { ConfigService } from '@nestjs/config';
-import type { LogLevel } from 'typeorm/logger/Logger';
+import type { ConfigService } from '@nestjs/config';
 import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
+import type { LogLevel } from 'typeorm/logger/Logger';
 
 import { AdminWalletAdjustment } from '../entities/admin-wallet-adjustment.entity';
 import { AiConversation } from '../entities/ai-conversation.entity';
@@ -38,21 +38,19 @@ import { UserNotification } from '../entities/user-notification.entity';
 import { Wallet } from '../entities/wallet.entity';
 import { WalletLedger } from '../entities/wallet-ledger.entity';
 import { Withdrawal } from '../entities/withdrawal.entity';
-import { DepositMatchRequest } from '../modules/blockchain/entities/deposit-match-request.entity';
-import { LinkedWallet } from '../modules/blockchain/entities/linked-wallet.entity';
-import { OnchainTransaction } from '../modules/blockchain/entities/onchain-transaction.entity';
+import { BaselinePostgresSchema1600000000000 } from '../migrations/1600000000000-BaselinePostgresSchema';
+import { CreateUserBinanceCredentials1700000000001 } from '../migrations/1700000000001-CreateUserBinanceCredentials';
 import { AddOpsCategoryToSystemConfigs1700000000003 } from '../migrations/1700000000003-AddOpsCategoryToSystemConfigs';
 import { AddAuthSecurityCategoryToSystemConfigs1700000002000 } from '../migrations/1700000002000-AddAuthSecurityCategoryToSystemConfigs';
 import { AddTreasuryWalletTotpRequiredToSystemConfigs1700000002001 } from '../migrations/1700000002001-AddTreasuryWalletTotpRequiredToSystemConfigs';
-import { BaselinePostgresSchema1600000000000 } from '../migrations/1600000000000-BaselinePostgresSchema';
 import { CreateTreasuryE2EConfigTable1800000001000 } from '../migrations/1800000001000-CreateTreasuryE2EConfigTable';
 import { AddArchivedAtToTreasuryE2EConfig1800000001001 } from '../migrations/1800000001001-AddArchivedAtToTreasuryE2EConfig';
 import { MakeOnchainTransactionFromAddressNullable1800000001002 } from '../migrations/1800000001002-MakeOnchainTransactionFromAddressNullable';
 import { ExpandDedupeKeyLength1800000001003 } from '../migrations/1800000001003-ExpandDedupeKeyLength';
 import { CreateIntegrationOutboxAndReadMarketPairs1800000001004 } from '../migrations/1800000001004-CreateIntegrationOutboxAndReadMarketPairs';
 import { CreatePostgresMissingTables1800000001005 } from '../migrations/1800000001005-CreatePostgresMissingTables';
-import { FixProcessedIntegrationEventsIdColumn1800000001006 } from '../migrations/1800000001006-FixProcessedIntegrationEventsIdColumn';
 import { CreateReadMarketTrades1800000001006 } from '../migrations/1800000001006-CreateReadMarketTrades';
+import { FixProcessedIntegrationEventsIdColumn1800000001006 } from '../migrations/1800000001006-FixProcessedIntegrationEventsIdColumn';
 import { CreateBlockchainTablesAndFixEventType1800000001007 } from '../migrations/1800000001007-CreateBlockchainTablesAndFixEventType';
 import { CreateReadMarketOhlcv1800000001007 } from '../migrations/1800000001007-CreateReadMarketOhlcv';
 import { FixProcessedIntegrationEventsIdDefault1800000001008 } from '../migrations/1800000001008-FixProcessedIntegrationEventsIdDefault';
@@ -67,7 +65,10 @@ import { CreateMarketMakerConfigsPostgres1800000001016 } from '../migrations/180
 import { CreateUserSecurityChangeRequestsPostgres1800000001017 } from '../migrations/1800000001017-CreateUserSecurityChangeRequestsPostgres';
 import { CreateAdminWalletAdjustmentsPostgres1800000001018 } from '../migrations/1800000001018-CreateAdminWalletAdjustmentsPostgres';
 import { CreateAiAssistantTables1800000001019 } from '../migrations/1800000001019-CreateAiAssistantTables';
-import { CreateUserBinanceCredentials1700000000001 } from '../migrations/1700000000001-CreateUserBinanceCredentials';
+import { AddOutboxDlqRetryCounter1800000001020 } from '../migrations/1800000001020-AddOutboxDlqRetryCounter';
+import { DepositMatchRequest } from '../modules/blockchain/entities/deposit-match-request.entity';
+import { LinkedWallet } from '../modules/blockchain/entities/linked-wallet.entity';
+import { OnchainTransaction } from '../modules/blockchain/entities/onchain-transaction.entity';
 
 const ALL_MIGRATIONS = [
   BaselinePostgresSchema1600000000000,
@@ -97,6 +98,7 @@ const ALL_MIGRATIONS = [
   CreateUserSecurityChangeRequestsPostgres1800000001017,
   CreateAdminWalletAdjustmentsPostgres1800000001018,
   CreateAiAssistantTables1800000001019,
+  AddOutboxDlqRetryCounter1800000001020,
 ];
 
 const ALL_ENTITIES = [

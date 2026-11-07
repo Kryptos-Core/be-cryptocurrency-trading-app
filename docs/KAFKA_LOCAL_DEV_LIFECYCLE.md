@@ -24,7 +24,7 @@ Tài liệu này tổng hợp **logic Kafka hiện đang chạy trong repo** (c�
 
 | Thành phần | Trạng thái | File |
 |---|---|---|
-| Compose Kafka (KRaft combined mode, single broker, RF=1) | Profile `kafka`, có sẵn | `docker-compose.infrastructure.development.yml` (xem [`docs/kafka-kraft.md`](kafka-kraft.md) cho env block) |
+| Compose Kafka (KRaft combined mode, single broker, RF=1) | Profile `kafka`, có sẵn | `docker/docker-compose.infrastructure.development.yml` (xem [`docs/kafka-kraft.md`](kafka-kraft.md) cho env block) |
 | Producer NestJS (kafkajs `^2.2.4`, **idempotent=true, acks=-1**) | Wrapper qua driver factory | `src/common/outbox/kafka-outbox-event-publisher.service.ts` |
 | **Bounded DLQ retry** | `dlq_retry_count` cột trên `integration_outbox` + `EVENT_OUTBOX_DLQ_MAX_RETRIES` cap | `src/common/outbox/outbox-relay.service.ts`, migration `1800000001020-AddOutboxDlqRetryCounter.ts` |
 | DLQ publisher | Bật theo `KAFKA_DLQ_TOPIC_ENABLED` | `src/common/outbox/kafka-outbox-dlq-publisher.service.ts` |
@@ -111,7 +111,7 @@ Phần này dựng lại **từ `git log`** để trả lời câu hỏi "logic 
 
 ### 2.1 Commit `893a738` — feat(docker): enhance infrastructure setup with Kafka and ClickHouse services (2026-05-08)
 
-- Thêm lần đầu service `zookeeper` + `kafka` (Confluent `cp-kafka:7.6.1`) vào `docker-compose.infrastructure.yml` dưới profile `kafka`.
+- Thêm lần đầu service `zookeeper` + `kafka` (Confluent `cp-kafka:7.6.1`) vào `docker/docker-compose.infrastructure.development.yml` dưới profile `kafka`.
 - **Chưa có `KAFKA_DATA_DIRS` / named volume** — Kafka ghi ra filesystem ephemeral của container, dữ liệu mất khi container chết.
 - Chưa có restart policy cho Kafka.
 - Producer/DLQ/CircuitBreaker **chưa có**.
@@ -146,7 +146,7 @@ Phần này dựng lại **từ `git log`** để trả lời câu hỏi "logic 
 
 ### 2.6 Commit `eefc904` — chore: restructure Docker Compose setup for development environment (2026-07-30)
 
-- Tách `docker-compose.infrastructure.yml` → `docker-compose.development.yml` + `docker-compose.infrastructure.development.yml`. Vẫn giữ `restart: "no"` cho Kafka + Zookeeper.
+- Tách `docker/docker-compose.infrastructure.development.yml` → `docker/docker-compose.development.yml` + `docker/docker-compose.infrastructure.development.yml`. Vẫn giữ `restart: "no"` cho Kafka + Zookeeper.
 
 ### 2.7 Commit `ad01de9` — refactor: standardize container names in Docker Compose files (2026-07-30)
 
@@ -236,19 +236,19 @@ Tổng hợp từ `docs/KAFKA_EVENT_BUS_SOURCE_OF_TRUTH_PLAN.md` (đã archive) 
 
 ```bash
 # Postgres + Redis (no profile)
-docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml up -d
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml up -d
 
 # Bật thêm Kafka (KRaft, single-broker combined mode)
-docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml --profile kafka up -d
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml --profile kafka up -d
 
 # Dừng sạch (SIGTERM — quan trọng để state nhất quán)
-docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml --profile kafka stop
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml --profile kafka stop
 
 # Start lại
-docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml --profile kafka start
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml --profile kafka start
 
 # Down (xóa container, GIỮ volume — state còn dùng lại được)
-docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml --profile kafka down
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml --profile kafka down
 ```
 
 Hoặc qua npm script (chỉ profile trống + kafka/clickhouse/timescale):
@@ -328,7 +328,7 @@ docker exec kryptos-core-dev-kafka \
 
 ## 5. Cấu hình chi tiết trong compose hiện tại
 
-Trích từ `docker-compose.infrastructure.development.yml` (snapshot 2026-08-16, sau khi chuyển sang KRaft — xem [`docs/kafka-kraft.md`](kafka-kraft.md) cho giải thích t�ng biến):
+Trích từ `docker/docker-compose.infrastructure.development.yml` (snapshot 2026-08-16, sau khi chuyển sang KRaft — xem [`docs/kafka-kraft.md`](kafka-kraft.md) cho giải thích t�ng biến):
 
 ```yaml
 kafka:
@@ -427,7 +427,7 @@ kafka:
 > consumers, projection sync). Phần dưới đây chỉ còn cho tham khảo lịch sử —
 > xem [`archive/2026-09-06-GO_SERVICES_REMOVED/`](archive/2026-09-06-GO_SERVICES_REMOVED/README.md).
 
-Trước đây `docker-compose.development.yml` định nghĩa 3 Go service với
+Trước đây `docker/docker-compose.development.yml` định nghĩa 3 Go service với
 `KAFKA_BROKERS=kafka:9092` qua Docker DNS nội bộ. Khi đó:
 - Truy cập từ **bên trong** Docker network dùng `kafka:9092` (PLAINTEXT).
 - Truy cập từ **host** (dev tool, `kafka-topics` CLI) dùng `localhost:29092` (PLAINTEXT_EXTERNAL đã được `ports:` map ra host).
@@ -470,7 +470,7 @@ Từ `docs/KAFKA_EVENT_BUS_SOURCE_OF_TRUTH_PLAN.md` (archive) + audit 2026-07-28
 
 | Mối quan tâm | File |
 |---|---|
-| Compose Kafka (KRaft) hiện tại | `docker-compose.infrastructure.development.yml` (xem [`docs/kafka-kraft.md`](kafka-kraft.md) để biết chi tiết KRaft env block) |
+| Compose Kafka (KRaft) hiện tại | `docker/docker-compose.infrastructure.development.yml` (xem [`docs/kafka-kraft.md`](kafka-kraft.md) để biết chi tiết KRaft env block) |
 | Go services gọi Kafka | `docker-compose.development.yml:47-49,78-79,107-108` |
 | Env Kafka (validation) | `src/config/env.validation.ts:213-234` |
 | Env Kafka (config namespace) | `src/config/app.config.ts:516-521` |

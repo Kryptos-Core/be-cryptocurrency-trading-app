@@ -9,7 +9,8 @@
 #                   (includes docker/docker-compose.infrastructure.development.yml)
 #   staging      -> docker/docker-compose.staging.yml            + docker/.env.fresh
 #                   (uses docker/docker-compose.infrastructure.staging.yml)
-#   production   -> docker/docker-compose.prod.yml               + docker/.env.fresh
+#
+# Production is NOT supported yet (no docker/docker-compose.prod.yml).
 #
 # Refuses to run if no env is specified, or the resolved files don't exist.
 
@@ -18,7 +19,7 @@ set -euo pipefail
 ENV_NAME="${1:-}"
 if [[ -z "${ENV_NAME}" ]]; then
     echo "ERROR: environment name is required." >&2
-    echo "Usage: source docker/scripts/compose-env.sh <development|staging|production>" >&2
+    echo "Usage: source docker/scripts/compose-env.sh <development|staging>" >&2
     exit 1
 fi
 
@@ -34,15 +35,17 @@ case "${ENV_NAME}" in
         ;;
     staging|stg)
         COMPOSE_FILE="${DOCKER_DIR}/docker-compose.staging.yml"
+        INFRA_FILE="${DOCKER_DIR}/docker-compose.infrastructure.staging.yml"
         ENV_FILE="${DOCKER_DIR}/.env.fresh"
         ;;
     production|prod)
-        COMPOSE_FILE="${DOCKER_DIR}/docker-compose.prod.yml"
-        ENV_FILE="${DOCKER_DIR}/.env.fresh"
+        echo "ERROR: production chưa được hỗ trợ (thiếu docker/docker-compose.prod.yml)." >&2
+        echo "Production is not supported yet (docker/docker-compose.prod.yml is missing)." >&2
+        exit 1
         ;;
     *)
         echo "ERROR: unknown environment '${ENV_NAME}'" >&2
-        echo "Valid: development | staging | production" >&2
+        echo "Valid: development | staging" >&2
         exit 1
         ;;
 esac
@@ -60,7 +63,7 @@ fi
 # Refuse to silently fall back to .env
 if [[ -f "${REPO_ROOT}/.env" ]]; then
     echo "ERROR: bare .env file detected at ${REPO_ROOT}/.env." >&2
-    echo "This project forbids a generic .env. Docker compose must use .env.fresh." >&2
+    echo "This project forbids a generic .env. Docker compose must use docker/.env.fresh." >&2
     exit 1
 fi
 

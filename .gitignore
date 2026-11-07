@@ -39,6 +39,10 @@ reports/depcruise-graph.html
 reports/depcruise-baseline.json
 reports/depcruise-latest.json
 
+# Runtime logs (staging compose bind-mounts ./logs → /app/logs)
+logs/*
+!logs/.gitkeep
+
 # Artifact placement (throwaway scripts, logs, MCP outputs must live under .cursor/)
 .cursor/tmp/
 .cursor/mcp-artifacts/

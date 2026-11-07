@@ -8,7 +8,7 @@
 #   docker compose --env-file .env.fresh -f docker-compose.infrastructure.development.yml --profile clickhouse up -d
 #   docker compose --env-file .env.fresh -f docker-compose.infrastructure.development.yml --profile timescale up -d
 #
-# Xem ../docs/DOCKER_SETUP.md để biết chi tiết + lý do từng config.
+# Xem docs/DOCKER_SETUP.md để biết chi tiết + lý do từng config.
 # ============================================================
 
 name: kryptos-core-dev

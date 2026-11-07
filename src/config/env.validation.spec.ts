@@ -106,7 +106,9 @@ describe('assertOnchainSandboxRpcOrThrow', () => {
 describe('assertSecretManagerConfigOrThrow', () => {
   it('no-ops when USE_SECRET_MANAGER is falsy', () => {
     expect(() => assertSecretManagerConfigOrThrow({} as any)).not.toThrow();
-    expect(() => assertSecretManagerConfigOrThrow({ USE_SECRET_MANAGER: false } as any)).not.toThrow();
+    expect(() =>
+      assertSecretManagerConfigOrThrow({ USE_SECRET_MANAGER: false } as any),
+    ).not.toThrow();
   });
 
   it('passes when USE_SECRET_MANAGER=true and GOOGLE_CLOUD_PROJECT is set', () => {
@@ -141,9 +143,9 @@ describe('validateEnvironment — Secret Manager wiring', () => {
   });
 
   it('throws when USE_SECRET_MANAGER=true but GOOGLE_CLOUD_PROJECT is missing', () => {
-    expect(() =>
-      validateEnvironment(minimalValidConfig({ USE_SECRET_MANAGER: true })),
-    ).toThrow(/USE_SECRET_MANAGER=true requires GOOGLE_CLOUD_PROJECT/);
+    expect(() => validateEnvironment(minimalValidConfig({ USE_SECRET_MANAGER: true }))).toThrow(
+      /USE_SECRET_MANAGER=true requires GOOGLE_CLOUD_PROJECT/,
+    );
   });
 
   it('accepts USE_SECRET_MANAGER=true with GOOGLE_CLOUD_PROJECT set', () => {
@@ -152,5 +154,68 @@ describe('validateEnvironment — Secret Manager wiring', () => {
     );
     expect(v.USE_SECRET_MANAGER).toBe(true);
     expect(v.GOOGLE_CLOUD_PROJECT).toBe('gcp-prod-1');
+  });
+});
+
+describe('validateEnvironment — string→boolean coercion', () => {
+  it('treats the string "false" as false for USE_SECRET_MANAGER (does not throw)', () => {
+    const v = validateEnvironment(minimalValidConfig({ USE_SECRET_MANAGER: 'false' }));
+    expect(v.USE_SECRET_MANAGER).toBe(false);
+  });
+
+  it('treats the string "true" as true and still requires GOOGLE_CLOUD_PROJECT', () => {
+    expect(() => validateEnvironment(minimalValidConfig({ USE_SECRET_MANAGER: 'true' }))).toThrow(
+      /USE_SECRET_MANAGER=true requires GOOGLE_CLOUD_PROJECT/,
+    );
+
+    const v = validateEnvironment(
+      minimalValidConfig({ USE_SECRET_MANAGER: 'true', GOOGLE_CLOUD_PROJECT: 'gcp-prod-1' }),
+    );
+    expect(v.USE_SECRET_MANAGER).toBe(true);
+  });
+
+  it.each([
+    ['true', true],
+    ['1', true],
+    ['yes', true],
+    ['on', true],
+    ['TRUE', true],
+    ['false', false],
+    ['0', false],
+    ['no', false],
+    ['off', false],
+    ['', false],
+  ])('maps USE_SECRET_MANAGER=%p to %p', (raw, expected) => {
+    const v = validateEnvironment(
+      minimalValidConfig({
+        USE_SECRET_MANAGER: raw,
+        GOOGLE_CLOUD_PROJECT: 'gcp-prod-1',
+      }),
+    );
+    expect(v.USE_SECRET_MANAGER).toBe(expected);
+  });
+
+  it('maps every other @IsBoolean field from its string form', () => {
+    const v = validateEnvironment(
+      minimalValidConfig({
+        CORS_CREDENTIALS: 'false',
+        LOG_ENABLED: 'false',
+        BINANCE_TESTNET_ENABLED: 'true',
+        BLOCKCHAIN_ALLOW_TEST_SIGNATURE: 'false',
+        ALLOW_UI_TEST_SIGNATURE: 'true',
+      }),
+    );
+
+    expect(v.CORS_CREDENTIALS).toBe(false);
+    expect(v.LOG_ENABLED).toBe(false);
+    expect(v.BINANCE_TESTNET_ENABLED).toBe(true);
+    expect(v.BLOCKCHAIN_ALLOW_TEST_SIGNATURE).toBe(false);
+    expect(v.ALLOW_UI_TEST_SIGNATURE).toBe(true);
+  });
+
+  it('rejects a non-boolean token instead of silently coercing it to true', () => {
+    expect(() =>
+      validateEnvironment(minimalValidConfig({ USE_SECRET_MANAGER: 'not-a-boolean' })),
+    ).toThrow(/Environment validation failed/);
   });
 });

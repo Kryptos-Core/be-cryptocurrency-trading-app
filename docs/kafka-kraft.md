@@ -1,6 +1,6 @@
 # Kafka KRaft Mode (KIP-500)
 
-> Last reviewed: 2026-09-07 — verified against `docker-compose.infrastructure.{development,staging,prod}.yml`, `docker-compose.{staging,prod}.yml`, `src/common/outbox/{outbox-relay,kafka-outbox-event-publisher,kafka-producer-circuit-breaker}.ts`, `src/common/outbox/migrations/1800000001020-AddOutboxDlqRetryCounter.ts`.
+> Last reviewed: 2026-09-07 — verified against `docker/docker-compose.infrastructure.{development,staging,prod}.yml`, `docker/docker-compose.{staging,prod}.yml`, `src/common/outbox/{outbox-relay,kafka-outbox-event-publisher,kafka-producer-circuit-breaker}.ts`, `src/migrations/1800000001020-AddOutboxDlqRetryCounter.ts`.
 
 This document describes how the project runs Apache Kafka in **KRaft combined mode** (Kafka Raft metadata) instead of the legacy ZooKeeper-based metadata quorum. It captures the rationale, the exact configuration we ship, the operational commands that verify it works, and how to recover or roll back.
 
@@ -21,7 +21,7 @@ We chose **single-broker combined mode** (`PROCESS_ROLES=broker,controller`) bec
 
 ## 2. Configuration we ship
 
-All five compose files (`docker-compose.infrastructure.{development,staging,prod}.yml`, `docker-compose.{staging,prod}.yml`) use the same Kafka image (`confluentinc/cp-kafka:7.6.1`) and the same KRaft env block. The block is:
+All five compose files (`docker/docker-compose.infrastructure.{development,staging,prod}.yml`, `docker/docker-compose.{staging,prod}.yml`) use the same Kafka image (`confluentinc/cp-kafka:7.6.1`) and the same KRaft env block. The block is:
 
 ```yaml
 environment:
@@ -65,13 +65,13 @@ Per environment:
 
 ```bash
 # Dev
-docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml --profile kafka up -d
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml --profile kafka up -d
 
 # Staging
-docker compose --env-file .env.staging -f docker-compose.infrastructure.staging.yml --profile kafka up -d
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d
 
 # Production
-docker compose --env-file .env.prod -f docker-compose.infrastructure.prod.yml --profile kafka up -d
+docker compose --env-file .env.prod -f docker/docker-compose.infrastructure.prod.yml --profile kafka up -d
 ```
 
 A successful first boot emits (in `docker logs`):

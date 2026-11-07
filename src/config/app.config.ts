@@ -1,6 +1,7 @@
 import { registerAs } from '@nestjs/config';
 import { Environment } from '@/common/enums';
 import type { EnvironmentVariables } from './env.validation';
+import { parseBooleanEnvValue } from './env.validation';
 
 /**
  * Application Configuration Interface
@@ -410,6 +411,14 @@ export class AppConfigBuilder {
 export function createAppConfig(env: EnvironmentVariables): AppConfig {
   const builder = new AppConfigBuilder();
 
+  // NOTE: this factory reads raw `process.env` (see the default export below),
+  // so boolean flags arrive as STRINGS ("true"/"false"). Parse them explicitly
+  // — a plain `env.FLAG || false` would treat the string "false" as truthy.
+  const bool = (raw: unknown, fallback: boolean): boolean => {
+    const parsed = parseBooleanEnvValue(raw);
+    return parsed === undefined ? fallback : parsed;
+  };
+
   // Parse CORS origin
   const corsOrigin =
     env.CORS_ORIGIN === '*' ? '*' : env.CORS_ORIGIN?.split(',').map((o) => o.trim()) || '*';
@@ -506,15 +515,15 @@ export function createAppConfig(env: EnvironmentVariables): AppConfig {
       env.JWT_REFRESH_SECRET,
       env.JWT_REFRESH_EXPIRATION || '7d',
     )
-    .setCors(corsOrigin, env.CORS_CREDENTIALS !== false)
-    .setLogging(env.LOG_ENABLED !== false, env.LOG_LEVEL || 'info')
+    .setCors(corsOrigin, bool(env.CORS_CREDENTIALS, true))
+    .setLogging(bool(env.LOG_ENABLED, true), env.LOG_LEVEL || 'info')
     .setRateLimit(env.RATE_LIMIT_TTL || 60, env.RATE_LIMIT_MAX || 100)
     .setSecurity(env.BCRYPT_ROUNDS || 10, env.API_KEY)
     .setExternal(env.EXTERNAL_API_URL, env.EXTERNAL_API_KEY)
     .setTrading(
       (env.TRADING_ENVIRONMENT as 'testnet' | 'mainnet') || 'testnet',
       (env.EXCHANGE_MODE as 'binance' | 'mock') || 'mock',
-      env.BINANCE_TESTNET_ENABLED || false,
+      bool(env.BINANCE_TESTNET_ENABLED, false),
       env.BINANCE_TESTNET_API_KEY || '',
       env.BINANCE_TESTNET_API_SECRET || '',
       env.BINANCE_TESTNET_BASE_URL || 'https://testnet.binancefutures.com',
@@ -526,7 +535,7 @@ export function createAppConfig(env: EnvironmentVariables): AppConfig {
       env.MOCK_EXCHANGE_ORDER_STATUS_PRICE ?? '50000',
     )
     .setWallet(
-      env.BINANCE_TESTNET_ENABLED || false,
+      bool(env.BINANCE_TESTNET_ENABLED, false),
       env.WALLET_SYNC_INTERVAL || 30000,
       env.WALLET_RECONCILIATION_THRESHOLD || '0.00000001',
       env.EXCHANGE_MODE === 'binance',
@@ -553,7 +562,7 @@ export function createAppConfig(env: EnvironmentVariables): AppConfig {
       },
     )
     .setSecretManager(
-      env.USE_SECRET_MANAGER === true,
+      bool(env.USE_SECRET_MANAGER, false),
       env.GOOGLE_CLOUD_PROJECT?.trim() || 'kryptos-core-418c7',
     )
     .build();

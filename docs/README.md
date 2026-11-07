@@ -1,6 +1,6 @@
 # Tài liệu — be-cryptocurrency-trading-app
 
-> Last reviewed: 2026-09-07 — verified against `package.json`, `.env.development.example`, `src/modules/`, `src/migrations/`, `src/common/`, `docker-compose.infrastructure.development.yml`, `docker-compose.development.yml`.
+> Last reviewed: 2026-09-07 — verified against `package.json`, `.env.development.example`, `src/modules/`, `src/migrations/`, `src/common/`, `docker/docker-compose.infrastructure.development.yml`, `docker/docker-compose.development.yml`.
 >
 > Phạm vi: repo NestJS backend (`be-cryptocurrency-trading-app`). Team BE dùng repo này làm workspace độc lập (xem `.claude/AGENTS.md`); FE Flutter (`fe-cryptocurrency-trading-app`) là repo riêng.
 

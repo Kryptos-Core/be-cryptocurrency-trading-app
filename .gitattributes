@@ -1,0 +1,44 @@
+# Normalize line endings so shell scripts stay runnable inside Linux containers.
+# Without this, `core.autocrlf=true` on Windows checks out .sh files with CRLF
+# and bash fails with "syntax error near unexpected token".
+
+# --- Shell scripts: MUST be LF ---
+*.sh text eol=lf
+*.bash text eol=lf
+
+# --- Config / compose / Dockerfile: LF ---
+*.yml text eol=lf
+*.yaml text eol=lf
+Dockerfile* text eol=lf
+.dockerignore text eol=lf
+*.sql text eol=lf
+*.env text eol=lf
+.env* text eol=lf
+
+# --- Source code: LF (keeps diffs stable across OS) ---
+*.ts text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+
+# --- Windows-native: keep CRLF ---
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# --- Binary ---
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.enc binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.pdf binary

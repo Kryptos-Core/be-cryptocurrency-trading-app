@@ -1,4 +1,4 @@
-import { plainToInstance } from 'class-transformer';
+import { plainToInstance, Transform, type TransformFnParams } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
@@ -14,6 +14,49 @@ import {
   validateSync,
 } from 'class-validator';
 import { Environment } from '@/common/enums';
+
+/**
+ * Tokens accepted as truthy / falsy when a boolean flag comes from a `.env` file
+ * (where every value is a string).
+ */
+const TRUTHY_ENV_TOKENS = new Set(['true', '1', 'yes', 'on']);
+const FALSY_ENV_TOKENS = new Set(['false', '0', 'no', 'off', '']);
+
+/**
+ * Parse a raw env value into a real boolean.
+ * Returns `undefined` when the value is not a recognised boolean token.
+ */
+export function parseBooleanEnvValue(raw: unknown): boolean | undefined {
+  if (typeof raw === 'boolean') return raw;
+  if (typeof raw === 'number') {
+    if (raw === 1) return true;
+    if (raw === 0) return false;
+    return undefined;
+  }
+  if (typeof raw !== 'string') return undefined;
+
+  const normalized = raw.trim().toLowerCase();
+  if (TRUTHY_ENV_TOKENS.has(normalized)) return true;
+  if (FALSY_ENV_TOKENS.has(normalized)) return false;
+  return undefined;
+}
+
+/**
+ * `@Transform` that converts a `.env` string into a real boolean.
+ *
+ * `enableImplicitConversion` would otherwise coerce the string `"false"` with
+ * `Boolean("false")` → `true`, silently flipping every flag set to `false`.
+ * Unrecognised values are left untouched so `@IsBoolean()` rejects them
+ * instead of silently turning them into `true`.
+ */
+export function TransformBoolean(): PropertyDecorator {
+  return Transform(({ value, key, obj }: TransformFnParams) => {
+    const raw =
+      obj && typeof obj === 'object' ? (obj as Record<string, unknown>)[key as string] : undefined;
+    const parsed = parseBooleanEnvValue(raw);
+    return parsed === undefined ? value : parsed;
+  });
+}
 
 /**
  * Environment Variables Schema
@@ -334,6 +377,7 @@ export class EnvironmentVariables {
   READ_MODEL_ONCHAIN_DEPOSITS?: string;
 
   // GCP Secret Manager (optional in dev, required when USE_SECRET_MANAGER=true)
+  @TransformBoolean()
   @IsBoolean()
   @IsOptional()
   USE_SECRET_MANAGER?: boolean = false;
@@ -404,11 +448,13 @@ export class EnvironmentVariables {
   @IsOptional()
   CORS_ORIGIN?: string = '*';
 
+  @TransformBoolean()
   @IsBoolean()
   @IsOptional()
   CORS_CREDENTIALS?: boolean = true;
 
   // Logging Configuration
+  @TransformBoolean()
   @IsBoolean()
   @IsOptional()
   LOG_ENABLED?: boolean = true;
@@ -472,6 +518,7 @@ export class EnvironmentVariables {
   SEED_USERS_JSON?: string;
 
   // Binance Testnet Configuration
+  @TransformBoolean()
   @IsBoolean()
   @IsOptional()
   BINANCE_TESTNET_ENABLED?: boolean = false;
@@ -521,11 +568,13 @@ export class EnvironmentVariables {
   // Private keys are now managed via treasury_main_wallets table (DB).
   // Use POST /treasury/main-wallets (requires MFA + Risk Officer approval).
 
+  @TransformBoolean()
   @IsBoolean()
   @IsOptional()
   BLOCKCHAIN_ALLOW_TEST_SIGNATURE?: boolean = false;
 
   /** When true, production allows PATCH of BLOCKCHAIN_ALLOW_TEST_SIGNATURE via admin API (high risk). */
+  @TransformBoolean()
   @IsBoolean()
   @IsOptional()
   ALLOW_UI_TEST_SIGNATURE?: boolean = false;

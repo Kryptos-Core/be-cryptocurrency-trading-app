@@ -57,7 +57,7 @@ REDIS_DB=0
 - [`docs/REDIS_USAGE.md`](REDIS_USAGE.md) — danh sách key patterns + channels.
 - `src/common/services/redis.service.ts` — singleton 3-client (main/publisher/subscriber).
 - `src/modules/redis/redis.module.ts` — `@Global()` module.
-- `docker-compose.infrastructure.{development,staging}.yml` — Redis 7-alpine container.
+- `docker/docker-compose.infrastructure.{development,staging}.yml` — Redis 7-alpine container.
 
 ---
 
@@ -145,7 +145,7 @@ KAFKA_DLQ_TOPIC_ENABLED=true
 - `src/common/kafka/` — consumer scaffolding (chưa active).
 - [`docs/KAFKA_LOCAL_DEV_LIFECYCLE.md`](KAFKA_LOCAL_DEV_LIFECYCLE.md) — spec toàn diện.
 - [`docs/kafka-kraft.md`](kafka-kraft.md) — KRaft combined mode setup.
-- `docker-compose.infrastructure.{development,staging}.yml` — `kafka` service dưới profile `kafka`.
+- `docker/docker-compose.infrastructure.{development,staging}.yml` — `kafka` service dưới profile `kafka`.
 
 ---
 
@@ -217,7 +217,7 @@ CLICKHOUSE_DB=default
 - `src/common/clickhouse/` — service + module.
 - `src/migrations/clickhouse/1800000001001-CreateEventAuditLog.sql` — DDL (duplicated với docker-init).
 - `docker/scripts/clickhouse-init.sql` — schema init qua volume mount.
-- `docker-compose.infrastructure.{development,staging}.yml` — `clickhouse` service dưới profile `clickhouse`.
+- `docker/docker-compose.infrastructure.{development,staging}.yml` — `clickhouse` service dưới profile `clickhouse`.
 
 ---
 
@@ -292,7 +292,7 @@ MARKET_TS_COMPRESSION_ENABLED=false
 - `src/common/timescale/timescale-benchmark.service.ts` — benchmark + hypertable helpers.
 - `src/modules/markets/` — read API + reconciliation.
 - `src/migrations/1800000001006-EnableTimescaleHypertable.sql` — manual SQL.
-- `docker-compose.infrastructure.{development,staging}.yml` — `timescaledb` service dưới profile `timescale`.
+- `docker/docker-compose.infrastructure.{development,staging}.yml` — `timescaledb` service dưới profile `timescale`.
 
 ---
 

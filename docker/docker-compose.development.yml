@@ -4,10 +4,15 @@
 # Env: .env.fresh (REQUIRED, no .env fallback).
 # NODE_ENV=development: bật Swagger UI (/api/docs) + auto-migration khi boot.
 #
-# Xem ../docs/DOCKER_SETUP.md để biết chi tiết + smoke test commands.
+# Xem docs/DOCKER_SETUP.md để biết chi tiết + smoke test commands.
+
+# Phải khớp `name:` trong docker-compose.infrastructure.development.yml, nếu
+# không compose sẽ default project name theo thư mục ("docker") và tạo volume
+# riêng (`docker_*`) + đụng container name với project infra.
+name: kryptos-core-dev
 
 include:
-  - ./docker-compose.infrastructure.development.yml
+    - ./docker-compose.infrastructure.development.yml
 
 services:
   app:

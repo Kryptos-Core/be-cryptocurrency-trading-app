@@ -6,7 +6,7 @@
 # up container).
 #
 # App listen port 8083 để tránh đụng với dev (8081) và các dự án khác (8082).
-# Xem ../docs/DOCKER_SETUP.md để biết chi tiết.
+# Xem docs/DOCKER_SETUP.md để biết chi tiết.
 
 name: kryptos-core-staging
 

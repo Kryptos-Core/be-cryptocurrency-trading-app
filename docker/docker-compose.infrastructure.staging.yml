@@ -12,7 +12,7 @@
 #   docker compose --env-file .env.fresh -f docker-compose.infrastructure.staging.yml --profile clickhouse up -d
 #   docker compose --env-file .env.fresh -f docker-compose.infrastructure.staging.yml --profile timescale up -d
 #
-# Xem ../docs/DOCKER_SETUP.md để biết chi tiết.
+# Xem docs/DOCKER_SETUP.md để biết chi tiết.
 # ============================================================
 
 name: kryptos-core-staging

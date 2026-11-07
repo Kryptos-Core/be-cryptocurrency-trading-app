@@ -1,6 +1,6 @@
 # Kryptos Core — Backend API
 
-> Last reviewed: 2026-07-29 — verified against `package.json`, `.env.development.example`, `src/modules/`, `docker-compose.yml`, `docker-compose.infrastructure.yml`.
+> Last reviewed: 2026-11-07 — verified against `package.json`, `.env.development.example`, `src/modules/`, `docker/docker-compose.*.yml`.
 
 API backend cho nền tảng giao dịch tiền mã hóa (**NestJS**). Base path: `/api/v1`.
 
@@ -27,15 +27,16 @@ Xem chi tiết tại **[docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md)** — quick 
 
 ```bash
 # Dev local
-cp .env.development.example .env.development
+cp docker/.env.fresh.example docker/.env.fresh
 # Paste secrets theo docs/SECRETS_QUICKSTART.md
-docker compose --env-file .env.development -f docker-compose.infrastructure.development.yml up -d
-docker compose --env-file .env.development -f docker-compose.development.yml up -d --build
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml up -d
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.development.yml up -d --build
 
 # Staging VPS — xem docs/DOCKER_SETUP.md#staging-vps-cloud
 ```
 
-Mỗi môi trường có 1 cặp file compose + env. KHÔNG dùng `.env` chung. KISS +
+Mọi file Docker nằm trong thư mục `docker/` (compose + Dockerfile + scripts), và
+dùng chung một file env: `docker/.env.fresh`. KHÔNG dùng `.env` chung. KISS +
 zero-trust security baseline áp dụng cho MỌI container.
 
 ### 2. Biến môi trường

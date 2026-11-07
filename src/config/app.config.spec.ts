@@ -71,4 +71,50 @@ describe('createAppConfig', () => {
     expect(config.featureFlags.eventOutboxAlertAutomationEnabled).toBe(false);
     expect(config.featureFlags.eventOutboxAlertsChannel).toBe('ops:outbox:alerts');
   });
+
+  // createAppConfig is invoked from the `app` namespace factory with RAW
+  // process.env, where every value is a STRING. These guards ensure the
+  // string "false" is not treated as truthy.
+  describe('boolean flags given as raw env strings', () => {
+    const rawEnv = (overrides: Record<string, unknown>) =>
+      ({
+        ...minimalValidEnv(),
+        ...overrides,
+      }) as unknown as Parameters<typeof createAppConfig>[0];
+
+    it('does not enable secret manager when the env string is "false"', () => {
+      const config = createAppConfig(rawEnv({ USE_SECRET_MANAGER: 'false' }));
+      expect(config.secretManager.enabled).toBe(false);
+    });
+
+    it('enables secret manager when the env string is "true"', () => {
+      const config = createAppConfig(
+        rawEnv({ USE_SECRET_MANAGER: 'true', GOOGLE_CLOUD_PROJECT: 'gcp-prod-1' }),
+      );
+      expect(config.secretManager.enabled).toBe(true);
+      expect(config.secretManager.projectId).toBe('gcp-prod-1');
+    });
+
+    it('treats CORS_CREDENTIALS="false" as false', () => {
+      const config = createAppConfig(rawEnv({ CORS_CREDENTIALS: 'false' }));
+      expect(config.cors.credentials).toBe(false);
+    });
+
+    it('treats LOG_ENABLED="false" as false', () => {
+      const config = createAppConfig(rawEnv({ LOG_ENABLED: 'false' }));
+      expect(config.logging.enabled).toBe(false);
+    });
+
+    it('treats BINANCE_TESTNET_ENABLED="false" as false', () => {
+      const config = createAppConfig(rawEnv({ BINANCE_TESTNET_ENABLED: 'false' }));
+      expect(config.trading.binance.testnet.enabled).toBe(false);
+      expect(config.wallet.syncEnabled).toBe(false);
+    });
+
+    it('treats BINANCE_TESTNET_ENABLED="true" as true', () => {
+      const config = createAppConfig(rawEnv({ BINANCE_TESTNET_ENABLED: 'true' }));
+      expect(config.trading.binance.testnet.enabled).toBe(true);
+      expect(config.wallet.syncEnabled).toBe(true);
+    });
+  });
 });
