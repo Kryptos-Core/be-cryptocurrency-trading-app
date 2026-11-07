@@ -1,18 +1,18 @@
 # Migration Checklist
 
-> Last reviewed: 2026-11-07 — verified against `docker/docker-compose.staging.yml`, `docker/docker-compose.infrastructure.staging.yml`, `docker/.env.fresh.example`, `package.json`.
+> Last reviewed: 2026-11-07 — verified against `docker/docker-compose.staging.yml`, `docker/docker-compose.infrastructure.staging.yml`, `docker/.env.fresh.staging.example`, `package.json`.
 
 Checklist cực ngắn để bring up **staging** stack trên server mới theo trạng thái final đã harden.
 
 > **Lưu ý:** repo **không** có `docker-compose.prod.yml` / `.env.prod`. Môi trường
 > production-like hiện tại là **staging** (`docker/docker-compose.staging.yml` +
-> `docker/.env.fresh`). Chi tiết OS-level setup: [`DEPLOY-VPS-DEV.md`](DEPLOY-VPS-DEV.md).
+> `docker/.env.fresh.staging`). Chi tiết OS-level setup: [`DEPLOY-VPS-DEV.md`](DEPLOY-VPS-DEV.md).
 
 ## 0) Secret hygiene (BẮT BUỘC sau sự cố 2026-09-07)
 
 > Tham chiếu: [`security/incidents/2026-09-07-secret-leak.md`](security/incidents/2026-09-07-secret-leak.md) và [`security/secret-rotation.md`](security/secret-rotation.md).
 
-- Trước khi deploy, đảm bảo `docker/.env.fresh` KHÔNG nằm trong git history (đã purge bằng `git-filter-repo`).
+- Trước khi deploy, đảm bảo `docker/.env.fresh.staging` KHÔNG nằm trong git history (đã purge bằng `git-filter-repo`).
 - Secrets production đến từ GCP Secret Manager (`USE_SECRET_MANAGER=true` + `GOOGLE_CLOUD_PROJECT`), inject qua `bootstrap-secrets.ts` + `secret-manager.module.ts`. Không bake env thẳng vào image.
 - Sau khi bring-up, chạy `npm run audit:config` để verify runtime settings khớp whitelist.
 - Verify `.gitignore` chứa `.env`, `.env.*` trước khi commit bất kỳ file config nào.
@@ -23,19 +23,20 @@ Checklist cực ngắn để bring up **staging** stack trên server mới theo 
 cd /opt/kryptos-core/be-cryptocurrency-trading-app
 ```
 
-## 2) Chuẩn bị `docker/.env.fresh`
+## 2) Chuẩn bị `docker/.env.fresh.staging`
 
 ```bash
-cp docker/.env.fresh.example docker/.env.fresh
-chmod 600 docker/.env.fresh
-nano docker/.env.fresh   # paste secrets — xem docs/SECRETS_QUICKSTART.md
+cp docker/.env.fresh.staging.example docker/.env.fresh.staging
+chmod 600 docker/.env.fresh.staging
+nano docker/.env.fresh.staging   # paste secrets — xem docs/SECRETS_QUICKSTART.md
 ```
 
 Đảm bảo ít nhất các biến sau có giá trị thật:
-- `BIND_HOST=127.0.0.1`
-- `APP_HOSTNAME=<domain>`
-- `CORE_DB_*` (host, port, username, password, name)
-- `REDIS_PASSWORD`
+- `BIND_HOST=127.0.0.1` (và bản compose `COMPOSE_BIND_HOST=127.0.0.1`)
+- `APP_HOSTNAME=<domain>` (và bản compose `COMPOSE_APP_HOSTNAME=<domain>`)
+- `CORE_DB_*` (host, port, username, password, name) — app đọc tên gốc qua `env_file:`,
+  compose đọc bản `COMPOSE_CORE_DB_*`
+- `REDIS_PASSWORD` (và `COMPOSE_REDIS_PASSWORD`)
 - `JWT_SECRET`
 - `WALLET_ENCRYPTION_KEY`, `SEED_DATA_ENCRYPTION_KEY`, `BINANCE_CREDENTIALS_ENCRYPTION_KEY` (3 key khác nhau)
 - `REOWN_PROJECT_ID`
@@ -46,34 +47,34 @@ nano docker/.env.fresh   # paste secrets — xem docs/SECRETS_QUICKSTART.md
 
 ```bash
 # Core (PostgreSQL + Redis)
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml up -d
 
 # Optional profiles
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml --profile clickhouse up -d
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml --profile timescale up -d
 ```
 
 Verify:
 
 ```bash
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml ps
 ```
 
 ## 4) Chạy migrations
 
-Staging chạy `NODE_ENV=production` → **KHÔNG auto-migrate**. Phải chạy thủ công:
+Staging chạy `NODE_ENV=production` (runtime mode từ `COMPOSE_APP_RUNTIME_ENV`) → **KHÔNG auto-migrate**. Phải chạy thủ công:
 
 ```bash
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml up -d --build
 
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
 ```
 
@@ -90,7 +91,7 @@ _Moved 2026-09-06 — Prometheus/Grafana/Alertmanager stack đã được gỡ k
 Ví dụ với TimescaleDB + ClickHouse:
 
 ```bash
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml \
   up -d --force-recreate timescaledb clickhouse
 ```

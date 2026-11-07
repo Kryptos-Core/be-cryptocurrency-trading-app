@@ -79,6 +79,20 @@ export class EnvironmentVariables {
   @IsNotEmpty()
   APP_NAME?: string = 'Cryptocurrency Trading API';
 
+  /**
+   * Interface the HTTP server binds to (src/main.ts).
+   */
+  @IsString()
+  @IsOptional()
+  HOST?: string = '0.0.0.0';
+
+  /**
+   * Public base URL of the app — used by the PayOS redirect pages.
+   */
+  @IsString()
+  @IsOptional()
+  APP_URL?: string;
+
   // Database Configuration
   @IsString()
   @IsOptional()
@@ -316,15 +330,6 @@ export class EnvironmentVariables {
   KAFKA_PRODUCER_MAX_IN_FLIGHT?: string = '1';
 
   /**
-   * acks value used by the NestJS producer: -1 (all in-sync replicas), 0, or 1.
-   * Only honored when idempotent producer is disabled; idempotent producer
-   * forces acks=-1 internally.
-   */
-  @IsString()
-  @IsOptional()
-  KAFKA_PRODUCER_ACKS?: string = '-1';
-
-  /**
    * Bounded DLQ retry cap. Once a dead-lettered row has been reset
    * `EVENT_OUTBOX_DLQ_MAX_RETRIES` times, it is excluded from the auto-retry
    * sweep and must be replayed manually (e.g. via the outbox admin API).
@@ -386,6 +391,13 @@ export class EnvironmentVariables {
   @IsOptional()
   GOOGLE_CLOUD_PROJECT?: string;
 
+  /**
+   * Path to the GCP service-account key file used by the Google auth libraries.
+   */
+  @IsString()
+  @IsOptional()
+  GOOGLE_APPLICATION_CREDENTIALS?: string;
+
   @IsString()
   @IsOptional()
   MM_DEFAULT_SPREAD_BPS?: string;
@@ -419,14 +431,6 @@ export class EnvironmentVariables {
   @IsOptional()
   REDIS_DB?: number = 0;
 
-  /**
-   * When true/1/yes: reload order book from DB on every match (reduces stale in-memory book if multiple workers run matching).
-   * Default off. Bull consumer uses concurrency 1 per job name; prefer a single matching worker in production.
-   */
-  @IsString()
-  @IsOptional()
-  MATCHING_BOOK_FULL_REFRESH?: string;
-
   // JWT Configuration
   @IsString()
   @IsNotEmpty()
@@ -447,6 +451,13 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   CORS_ORIGIN?: string = '*';
+
+  /**
+   * Mirror of CORS_ORIGIN kept for the WebSocket gateways.
+   */
+  @IsString()
+  @IsOptional()
+  CORS_ORIGINS?: string;
 
   @TransformBoolean()
   @IsBoolean()
@@ -797,6 +808,20 @@ export class EnvironmentVariables {
   @IsOptional()
   PAYOS_DEPOSIT_CURRENCY_SYMBOL?: string = 'USDT';
 
+  /**
+   * Minimum deposit amount accepted by the PayOS flow (in the deposit currency).
+   */
+  @IsString()
+  @IsOptional()
+  PAYOS_MIN_DEPOSIT_AMOUNT?: string;
+
+  /**
+   * Maximum deposit amount accepted by the PayOS flow (in the deposit currency).
+   */
+  @IsString()
+  @IsOptional()
+  PAYOS_MAX_DEPOSIT_AMOUNT?: string;
+
   @IsString()
   @IsOptional()
   PAYOS_FIAT_SYMBOL?: string = 'VND';
@@ -915,6 +940,8 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     'NODE_ENV',
     'PORT',
     'APP_NAME',
+    'HOST',
+    'APP_URL',
     'DB_HOST',
     'DB_PORT',
     'DB_USERNAME',
@@ -974,16 +1001,17 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     'REDIS_PORT',
     'REDIS_PASSWORD',
     'REDIS_DB',
-    'MATCHING_BOOK_FULL_REFRESH',
     'READ_MARKETS_FROM_PROJECTION',
     'READ_MODEL_ONCHAIN_DEPOSITS',
     'USE_SECRET_MANAGER',
     'GOOGLE_CLOUD_PROJECT',
+    'GOOGLE_APPLICATION_CREDENTIALS',
     'JWT_SECRET',
     'JWT_EXPIRATION',
     'JWT_REFRESH_SECRET',
     'JWT_REFRESH_EXPIRATION',
     'CORS_ORIGIN',
+    'CORS_ORIGINS',
     'CORS_CREDENTIALS',
     'LOG_ENABLED',
     'LOG_LEVEL',
@@ -1065,6 +1093,8 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     'PAYOS_RETURN_URL',
     'PAYOS_CANCEL_URL',
     'PAYOS_DEPOSIT_CURRENCY_SYMBOL',
+    'PAYOS_MIN_DEPOSIT_AMOUNT',
+    'PAYOS_MAX_DEPOSIT_AMOUNT',
     'PAYOS_FIAT_SYMBOL',
     'PAYOS_FIAT_TO_QUOTE_RATE',
     'PAYOS_FX_SPREAD_BPS',

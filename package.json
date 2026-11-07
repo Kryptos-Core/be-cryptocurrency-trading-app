@@ -40,23 +40,23 @@
     "treasury:health": "ts-node -r tsconfig-paths/register scripts/daily-treasury-health-check.ts",
     "treasury:daily": "npm run treasury:e2e && npm run treasury:health",
 
-    "docker:infra:up": "docker compose -f docker/docker-compose.infrastructure.development.yml --env-file docker/.env.fresh up -d",
-    "docker:infra:down": "docker compose -f docker/docker-compose.infrastructure.development.yml --env-file docker/.env.fresh down",
+    "docker:infra:up": "docker compose -f docker/docker-compose.infrastructure.development.yml --env-file docker/.env.fresh.dev up -d",
+    "docker:infra:down": "docker compose -f docker/docker-compose.infrastructure.development.yml --env-file docker/.env.fresh.dev down",
 
-    "docker:infra:staging:up": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh up -d",
-    "docker:infra:staging:down": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh down",
+    "docker:infra:staging:up": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging up -d",
+    "docker:infra:staging:down": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging down",
 
-    "docker:infra:staging:up:clickhouse": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh --profile clickhouse up -d",
-    "docker:infra:staging:up:kafka": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh --profile kafka up -d",
-    "docker:infra:staging:up:timescale": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh --profile timescale up -d",
-    "docker:infra:staging:up:all": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh --profile kafka --profile clickhouse --profile timescale up -d",
-    "docker:infra:staging:down:volumes": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh down --volumes",
+    "docker:infra:staging:up:clickhouse": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging --profile clickhouse up -d",
+    "docker:infra:staging:up:kafka": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging --profile kafka up -d",
+    "docker:infra:staging:up:timescale": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging --profile timescale up -d",
+    "docker:infra:staging:up:all": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging --profile kafka --profile clickhouse --profile timescale up -d",
+    "docker:infra:staging:down:volumes": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging down --volumes",
 
     "deploy:staging:full": "npm run deploy:staging:up && npm run deploy:staging:migrate",
-    "deploy:staging:up": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh up -d --build",
-    "deploy:staging:down": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh down",
-    "deploy:staging:migrate": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh exec app npm run db:migrate:staging",
-    "deploy:staging:seed": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh exec app npm run db:seed:staging"
+    "deploy:staging:up": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh.staging up -d --build",
+    "deploy:staging:down": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh.staging down",
+    "deploy:staging:migrate": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh.staging exec app npm run db:migrate:staging",
+    "deploy:staging:seed": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh.staging exec app npm run db:seed:staging"
   },
   "engines": {
     "node": ">=24.15.0"

@@ -46,7 +46,7 @@ import { WebSocketExceptionFilter } from './filters/websocket-exception.filter';
 @WebSocketGateway({
   namespace: 'trading',
   cors: {
-    origin: process.env.CORS_ORIGINS?.split(',') || ['http://localhost:3000'],
+    origin: process.env.CORS_ORIGIN?.split(',') || ['http://localhost:3000'],
     credentials: true,
   },
   transports: ['websocket', 'polling'],

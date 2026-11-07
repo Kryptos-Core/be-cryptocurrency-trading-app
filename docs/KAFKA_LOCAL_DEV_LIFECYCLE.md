@@ -236,19 +236,19 @@ Tổng hợp từ `docs/KAFKA_EVENT_BUS_SOURCE_OF_TRUTH_PLAN.md` (đã archive) 
 
 ```bash
 # Postgres + Redis (no profile)
-docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml up -d
+docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml up -d
 
 # Bật thêm Kafka (KRaft, single-broker combined mode)
-docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml --profile kafka up -d
+docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml --profile kafka up -d
 
 # Dừng sạch (SIGTERM — quan trọng để state nhất quán)
-docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml --profile kafka stop
+docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml --profile kafka stop
 
 # Start lại
-docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml --profile kafka start
+docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml --profile kafka start
 
 # Down (xóa container, GIỮ volume — state còn dùng lại được)
-docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml --profile kafka down
+docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml --profile kafka down
 ```
 
 Hoặc qua npm script (chỉ profile trống + kafka/clickhouse/timescale):
@@ -258,9 +258,9 @@ npm run docker:infra:up         # chỉ postgres + redis
 npm run docker:infra:down
 
 # Logs + kiểm tra sức khoẻ container
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.infrastructure.development.yml logs -f
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.infrastructure.development.yml ps
 ```
 
@@ -347,8 +347,8 @@ kafka:
     KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
     CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
     KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_EXTERNAL:PLAINTEXT'
-    KAFKA_LISTENERS: 'PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:${KAFKA_EXTERNAL_PORT:-29092},CONTROLLER://0.0.0.0:9093'
-    KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://${APP_HOSTNAME:-localhost}:${KAFKA_EXTERNAL_PORT:-29092}'
+    KAFKA_LISTENERS: 'PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:${COMPOSE_KAFKA_EXTERNAL_PORT},CONTROLLER://0.0.0.0:9093'
+    KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://${COMPOSE_APP_HOSTNAME}:${COMPOSE_KAFKA_EXTERNAL_PORT}'
     KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
     KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
     KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
@@ -359,7 +359,7 @@ kafka:
   volumes:
     - kryptos-core-dev-kafka-data:/var/lib/kafka/data
   ports:
-    - "${BIND_HOST:-127.0.0.1}:${KAFKA_EXTERNAL_PORT:-29092}:29092"
+    - "${COMPOSE_BIND_HOST}:${COMPOSE_KAFKA_EXTERNAL_PORT}:29092"
   healthcheck:
     test: ["CMD-SHELL", "/usr/bin/kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
     interval: 15s

@@ -39,7 +39,7 @@ const NOTIFICATIONS_ROOM = 'notifications';
 @WebSocketGateway({
   namespace: 'notifications',
   cors: {
-    origin: process.env.CORS_ORIGINS?.split(',') || ['http://localhost:3000'],
+    origin: process.env.CORS_ORIGIN?.split(',') || ['http://localhost:3000'],
     credentials: true,
   },
   transports: ['websocket', 'polling'],

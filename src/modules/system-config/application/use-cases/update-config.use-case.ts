@@ -72,7 +72,7 @@ export class UpdateConfigUseCase {
 
   private assertCanEditTestSignatureInProduction(): void {
     const nodeEnv = (process.env.NODE_ENV ?? '').toLowerCase();
-    if (nodeEnv !== 'production') return;
+    if (nodeEnv !== 'production' && nodeEnv !== 'staging') return;
     const allowUi = ['true', '1', 'yes', 'on'].includes(
       (process.env.ALLOW_UI_TEST_SIGNATURE ?? '').toLowerCase(),
     );

@@ -423,11 +423,12 @@ export function createAppConfig(env: EnvironmentVariables): AppConfig {
   const corsOrigin =
     env.CORS_ORIGIN === '*' ? '*' : env.CORS_ORIGIN?.split(',').map((o) => o.trim()) || '*';
 
-  // Build app URL
-  const appUrl =
-    env.NODE_ENV === Environment.Production
-      ? `https://api.example.com`
-      : `http://localhost:${env.PORT || 3000}`;
+  // Build app URL — production-like runtimes (production, staging) use APP_URL.
+  const isProductionLike =
+    env.NODE_ENV === Environment.Production || env.NODE_ENV === Environment.Staging;
+  const appUrl = isProductionLike
+    ? env.APP_URL?.trim() || `https://api.example.com`
+    : env.APP_URL?.trim() || `http://localhost:${env.PORT || 3000}`;
 
   return builder
     .setApp(

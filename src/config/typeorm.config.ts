@@ -145,9 +145,12 @@ const ALL_ENTITIES = [
 
 export const getTypeOrmConfig = (configService: ConfigService): TypeOrmModuleOptions => {
   const nodeEnv = configService.get<string>('NODE_ENV') ?? 'development';
-  const isProduction = nodeEnv === 'production';
+  // Production-like runtimes (production, staging) get the strict behaviour:
+  // no auto-migration, no SQL debug logging.
+  const isProductionLike = ['production', 'staging'].includes(nodeEnv);
+  const migrationsRun = !isProductionLike;
   const debugSqlFlag = (configService.get<string>('TYPEORM_DEBUG_SQL') ?? '').trim().toLowerCase();
-  const debugSql = !isProduction && ['true', '1', 'yes', 'on'].includes(debugSqlFlag);
+  const debugSql = !isProductionLike && ['true', '1', 'yes', 'on'].includes(debugSqlFlag);
 
   const host = configService.get<string>('CORE_DB_HOST') ?? configService.get<string>('DB_HOST');
   const port =
@@ -168,7 +171,7 @@ export const getTypeOrmConfig = (configService: ConfigService): TypeOrmModuleOpt
     database,
     entities: ALL_ENTITIES,
     migrations: ALL_MIGRATIONS,
-    migrationsRun: configService.get<string>('NODE_ENV') !== 'production',
+    migrationsRun,
     synchronize: false,
     logging: debugSql ? (['query', 'error'] as LogLevel[]) : false,
     extra: {

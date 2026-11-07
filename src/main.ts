@@ -139,8 +139,8 @@ async function bootstrap() {
     new ResponseInterceptor(),
   );
 
-  // Setup Swagger Documentation
-  if (process.env.NODE_ENV !== 'production') {
+  // Setup Swagger Documentation — disabled in production-like runtimes.
+  if (!['production', 'staging'].includes(process.env.NODE_ENV ?? '')) {
     setupSwagger(app);
     logger.log('📚 Swagger documentation available at http://localhost:3000/api/docs');
   }

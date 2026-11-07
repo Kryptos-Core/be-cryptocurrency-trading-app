@@ -288,7 +288,7 @@ chmod 600 .env.development
 Compose files + Dockerfile đã có sẵn trong repo (đã đơn giản hóa theo KISS):
 
 - `Dockerfile.development` — local dev (multi-stage lite, `NODE_ENV=development`)
-- `Dockerfile.staging` — staging (multi-stage production, `NODE_ENV=production` qua compose)
+- `Dockerfile.staging` — staging (multi-stage production, `NODE_ENV=production` qua `COMPOSE_APP_RUNTIME_ENV` trong `docker/.env.fresh.staging`)
 - `docker/docker-compose.development.yml` (+ `docker/docker-compose.infrastructure.development.yml`)
 - `docker/docker-compose.staging.yml` (+ `docker/docker-compose.infrastructure.staging.yml`)
 
@@ -304,25 +304,25 @@ Xem **[docs/DOCKER_SETUP.md#staging-vps-cloud](DOCKER_SETUP.md#staging-vps-cloud
 cd /opt/kryptos-core/be-cryptocurrency-trading-app
 
 # 1. Pull images + boot infrastructure
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml \
   --profile kafka --profile clickhouse --profile timescale \
   up -d
 
 # 2. Verify
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml ps
 
 # 3. Build + start app
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml up -d --build
 
 # 4. Migration (lần đầu — staging dùng NODE_ENV=production nên KHÔNG auto-migrate)
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
 
 # 5. Verify env khớp schema
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml exec app npm run audit:config
 
 # 6. Verify health
@@ -467,7 +467,7 @@ sudo fail2ban-client status sshd
 
 ```bash
 cd /opt/kryptos-core/be-cryptocurrency-trading-app
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml \
   restart app
 ```
@@ -476,7 +476,7 @@ sudo docker compose --env-file docker/.env.fresh \
 
 ```bash
 cd /opt/kryptos-core/be-cryptocurrency-trading-app
-sudo docker compose --env-file docker/.env.fresh \
+sudo docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.infrastructure.development.yml \
   -f docker/docker-compose.development.yml \
   down

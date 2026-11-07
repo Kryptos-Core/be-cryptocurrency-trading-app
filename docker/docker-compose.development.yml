@@ -1,9 +1,18 @@
 # App service cho development. Include infrastructure (postgres + redis always,
 # kafka/clickhouse/timescale qua --profile).
 #
-# Env: .env.fresh (REQUIRED, no .env fallback).
-# NODE_ENV=development: bật Swagger UI (/api/docs) + auto-migration khi boot.
+# Env: .env.fresh.dev (REQUIRED, no .env fallback).
+# Profile selection: COMPOSE_PROFILE_ENV trong .env.fresh.dev
+# (KHÔNG dùng NODE_ENV — shell env có precedence cao hơn --env-file).
+# Runtime mode: COMPOSE_APP_RUNTIME_ENV=development (bật Swagger UI /api/docs +
+# auto-migration khi boot).
 #
+# Mọi biến interpolate đều có prefix COMPOSE_: biến shell (host env) của
+# Docker Compose có precedence CAO HƠN --env-file, nên nếu không prefix thì một
+# biến "stray" trong shell sẽ silently override giá trị trong env file.
+# Tên biến BÊN TRONG container vẫn giữ nguyên (NODE_ENV, PORT, CORE_DB_HOST...)
+# vì app đọc đúng tên đó qua `env_file:`.
+
 # Xem docs/DOCKER_SETUP.md để biết chi tiết + smoke test commands.
 
 # Phải khớp `name:` trong docker-compose.infrastructure.development.yml, nếu
@@ -23,16 +32,23 @@ services:
     image: kryptos-core-backend:dev
     restart: unless-stopped
     env_file:
-      - .env.fresh
+      # COMPOSE_PROFILE_ENV do --env-file cung cap (.env.fresh.dev). KHONG
+      # hardcode filename o day — dev va staging dung file env khac nhau.
+      # Dung ten bien rieng (khong phai NODE_ENV) de bien shell env khong the
+      # lam sai profile.
+      - ${COMPOSE_PROFILE_ENV}
     environment:
-      # Force dev mode regardless of what's in .env.fresh.
-      NODE_ENV: development
-      PORT: "3000"
-      CORE_DB_HOST: postgres
-      REDIS_HOST: redis
-      MARKET_TS_HOST: timescaledb
+      # Runtime mode luon lay tu env file qua COMPOSE_APP_RUNTIME_ENV — KHONG
+      # interpolate NODE_ENV tu shell (shell env co precedence cao hon --env-file
+      # va se lam sai). Ten bien trong container van la NODE_ENV.
+      # development: bat Swagger UI (/api/docs) + auto-migration khi boot.
+      NODE_ENV: "${COMPOSE_APP_RUNTIME_ENV}"
+      PORT: "${COMPOSE_PORT}"
+      CORE_DB_HOST: "${COMPOSE_CORE_DB_HOST}"
+      REDIS_HOST: "${COMPOSE_REDIS_HOST}"
+      MARKET_TS_HOST: "${COMPOSE_MARKET_TS_HOST}"
     ports:
-      - "127.0.0.1:8081:3000"
+      - "127.0.0.1:${COMPOSE_APP_HOST_PORT}:${COMPOSE_PORT}"
     volumes:
       # Xem docker/scripts/ensure-firebase-perms.sh nếu app fail với EACCES.
       - ../firebase-service-account.json:/app/firebase-service-account.json:ro

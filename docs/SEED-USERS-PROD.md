@@ -534,7 +534,7 @@ docker exec -it kryptos-core-db-1 psql -U kryptos_user -d kryptos_core_platform 
 
 ```bash
 # Build lại image với seed scripts (staging compose)
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml up -d --build app
 ```
 

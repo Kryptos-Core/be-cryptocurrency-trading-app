@@ -37,6 +37,7 @@ export class GetRuntimeSettingsQuery {
    */
   async execute(category?: ConfigCategory): Promise<RuntimeSettingView[]> {
     const nodeEnv = (process.env.NODE_ENV ?? '').toLowerCase();
+    const isProductionLike = nodeEnv === 'production' || nodeEnv === 'staging';
     const allowUiTestSig = ['true', '1', 'yes', 'on'].includes(
       (process.env.ALLOW_UI_TEST_SIGNATURE ?? '').toLowerCase(),
     );
@@ -55,7 +56,7 @@ export class GetRuntimeSettingsQuery {
       const effectiveValue = row?.value ?? envFallback;
       const testSigLocked =
         seed.key === 'BLOCKCHAIN_ALLOW_TEST_SIGNATURE' &&
-        nodeEnv === 'production' &&
+        isProductionLike &&
         !allowUiTestSig;
       return {
         key: seed.key,

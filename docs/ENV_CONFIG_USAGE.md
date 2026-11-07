@@ -28,7 +28,8 @@ Backend sử dụng:
 cp .env.development.example .env.development
 # staging: cp .env.staging.example .env.staging
 # production: file `.env.prod` (không có file .example sẵn — copy từ .env.staging.example rồi điền)
-# Docker (mọi compose file): cp docker/.env.fresh.example docker/.env.fresh
+# Docker dev: cp docker/.env.fresh.dev.example docker/.env.fresh.dev
+# Docker staging: cp docker/.env.fresh.staging.example docker/.env.fresh.staging
 ```
 
 Sau đó điền thông tin và chạy ứng dụng (đảm bảo `NODE_ENV` khớp file, hoặc dùng script npm đã set sẵn).

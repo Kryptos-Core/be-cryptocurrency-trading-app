@@ -1,6 +1,6 @@
 # Tài liệu — be-cryptocurrency-trading-app
 
-> Last reviewed: 2026-11-07 — verified against `package.json`, `docker/.env.fresh.example`, `.env.development.example`, `src/modules/`, `src/migrations/`, `src/common/`, `docker/docker-compose.infrastructure.development.yml`, `docker/docker-compose.infrastructure.staging.yml`, `docker/docker-compose.development.yml`, `docker/docker-compose.staging.yml`.
+> Last reviewed: 2026-11-07 — verified against `package.json`, `docker/.env.fresh.dev.example`, `docker/.env.fresh.staging.example`, `.env.development.example`, `src/modules/`, `src/migrations/`, `src/common/`, `docker/docker-compose.infrastructure.development.yml`, `docker/docker-compose.infrastructure.staging.yml`, `docker/docker-compose.development.yml`, `docker/docker-compose.staging.yml`.
 >
 > Phạm vi: repo NestJS backend (`be-cryptocurrency-trading-app`). Team BE dùng repo này làm workspace độc lập (xem `.claude/AGENTS.md`); FE Flutter (`fe-cryptocurrency-trading-app`) là repo riêng.
 
@@ -34,7 +34,7 @@
 
 | File | Mục đích |
 |------|---------|
-| [`docs/ENV.md`](ENV.md) | **Bảng biến môi trường đầy đủ** — nguồn: `docker/.env.fresh.example` + `.env.development.example`. Phân loại bắt buộc/tùy chọn + giá trị hợp lệ. |
+| [`docs/ENV.md`](ENV.md) | **Bảng biến môi trường đầy đủ** — nguồn: `docker/.env.fresh.dev.example` + `docker/.env.fresh.staging.example` + `.env.development.example`. Phân loại bắt buộc/tùy chọn + giá trị hợp lệ. |
 | [`docs/ENV_CONFIG_USAGE.md`](ENV_CONFIG_USAGE.md) | Chi tiết cách dùng từng nhóm env var (CORE_DB, MARKET_TS, EVENT_OUTBOX, KAFKA, matching, exchange, on-chain, encryption, SMTP, Firebase, VILAO AI, safety flags). |
 | [`docs/KAFKA_LOCAL_DEV_LIFECYCLE.md`](KAFKA_LOCAL_DEV_LIFECYCLE.md) | Logic Kafka hiện tại (KRaft + producer idempotent + bounded DLQ retry), timeline thay đổi từ lần đầu implement đến 2026-09-07, vì sao tắt/bật Docker trước đây làm Kafka không recover và giờ chạy bình thường, runbook cleanup / stop / start / bật driver. |
 | [`docs/kafka-kraft.md`](kafka-kraft.md) | Cấu hình KRaft combined mode (KIP-500), verification, recovery, rollback sang ZK, idempotent producer + bounded DLQ retry (mục §9). |

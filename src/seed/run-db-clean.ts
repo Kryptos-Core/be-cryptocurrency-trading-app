@@ -17,9 +17,12 @@ import {
 loadEnvFilesForCli();
 
 async function run() {
-  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DB_CLEAN !== 'true') {
+  // Production-like runtimes (production, staging) are guarded against accidental wipes.
+  const nodeEnv = (process.env.NODE_ENV ?? '').toLowerCase();
+  const isProductionLike = nodeEnv === 'production' || nodeEnv === 'staging';
+  if (isProductionLike && process.env.ALLOW_DB_CLEAN !== 'true') {
     console.error(
-      'Refusing to clean DB: NODE_ENV=production. Set ALLOW_DB_CLEAN=true if you really intend to wipe this database.',
+      `Refusing to clean DB: NODE_ENV=${nodeEnv}. Set ALLOW_DB_CLEAN=true if you really intend to wipe this database.`,
     );
     process.exit(1);
   }

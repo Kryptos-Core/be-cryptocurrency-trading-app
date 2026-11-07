@@ -33,7 +33,7 @@ const AUTH_TIMEOUT_MS = 10_000;
 @WebSocketGateway({
   namespace: 'ai-assistant',
   cors: {
-    origin: process.env.CORS_ORIGINS?.split(',') || ['http://localhost:3000'],
+    origin: process.env.CORS_ORIGIN?.split(',') || ['http://localhost:3000'],
     credentials: true,
   },
   transports: ['websocket', 'polling'],

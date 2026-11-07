@@ -2,8 +2,9 @@
 
 > **Last reviewed: 2026-11-07**
 >
-> Hướng dẫn 1 trang để operator generate + paste secrets vào `.env.development`
-> hoặc `docker/.env.fresh`). Sau incident leak 2026-09-07, **KHÔNG BAO GIỜ** commit file
+> Hướng dẫn 1 trang để operator generate + paste secrets vào `.env.development`,
+> `.env.staging`, `docker/.env.fresh.dev` hoặc `docker/.env.fresh.staging`).
+> Sau incident leak 2026-09-07, **KHÔNG BAO GIỜ** commit file
 > env có giá trị thật vào git — tất cả file `*.env.*` đã có trong `.gitignore`.
 
 ## 1. Generate tất cả secrets trong 1 lệnh
@@ -64,7 +65,22 @@ cd /opt/kryptos-core/be-cryptocurrency-trading-app
 cp .env.staging.example .env.staging
 chmod 600 .env.staging
 nano .env.staging
+
+# Docker (compose) — file env RIÊNG, KHÔNG dùng .env.development/.env.staging
+cp docker/.env.fresh.dev.example docker/.env.fresh.dev       # dev
+cp docker/.env.fresh.staging.example docker/.env.fresh.staging  # staging
+chmod 600 docker/.env.fresh.dev docker/.env.fresh.staging
+nano docker/.env.fresh.dev      # paste secrets
 ```
+
+> **Docker env file có HAI lớp biến.** Ngoài tên gốc mà app đọc (vd. `CORE_DB_PASSWORD`,
+> `REDIS_PASSWORD`), file `docker/.env.fresh.*` còn có bản `COMPOSE_*` (vd.
+> `COMPOSE_CORE_DB_PASSWORD`, `COMPOSE_REDIS_PASSWORD`) — compose interpolate từ bản này.
+> **Hai bản phải có CÙNG giá trị.** Bản `COMPOSE_*` tồn tại vì shell env của host có
+> precedence cao hơn `--env-file`; nếu không prefix, một biến "stray" trong shell sẽ âm
+> thầm ghi đè secret của bạn. Tên biến bên trong container **không đổi** — app vẫn đọc
+> `CORE_DB_PASSWORD` / `REDIS_PASSWORD` qua `env_file:`. Bảng mapping đầy đủ:
+> [ENV.md](ENV.md).
 
 ## 5. Verify env khớp schema
 
@@ -82,10 +98,10 @@ file env mà KHÔNG có trong class, `ConfigService.get()` sẽ trả về `unde
 
 ```bash
 # Dev: khởi động Docker stack
-docker compose --env-file docker/.env.fresh -f docker/docker-compose.development.yml up -d --build
+docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.development.yml up -d --build
 
 # Staging: sau khi `docker compose up -d --build`
-docker compose --env-file docker/.env.fresh -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
+docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
 ```
 
 ## 7. Quy trình rotate

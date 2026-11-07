@@ -1,6 +1,6 @@
 # Kryptos Core — Backend API
 
-> Last reviewed: 2026-11-07 — verified against `package.json`, `docker/.env.fresh.example`, `.env.development.example`, `src/modules/`, `docker/docker-compose.*.yml`.
+> Last reviewed: 2026-11-07 — verified against `package.json`, `docker/.env.fresh.dev.example`, `docker/.env.fresh.staging.example`, `.env.development.example`, `src/modules/`, `docker/docker-compose.*.yml`.
 
 API backend cho nền tảng giao dịch tiền mã hóa (**NestJS 11**). Base path: `/api/v1`.
 
@@ -28,19 +28,21 @@ Xem chi tiết tại **[docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md)** — quick 
 
 ```bash
 # Dev local
-cp docker/.env.fresh.example docker/.env.fresh
+cp docker/.env.fresh.dev.example docker/.env.fresh.dev
+# Staging (VPS riêng): cp docker/.env.fresh.staging.example docker/.env.fresh.staging
 # Paste secrets theo docs/SECRETS_QUICKSTART.md
 npm run docker:infra:up          # PostgreSQL + Redis
 npm run deploy:staging:up        # (staging) full stack + build
 
 # Dev local — chạy app ở host (không Docker), app listen ở port 3000
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.infrastructure.development.yml up -d
 npm install && npm run db:migrate && npm run db:seed:development && npm run dev
 ```
 
 Mọi file Docker nằm trong thư mục `docker/` (compose + Dockerfile + scripts), và
-dùng chung một file env: `docker/.env.fresh`. KHÔNG dùng `.env` chung. KISS +
+mỗi profile có file env riêng: `docker/.env.fresh.dev` (dev) và
+`docker/.env.fresh.staging` (staging). KHÔNG dùng `.env` chung. KISS +
 zero-trust security baseline áp dụng cho MỌI container.
 
 > **Port:** app chạy trong Docker ở host port `8081` (dev) / `8083` (staging).
@@ -52,11 +54,26 @@ Có hai lớp env:
 
 | File | Dùng khi nào |
 |------|--------------|
-| `docker/.env.fresh` | **Docker compose** — file env DUY NHẤT mà mọi compose file đọc. Copy từ `docker/.env.fresh.example`. |
+| `docker/.env.fresh.dev` | **Docker compose dev** (`docker-compose.development.yml` + `docker-compose.infrastructure.development.yml`). Copy từ `docker/.env.fresh.dev.example`. |
+| `docker/.env.fresh.staging` | **Docker compose staging** (`docker-compose.staging.yml` + `docker-compose.infrastructure.staging.yml`). Copy từ `docker/.env.fresh.staging.example`. |
 | `.env.development` | Chạy app **trực tiếp ở host** (`npm run dev`). Copy từ `.env.development.example`. |
+| `.env.staging` | Chạy app **trực tiếp ở host** với `NODE_ENV=staging` (PM2 trên VPS). Copy từ `.env.staging.example`. |
 
 **Không commit file chứa secret.** Generate secrets theo **[docs/SECRETS_QUICKSTART.md](docs/SECRETS_QUICKSTART.md)**.
 Danh sách đầy đủ biến env: **[docs/ENV.md](docs/ENV.md)**.
+
+> **Docker — profile selector vs runtime mode:** trong `docker/.env.fresh.*`,
+> `COMPOSE_PROFILE_ENV` chọn file env cho compose, còn `COMPOSE_APP_RUNTIME_ENV`
+> (`development` / `production`) set runtime mode của container. Compose **không**
+> interpolate `NODE_ENV` từ shell (shell env có precedence cao hơn `--env-file` → dễ làm
+> sai profile). Chi tiết: **[docs/ENV.md](docs/ENV.md)**.
+>
+> **Mọi biến compose interpolate đều có prefix `COMPOSE_`** (vd. `${COMPOSE_PORT}`,
+> `${COMPOSE_CORE_DB_HOST}`) — vì shell env của host có precedence cao hơn `--env-file`,
+> nên một biến "stray" trong shell sẽ âm thầm ghi đè giá trị trong env file. **Tên biến
+> bên trong container không đổi** (`PORT`, `NODE_ENV`, `CORE_DB_HOST`, …) vì app đọc
+> đúng tên đó qua `env_file:`. Bảng mapping đầy đủ 28 biến:
+> **[docs/ENV.md](docs/ENV.md)**.
 
 ### 3. Cài đặt, migration, seed, chạy
 

@@ -6,8 +6,8 @@ import { WalletEncryptionService } from '@/common/services';
 import { WorkerPoolModule } from '@/common/worker-pool/worker-pool.module';
 import { RedisModule } from '@/modules/redis/redis.module';
 
-/** Resolve the crypto-account worker path for both dev (webpack/nest watch) and production (compiled JS). */
-const isDev = process.env.NODE_ENV !== 'production';
+/** Resolve the crypto-account worker path for both dev (webpack/nest watch) and production-like (compiled JS). */
+const isDev = !['production', 'staging'].includes((process.env.NODE_ENV ?? '').toLowerCase());
 const cryptoWorkerFile = isDev
   ? path.resolve(process.cwd(), 'src', 'modules', 'treasury', 'workers', 'crypto-account.worker.ts')
   : path.resolve(process.cwd(), 'dist', 'modules', 'treasury', 'workers', 'crypto-account.worker.js');

@@ -5,9 +5,9 @@
 #   echo "$COMPOSE_FILE $ENV_FILE"
 #
 # Pairing rules (mandatory):
-#   development  -> docker/docker-compose.development.yml        + docker/.env.fresh
+#   development  -> docker/docker-compose.development.yml        + docker/.env.fresh.dev
 #                   (includes docker/docker-compose.infrastructure.development.yml)
-#   staging      -> docker/docker-compose.staging.yml            + docker/.env.fresh
+#   staging      -> docker/docker-compose.staging.yml            + docker/.env.fresh.staging
 #                   (uses docker/docker-compose.infrastructure.staging.yml)
 #
 # Production is NOT supported yet (no docker/docker-compose.prod.yml).
@@ -31,12 +31,12 @@ case "${ENV_NAME}" in
     development|dev)
         COMPOSE_FILE="${DOCKER_DIR}/docker-compose.development.yml"
         INFRA_FILE="${DOCKER_DIR}/docker-compose.infrastructure.development.yml"
-        ENV_FILE="${DOCKER_DIR}/.env.fresh"
+        ENV_FILE="${DOCKER_DIR}/.env.fresh.dev"
         ;;
     staging|stg)
         COMPOSE_FILE="${DOCKER_DIR}/docker-compose.staging.yml"
         INFRA_FILE="${DOCKER_DIR}/docker-compose.infrastructure.staging.yml"
-        ENV_FILE="${DOCKER_DIR}/.env.fresh"
+        ENV_FILE="${DOCKER_DIR}/.env.fresh.staging"
         ;;
     production|prod)
         echo "ERROR: production chưa được hỗ trợ (thiếu docker/docker-compose.prod.yml)." >&2
@@ -56,14 +56,14 @@ if [[ ! -f "${COMPOSE_FILE}" ]]; then
 fi
 if [[ ! -f "${ENV_FILE}" ]]; then
     echo "ERROR: env file not found: ${ENV_FILE}" >&2
-    echo "Each compose file must pair with its own .env file (.env.fresh)." >&2
+    echo "Each compose file must pair with its own .env file (.env.fresh.dev / .env.fresh.staging)." >&2
     exit 1
 fi
 
 # Refuse to silently fall back to .env
 if [[ -f "${REPO_ROOT}/.env" ]]; then
     echo "ERROR: bare .env file detected at ${REPO_ROOT}/.env." >&2
-    echo "This project forbids a generic .env. Docker compose must use docker/.env.fresh." >&2
+    echo "This project forbids a generic .env. Docker compose must use docker/.env.fresh.dev hoặc docker/.env.fresh.staging." >&2
     exit 1
 fi
 

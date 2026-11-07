@@ -1,12 +1,12 @@
 # ============================================================
 # Development infrastructure (Postgres + Redis always; Kafka / ClickHouse /
-# Timescale qua --profile). Paired with .env.fresh (mandatory — no .env fallback).
+# Timescale qua --profile). Paired with .env.fresh.dev (mandatory — no .env fallback).
 #
 # Usage:
-#   docker compose --env-file .env.fresh -f docker-compose.infrastructure.development.yml up -d
-#   docker compose --env-file .env.fresh -f docker-compose.infrastructure.development.yml --profile kafka up -d
-#   docker compose --env-file .env.fresh -f docker-compose.infrastructure.development.yml --profile clickhouse up -d
-#   docker compose --env-file .env.fresh -f docker-compose.infrastructure.development.yml --profile timescale up -d
+#   docker compose --env-file .env.fresh.dev -f docker-compose.infrastructure.development.yml up -d
+#   docker compose --env-file .env.fresh.dev -f docker-compose.infrastructure.development.yml --profile kafka up -d
+#   docker compose --env-file .env.fresh.dev -f docker-compose.infrastructure.development.yml --profile clickhouse up -d
+#   docker compose --env-file .env.fresh.dev -f docker-compose.infrastructure.development.yml --profile timescale up -d
 #
 # Xem docs/DOCKER_SETUP.md để biết chi tiết + lý do từng config.
 # ============================================================
@@ -20,17 +20,17 @@ services:
     restart: unless-stopped
     networks: [kryptos-core-network]
     environment:
-      POSTGRES_USER: ${CORE_DB_USERNAME:?required}
-      POSTGRES_PASSWORD: ${CORE_DB_PASSWORD:?required}
-      POSTGRES_DB: ${CORE_DB_NAME:?required}
+      POSTGRES_USER: ${COMPOSE_CORE_DB_USERNAME:?required}
+      POSTGRES_PASSWORD: ${COMPOSE_CORE_DB_PASSWORD:?required}
+      POSTGRES_DB: ${COMPOSE_CORE_DB_NAME:?required}
       TZ: UTC
     ports:
-      - "127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432"
+      - "127.0.0.1:${COMPOSE_POSTGRES_HOST_PORT}:5432"
     volumes:
       - kryptos-core-dev-postgres-data:/var/lib/postgresql/data
       - ../scripts/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${CORE_DB_USERNAME} -d ${CORE_DB_NAME}"]
+      test: ["CMD-SHELL", "pg_isready -U ${COMPOSE_CORE_DB_USERNAME} -d ${COMPOSE_CORE_DB_NAME}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -47,17 +47,24 @@ services:
     container_name: kryptos-core-dev-redis
     restart: unless-stopped
     networks: [kryptos-core-network]
+    # NOTE: escape `$$` de compose KHONG interpolate — bien $REDIS_PASSWORD
+    # duoc container shell (redis-server) resolve runtime, tu env cua container
+    # (khong phai tu shell host). Compose doc shell host co precedence cao hon
+    # --env-file nen dung `$$` la bat buoc.
     command: >-
-      sh -c 'if [ -z "$REDIS_PASSWORD" ]; then redis-server --appendonly yes; else redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"; fi'
+      sh -c 'if [ -z "$$REDIS_PASSWORD" ]; then redis-server --appendonly yes; else redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"; fi'
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_PASSWORD: ${COMPOSE_REDIS_PASSWORD}
       TZ: UTC
     ports:
-      - "127.0.0.1:${REDIS_HOST_PORT:-16379}:6379"
+      - "127.0.0.1:${COMPOSE_REDIS_HOST_PORT}:6379"
     volumes:
       - kryptos-core-dev-redis-data:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli ${REDIS_PASSWORD:+-a $REDIS_PASSWORD} ping"]
+      # NOTE: dung ${COMPOSE_REDIS_PASSWORD} (prefix) de compose khong resolve
+      # tu shell host — bien shell co precedence cao hon --env-file. Gia tri
+      # truyen vao container van la REDIS_PASSWORD (app/service doc dung ten).
+      test: ["CMD-SHELL", "redis-cli -a '${COMPOSE_REDIS_PASSWORD}' ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -84,8 +91,8 @@ services:
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_EXTERNAL:PLAINTEXT
-      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:${KAFKA_EXTERNAL_PORT:-29092},CONTROLLER://0.0.0.0:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://${APP_HOSTNAME:-localhost}:${KAFKA_EXTERNAL_PORT:-29092}
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:${COMPOSE_KAFKA_EXTERNAL_PORT},CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://${COMPOSE_APP_HOSTNAME}:${COMPOSE_KAFKA_EXTERNAL_PORT}
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
@@ -97,7 +104,7 @@ services:
     volumes:
       - kryptos-core-dev-kafka-data:/var/lib/kafka/data
     ports:
-      - "${BIND_HOST:-127.0.0.1}:${KAFKA_EXTERNAL_PORT:-29092}:29092"
+      - "${COMPOSE_BIND_HOST}:${COMPOSE_KAFKA_EXTERNAL_PORT}:29092"
     healthcheck:
       test: ["CMD-SHELL", "/usr/bin/kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
       interval: 15s
@@ -120,14 +127,14 @@ services:
     networks: [kryptos-core-network]
     profiles: [clickhouse]
     environment:
-      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-default}
-      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      CLICKHOUSE_DB: ${COMPOSE_CLICKHOUSE_DB}
+      CLICKHOUSE_USER: ${COMPOSE_CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${COMPOSE_CLICKHOUSE_PASSWORD}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
       TZ: UTC
     ports:
-      - "${BIND_HOST:-127.0.0.1}:${CLICKHOUSE_PORT:-8123}:8123"
-      - "${BIND_HOST:-127.0.0.1}:${CLICKHOUSE_TCP_PORT:-9000}:9000"
+      - "${COMPOSE_BIND_HOST}:${COMPOSE_CLICKHOUSE_PORT}:8123"
+      - "${COMPOSE_BIND_HOST}:${COMPOSE_CLICKHOUSE_TCP_PORT}:9000"
     volumes:
       - kryptos-core-dev-clickhouse-data:/var/lib/clickhouse
       - ./scripts/clickhouse-init.sql:/docker-entrypoint-initdb.d/clickhouse-init.sql:ro
@@ -153,19 +160,19 @@ services:
     networks: [kryptos-core-network]
     profiles: [timescale]
     environment:
-      POSTGRES_USER: ${MARKET_TS_USERNAME:?required}
-      POSTGRES_PASSWORD: ${MARKET_TS_PASSWORD:?required}
-      POSTGRES_DB: ${MARKET_TS_DB:?required}
+      POSTGRES_USER: ${COMPOSE_MARKET_TS_USERNAME:?required}
+      POSTGRES_PASSWORD: ${COMPOSE_MARKET_TS_PASSWORD:?required}
+      POSTGRES_DB: ${COMPOSE_MARKET_TS_DB:?required}
       TIMESCALEDB_TELEMETRY: 'off'
       TS_TUNE_MEMORY: 512MB
       TS_TUNE_MAX_CONNS: 100
       TZ: UTC
     ports:
-      - "${BIND_HOST:-127.0.0.1}:${MARKET_TS_HOST_PORT:-5433}:5432"
+      - "${COMPOSE_BIND_HOST}:${COMPOSE_MARKET_TS_HOST_PORT}:5432"
     volumes:
       - kryptos-core-dev-timescaledb-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${MARKET_TS_USERNAME} -d ${MARKET_TS_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${COMPOSE_MARKET_TS_USERNAME} -d ${COMPOSE_MARKET_TS_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5

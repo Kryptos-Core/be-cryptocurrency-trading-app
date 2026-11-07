@@ -10,17 +10,39 @@
 1. **Mỗi môi trường có 1 cặp file:** compose + env. KHÔNG dùng `.env` chung.
    | Environment | Compose file | Env file |
    |-------------|--------------|----------|
-   | Development | `docker/docker-compose.development.yml` (+ `docker/docker-compose.infrastructure.development.yml`) | `docker/.env.fresh` |
-   | Staging | `docker/docker-compose.staging.yml` (+ `docker/docker-compose.infrastructure.staging.yml`) | `docker/.env.fresh` |
+| Development | `docker/docker-compose.development.yml` (+ `docker/docker-compose.infrastructure.development.yml`) | `docker/.env.fresh.dev` |
+| Staging | `docker/docker-compose.staging.yml` (+ `docker/docker-compose.infrastructure.staging.yml`) | `docker/.env.fresh.staging` |
    | Production | _chưa hỗ trợ — chưa có khách hàng thật_ | — |
 
 2. **KHÔNG bake secrets vào image.** Tất cả qua `env_file:` hoặc GCP Secret Manager
    (xem [SECRETS_QUICKSTART.md](SECRETS_QUICKSTART.md)). Image chỉ chứa code.
 
-3. **Containers listen nội bộ network.** Muốn truy cập từ host → expose qua
+3. **Profile selector ≠ runtime mode.** `COMPOSE_PROFILE_ENV` trong `docker/.env.fresh.*`
+   chọn file env cho compose; `COMPOSE_APP_RUNTIME_ENV` (`development` / `production`) set
+   runtime mode của container. Compose **không** interpolate `NODE_ENV` từ shell — shell env có
+   precedence cao hơn `--env-file`, nên một biến `NODE_ENV` stray sẽ làm staging chạy
+   sai runtime mode (bật Swagger + auto-migration).
+
+4. **Mọi biến compose interpolate đều có prefix `COMPOSE_`.** Docker Compose resolve
+   `${VAR}` theo thứ tự **shell environment (host) > `--env-file`** — nên nếu interpolate
+   `${PORT}` / `${CORE_DB_HOST}` / … thì một biến "stray" trong shell (CI runner,
+   `cross-env` leakage, shell profile cũ) sẽ **silently override** giá trị trong env file.
+   Prefix `COMPOSE_` loại bỏ hoàn toàn khả năng này.
+
+   - `docker/.env.fresh.*` giữ **hai lớp biến**: `COMPOSE_*` (chỉ compose dùng để
+     interpolate) và tên gốc (`PORT`, `CORE_DB_HOST`, `REDIS_HOST`, `NODE_ENV`, … —
+     app đọc trong container qua `env_file:`).
+   - **Tên biến bên trong container KHÔNG đổi**: compose chỉ đổi phía interpolation
+     (`PORT: "${COMPOSE_PORT}"` → container vẫn nhận `PORT`).
+   - Khi viết compose mới và cần biến do **container shell** tự resolve (ví dụ
+     `$REDIS_PASSWORD` trong `command:`), dùng `$$VAR` để escape — compose sẽ không
+     interpolate, biến được resolve runtime từ env của container.
+   - Danh sách đầy đủ 28 biến: [ENV.md → "Vì sao mọi biến interpolate của compose đều có prefix `COMPOSE_`"](ENV.md).
+
+5. **Containers listen nội bộ network.** Muốn truy cập từ host → expose qua
    `127.0.0.1:HOST_PORT:CONTAINER_PORT` (dev) hoặc reverse proxy (staging).
 
-4. **Mọi container** đều có:
+6. **Mọi container** đều có:
    - `security_opt: [no-new-privileges:true]`
    - `cap_drop: [ALL]` + `cap_add: [CHOWN, SETUID, SETGID]` (+ `DAC_OVERRIDE` cho Postgres/Redis)
    - `healthcheck` (cho `depends_on: condition: service_healthy`)
@@ -38,7 +60,7 @@
 cd be-cryptocurrency-trading-app
 
 # 2. Copy env + paste secrets
-cp docker/.env.fresh.example docker/.env.fresh
+cp docker/.env.fresh.dev.example docker/.env.fresh.dev
 # Xem docs/SECRETS_QUICKSTART.md để generate secrets
 
 # 3. Chuẩn bị Firebase service account (chmod 644 để nestjs user trong container đọc được)
@@ -49,7 +71,7 @@ cp docker/.env.fresh.example docker/.env.fresh
 ### Bật infrastructure (Postgres + Redis only)
 
 ```bash
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.infrastructure.development.yml up -d
 ```
 
@@ -57,19 +79,19 @@ docker compose --env-file docker/.env.fresh \
 
 ```bash
 # Kafka — event bus cho outbox publisher driver=kafka
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.infrastructure.development.yml --profile kafka up -d
 
 # ClickHouse — analytics / audit log
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.infrastructure.development.yml --profile clickhouse up -d
 
 # TimescaleDB — market read store (`MARKET_READ_SOURCE=timescale`)
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.infrastructure.development.yml --profile timescale up -d
 
 # Có thể bật nhiều profiles cùng lúc
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.infrastructure.development.yml \
   --profile kafka --profile clickhouse --profile timescale up -d
 ```
@@ -77,11 +99,11 @@ docker compose --env-file docker/.env.fresh \
 ### Bật full stack (infrastructure + app)
 
 ```bash
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml up -d --build
 ```
 
-`NODE_ENV=development` → Swagger UI bật tại `http://localhost:8081/api/docs`,
+`NODE_ENV=development` (runtime mode từ `COMPOSE_APP_RUNTIME_ENV` trong `docker/.env.fresh.dev`) → Swagger UI bật tại `http://localhost:8081/api/docs`,
 TypeORM auto-run migrations khi boot (không cần chạy thủ công).
 
 ### Smoke test
@@ -95,7 +117,7 @@ curl -fsS http://127.0.0.1:8081/api/v1/health/ready
 open http://127.0.0.1:8081/api/docs
 
 # 3. Env audit
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml exec app npm run audit:config
 # Expect: exit 0
 ```
@@ -104,11 +126,11 @@ docker compose --env-file docker/.env.fresh \
 
 ```bash
 # Tắt containers (giữ volumes)
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml down
 
 # Tắt + XÓA volumes (reset hoàn toàn DB/Redis/Kafka/ClickHouse/Timescale data)
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml down -v
 ```
 
@@ -116,19 +138,19 @@ docker compose --env-file docker/.env.fresh \
 
 ```bash
 # Xem logs
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml logs -f app
 
 # Vào shell container
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml exec app sh
 
 # Chạy migration thủ công (override auto-migration)
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml exec app npm run db:migrate
 
 # Restart 1 service
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml restart app
 ```
 
@@ -156,9 +178,9 @@ cd /opt/kryptos-core/be-cryptocurrency-trading-app
 git pull origin develop
 
 # 2. Copy env + paste secrets
-cp docker/.env.fresh.example docker/.env.fresh
-chmod 600 docker/.env.fresh
-nano docker/.env.fresh   # paste secrets — xem docs/SECRETS_QUICKSTART.md
+cp docker/.env.fresh.staging.example docker/.env.fresh.staging
+chmod 600 docker/.env.fresh.staging
+nano docker/.env.fresh.staging   # paste secrets — xem docs/SECRETS_QUICKSTART.md
 
 # 3. Chuẩn bị Firebase service account
 mkdir -p /opt/kryptos-core/secrets
@@ -171,36 +193,36 @@ chmod 644 firebase-service-account.json
 
 ```bash
 # Core (Postgres + Redis always)
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml up -d
 
 # Optional — bật profiles khi cần test
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml --profile clickhouse up -d
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.infrastructure.staging.yml --profile timescale up -d
 ```
 
 ### Deploy app
 
 ```bash
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml up -d --build
 ```
 
-`NODE_ENV=production` (mặc định từ `docker/.env.fresh`) → KHÔNG có Swagger UI,
+`NODE_ENV=production` (runtime mode từ `COMPOSE_APP_RUNTIME_ENV` trong `docker/.env.fresh.staging`) → KHÔNG có Swagger UI,
 KHÔNG auto-migration. Phải chạy migration thủ công sau lần deploy đầu (và sau
 mỗi lần có migration mới):
 
 ```bash
 # Lần đầu hoặc khi có migration mới
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
 
 # ClickHouse schema (nếu bật --profile clickhouse)
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml exec clickhouse \
   clickhouse-client --host 127.0.0.1 --port 9000 \
   --query "$(cat docker/scripts/clickhouse-init.sql)"
@@ -213,11 +235,11 @@ docker compose --env-file docker/.env.fresh \
 curl -fsS http://127.0.0.1:8083/api/v1/health/ready
 
 # 2. Env audit
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml exec app npm run audit:config
 
 # 3. Verify các module quan trọng boot OK
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml logs --tail=200 app | \
   grep -E '(ai-assistant|treasury-e2e|system-config|outbox-relay|deposit-watcher)'
 
@@ -229,7 +251,7 @@ docker compose --env-file docker/.env.fresh \
 
 ```bash
 # Real-time logs
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml logs -f app
 
 # Container status + resource usage
@@ -249,9 +271,9 @@ sudo ausearch -k env_change -ts recent
 docker tag crypto-backend:staging crypto-backend:staging-rollback-$(date +%Y%m%d)
 
 # Pull image mới + restart app chỉ
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml pull app
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml up -d --no-deps app
 
 # Nếu rollback: chỉnh image tag trong docker-compose.staging.yml
@@ -263,15 +285,15 @@ docker compose --env-file docker/.env.fresh \
 
 ```bash
 # Tắt app only (giữ infra)
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml stop app
 
 # Tắt toàn bộ stack
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml down
 
 # Tắt + XÓA volumes (CẨN THẬN — mất data)
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.staging.yml down -v
 ```
 
@@ -356,11 +378,11 @@ chmod 644 firebase-service-account.json
 
 ```bash
 # Xem logs
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml logs --tail=100 app
 
 # Thường là env validation fail → check `.env.<env>` có đủ biến không
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml exec app npm run audit:config
 ```
 
@@ -368,9 +390,9 @@ docker compose --env-file docker/.env.fresh \
 
 ```bash
 # Xoá volume để reset (MẤT DATA)
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml down -v
-docker compose --env-file docker/.env.fresh \
+docker compose --env-file docker/.env.fresh.dev \
   -f docker/docker-compose.development.yml up -d
 ```
 

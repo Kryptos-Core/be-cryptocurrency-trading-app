@@ -415,6 +415,7 @@ export class SystemConfigService implements OnModuleInit {
     const rows = await this.configRepo.find();
     const byKey = new Map(rows.map((r) => [r.key, r]));
     const nodeEnv = (process.env.NODE_ENV || '').toLowerCase();
+    const isProductionLike = nodeEnv === 'production' || nodeEnv === 'staging';
     const allowUiTestSig = ['true', '1', 'yes', 'on'].includes(
       (process.env.ALLOW_UI_TEST_SIGNATURE || '').toLowerCase(),
     );
@@ -425,7 +426,7 @@ export class SystemConfigService implements OnModuleInit {
       const effectiveValue = row?.value ?? envFallback;
       const testSigLocked =
         seed.key === 'BLOCKCHAIN_ALLOW_TEST_SIGNATURE' &&
-        nodeEnv === 'production' &&
+        isProductionLike &&
         !allowUiTestSig;
       return {
         key: seed.key,
@@ -443,7 +444,7 @@ export class SystemConfigService implements OnModuleInit {
 
   private assertCanEditTestSignatureInProduction(): void {
     const nodeEnv = (process.env.NODE_ENV || '').toLowerCase();
-    if (nodeEnv !== 'production') return;
+    if (nodeEnv !== 'production' && nodeEnv !== 'staging') return;
     const allowUi = ['true', '1', 'yes', 'on'].includes(
       (process.env.ALLOW_UI_TEST_SIGNATURE || '').toLowerCase(),
     );

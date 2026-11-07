@@ -31,8 +31,8 @@ environment:
   KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
   CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
   KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_EXTERNAL:PLAINTEXT'
-  KAFKA_LISTENERS: 'PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:${KAFKA_EXTERNAL_PORT:-29092},CONTROLLER://0.0.0.0:9093'
-  KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://${APP_HOSTNAME}:${KAFKA_EXTERNAL_PORT:-29092}'
+  KAFKA_LISTENERS: 'PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:${COMPOSE_KAFKA_EXTERNAL_PORT},CONTROLLER://0.0.0.0:9093'
+  KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://${COMPOSE_APP_HOSTNAME}:${COMPOSE_KAFKA_EXTERNAL_PORT}'
   KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
   KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
   KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
@@ -50,13 +50,18 @@ Key choices:
 - **`KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1` / `MIN_ISR=1`** are set so transactional producers (we do not currently use them, but the outbox relay is the candidate) do not fail on a 1-broker cluster.
 - **`KAFKA_AUTO_CREATE_TOPICS_ENABLE=true`** is preserved from the legacy compose so that the existing outbox relay (`kryptos-core.*` topics) works without manual topic creation.
 - The healthcheck `kafka-broker-api-versions --bootstrap-server localhost:9092` works identically in KRaft — the broker still speaks the same Kafka wire protocol.
+- **Mọi biến compose interpolate đều có prefix `COMPOSE_`** (`${COMPOSE_APP_HOSTNAME}`,
+  `${COMPOSE_KAFKA_EXTERNAL_PORT}`) và **không có fallback `${VAR:-default}`** — compose
+  resolve `${VAR}` theo thứ tự shell env (host) > `--env-file`, nên không prefix thì một
+  biến "stray" trong shell sẽ âm thầm ghi đè giá trị trong env file. Giá trị bắt buộc khai
+  báo trong `docker/.env.fresh.*`. Xem [ENV.md](ENV.md).
 
 ### Listeners
 
 | Name | Bound to | Advertised as | Purpose |
 |---|---|---|---|
 | `PLAINTEXT` | `0.0.0.0:9092` | `kafka:9092` | Internal Docker network traffic (Go services, NestJS) |
-| `PLAINTEXT_EXTERNAL` | `0.0.0.0:29092` | `${APP_HOSTNAME}:${KAFKA_EXTERNAL_PORT:-29092}` | Host-machine tooling, dev scripts, NestJS container-to-host |
+| `PLAINTEXT_EXTERNAL` | `0.0.0.0:29092` | `${COMPOSE_APP_HOSTNAME}:${COMPOSE_KAFKA_EXTERNAL_PORT}` | Host-machine tooling, dev scripts, NestJS container-to-host |
 | `CONTROLLER` | `0.0.0.0:9093` | (not advertised) | Internal Raft metadata quorum |
 
 ## 3. Bringing it up
@@ -65,13 +70,13 @@ Per environment:
 
 ```bash
 # Dev
-docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.development.yml --profile kafka up -d
+docker compose --env-file docker/.env.fresh.dev -f docker/docker-compose.infrastructure.development.yml --profile kafka up -d
 
 # Staging
-docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d
+docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d
 
 # Production
-docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d
+docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d
 ```
 
 A successful first boot emits (in `docker logs`):
