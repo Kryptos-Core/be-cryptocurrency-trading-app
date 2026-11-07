@@ -7,10 +7,18 @@
 ## Tổng quan
 
 Backend sử dụng:
-- `src/config/env.validation.ts` — `validateEnvironment`: chỉ các key khai báo trong class **`EnvironmentVariables`** và trong mảng **`envVarKeys`** mới đi vào object đã validate và được **`ConfigService.get()`** đọc từ file env (`.env.development` / `.env.staging` / `.env.prod` theo `NODE_ENV`). Thêm biến mới mà quên hai chỗ này → biến **không có hiệu lực**.
+- `src/config/env.validation.ts` — `validateEnvironment`: chỉ các key khai báo trong class **`EnvironmentVariables`** và trong mảng **`envVarKeys`** mới đi vào object đã validate và được **`ConfigService.get()`** đọc từ file env. Thêm biến mới mà quên hai chỗ này → biến **không có hiệu lực**.
 - `src/config/app.config.ts` — ánh xạ sang namespace `app` (đọc `process.env` sau bước validate).
-- `src/config/load-env-files.ts` — quyết định file `.env` nào được load theo `NODE_ENV` (`nestEnvFilePaths()`).
-- `src/config/secret-manager.module.ts` — tùy chọn load secret từ GCP Secret Manager khi `SECRET_MANAGER_ENABLED=true` (xem §Secret Manager bên dưới).
+- `src/config/load-env-files.ts` — quyết định file `.env` nào được load theo `NODE_ENV` (`nestEnvFilePaths()`):
+  | `NODE_ENV` | File env |
+  |---|---|
+  | `development` (mặc định) | `.env.development` |
+  | `staging` | `.env.staging` |
+  | `production` | `.env.prod` (fallback `.env.production` nếu file cũ còn tồn tại) |
+  | `test` | `.env.test` (fallback `.env.development`) |
+- `src/config/secret-manager.module.ts` — tùy chọn load secret từ GCP Secret Manager khi `USE_SECRET_MANAGER=true` (xem §Secret Manager bên dưới).
+
+> Bảng biến môi trường đầy đủ (bắt buộc / tuỳ chọn / giá trị hợp lệ): [`ENV.md`](ENV.md).
 
 Ứng dụng sẽ thất bại khi khởi động nếu có lỗi xác thực (validation).
 
@@ -18,7 +26,9 @@ Backend sử dụng:
 
 ```bash
 cp .env.development.example .env.development
-# staging / production: dùng .env.staging.example / .env.prod.example
+# staging: cp .env.staging.example .env.staging
+# production: file `.env.prod` (không có file .example sẵn — copy từ .env.staging.example rồi điền)
+# Docker (mọi compose file): cp docker/.env.fresh.example docker/.env.fresh
 ```
 
 Sau đó điền thông tin và chạy ứng dụng (đảm bảo `NODE_ENV` khớp file, hoặc dùng script npm đã set sẵn).
@@ -134,9 +144,14 @@ Runbook: [`TREASURY_DAILY_RUNBOOK.md`](TREASURY_DAILY_RUNBOOK.md). Plan + deviat
 
 | Biến | Mô tả |
 |---|---|
-| `SECRET_MANAGER_ENABLED` | `true` / `false` (mặc định `false`). Bật thì Nest load một số secret từ GCP Secret Manager thay vì env (xem `src/config/secret-manager.module.ts`). |
-| `GCP_PROJECT_ID` | Project id GCP (vd `kryptos-core-418c7`). |
-| `SECRET_MANAGER_KEYS` | Danh sách secret key cách nhau dấu `,` sẽ load từ Secret Manager (vd `JWT_SECRET,WALLET_ENCRYPTION_KEY`). |
+| `USE_SECRET_MANAGER` | `true` / `false` (mặc định `false`). Bật thì Nest load secret từ GCP Secret Manager thay vì env (xem `src/config/secret-manager.module.ts`). |
+| `GOOGLE_CLOUD_PROJECT` | Project id GCP (vd `kryptos-core-418c7`). **Bắt buộc** khi `USE_SECRET_MANAGER=true` — app fail-fast nếu thiếu. |
+
+> Tên biến thực tế trong code là `USE_SECRET_MANAGER` + `GOOGLE_CLOUD_PROJECT`
+> (xem `src/config/secret-manager.module.ts` và `src/config/env.validation.ts`),
+> **không phải** `SECRET_MANAGER_ENABLED` / `GCP_PROJECT_ID`.
+> Danh sách secret nạp được cấu hình trong `bootstrap-secrets.ts` /
+> `secret-manager.module.ts` (không dùng biến `SECRET_MANAGER_KEYS`).
 
 ### Application-level safety flags (production)
 
@@ -242,9 +257,9 @@ Nguồn cấu hình **ưu tiên**: bản ghi **active** trong DB (`payment_metho
 
 Sau incident secret leak 2026-09-07 (xem [`SECURITY_INCIDENT_RUNBOOK.md`](SECURITY_INCIDENT_RUNBOOK.md)), team đang migrate từ `.env` plaintext sang GCP Secret Manager:
 
-- Bật `SECRET_MANAGER_ENABLED=true` + `GCP_PROJECT_ID=...` + `SECRET_MANAGER_KEYS=JWT_SECRET,WALLET_ENCRYPTION_KEY,...`.
+- Bật `USE_SECRET_MANAGER=true` + `GOOGLE_CLOUD_PROJECT=...`.
 - Backend đọc các key này qua `SecretManagerServiceClient().accessSecretVersion()` trong `secret-manager.module.ts` thay vì `process.env`.
-- Các secret khác (DB password, Redis password, ETH/TRON hot wallet private key, PayOS key, Cloudinary secret, SMTP, Binance testnet, VILAO PAT) ưu tiên Secret Manager trong tương lai.
+- Các secret khác (DB password, Redis password, PayOS key, Cloudinary secret, SMTP, Binance testnet, VILAO PAT) ưu tiên Secret Manager trong tương lai.
 
 Rotate ngay khi có leak — không đợi cuối chu kỳ (xem [`docs/security/secret-rotation.md`](security/secret-rotation.md)).
 

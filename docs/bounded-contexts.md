@@ -1,6 +1,6 @@
 # Bounded contexts (BE)
 
-> Last reviewed: 2026-09-07 — verified against `src/modules/` (28 modules), `src/app.module.ts`.
+> Last reviewed: 2026-11-07 — verified against `src/modules/` (27 modules), `src/app.module.ts`.
 
 | Context | Nest module | Owns (examples) | Public surface |
 |--------|-------------|-----------------|----------------|
@@ -54,7 +54,7 @@
 
 | Loại | Số | Ghi chú |
 |---|---|---|
-| Total modules | 28 | Tăng từ 25 (đã có `ai-assistant`, `treasury-e2e-config`, `blockchain/deposit-watcher` thành module/sub-folder độc lập) |
+| Total modules | 27 | Tăng từ 25 (đã có `ai-assistant`, `treasury-e2e-config`, `blockchain/deposit-watcher` thành module/sub-folder độc lập) |
 | Clean Architecture | `auth`, `orders` | Domain + Application + Infrastructure + Presentation tách biệt |
 | Hybrid | `users`, `wallets`, `markets`, `treasury`, … | Đang dần tách lớp `application/queries` |
 | Adapters (no domain) | `redis` | Infrastructure-only |

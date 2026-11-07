@@ -319,7 +319,7 @@ sudo docker compose --env-file docker/.env.fresh \
 
 # 4. Migration (lần đầu — staging dùng NODE_ENV=production nên KHÔNG auto-migrate)
 sudo docker compose --env-file docker/.env.fresh \
-  -f docker/docker-compose.staging.yml exec app npm run db:migrate:prod
+  -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
 
 # 5. Verify env khớp schema
 sudo docker compose --env-file docker/.env.fresh \

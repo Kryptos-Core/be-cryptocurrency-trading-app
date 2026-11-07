@@ -24,7 +24,7 @@ SEED_DATA_ENCRYPTION_KEY (trong .env)     │  Redis                            
 Transfer .enc file + key sang VPS          └─────────────────────────────────────┘
       │
       ▼
-  db:seed:prod
+  db:seed:staging
       │
       ▼
  PostgreSQL production ← users seeded (password_hash via bcrypt)
@@ -62,7 +62,8 @@ npm install
 ### 0.3. Copy file môi trường
 
 ```bash
-cp .env.prod.example .env.prod
+# Repo chưa có file .env.prod.example — copy từ template gần nhất rồi điền giá trị:
+cp .env.staging.example .env.prod
 # Hoặc copy từ VPS nếu có sẵn:
 # scp <VPS_USER>@<VPS_HOST>:/opt/kryptos-core/.env.prod .env.prod
 ```
@@ -286,7 +287,7 @@ cd /opt/kryptos-core
 docker exec -it kryptos-core-app-1 node -r tsconfig-paths/register dist/seed/run-seed.js
 ```
 
-> **Lưu ý:** Container phải được build với seed scripts trong `dist/`. Đảm bảo `Dockerfile.prod` đã copy `src/seed/` vào image.
+> **Lưu ý:** Container phải được build với seed scripts trong `dist/`. Đảm bảo `docker/Dockerfile.staging` đã copy `src/seed/` vào image.
 
 ### 4.2. Cách B — Chạy từ source trên VPS
 
@@ -301,7 +302,7 @@ git pull origin main
 npm run build
 
 # Chạy seed với production env
-NODE_ENV=production SEED_DATA_ENCRYPTION_KEY=<key> npm run db:seed:prod
+NODE_ENV=production SEED_DATA_ENCRYPTION_KEY=<key> npm run db:seed:staging
 ```
 
 ### 4.3. Cách C — Dùng Docker Compose override (nếu có)
@@ -336,7 +337,7 @@ export NODE_ENV=production
 export SEED_DATA_ENCRYPTION_KEY=<key-cua-ban>
 
 # Chạy seed
-npm run db:seed:prod
+npm run db:seed:staging
 ```
 
 ### 4.6. Output mong đợi
@@ -472,7 +473,7 @@ echo $SEED_DATA_ENCRYPTION_KEY
 
 # Set key
 export SEED_DATA_ENCRYPTION_KEY=<key-cua-ban>
-npm run db:seed:prod
+npm run db:seed:staging
 ```
 
 ### Lỗi: `users.json.enc not found`
@@ -532,9 +533,9 @@ docker exec -it kryptos-core-db-1 psql -U kryptos_user -d kryptos_core_platform 
 ### Lỗi: Container không có seed scripts
 
 ```bash
-# Build lại image với seed scripts
-docker build -f Dockerfile.prod -t kryptos-core-app:latest .
-docker compose -f docker-compose.prod.yml up -d --build app
+# Build lại image với seed scripts (staging compose)
+docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.staging.yml up -d --build app
 ```
 
 ---
@@ -567,7 +568,7 @@ docker logs kryptos-core-app-1 --since 5m | grep -E "(seed|Successfully|Cleared)
 # ⚠️ CẢNH BÁO: Xoá toàn bộ dữ liệu liên quan đến users
 # CHỈ chạy trong môi trường development hoặc khi thật sự cần reset
 
-NODE_ENV=production SEED_DATA_ENCRYPTION_KEY=<key> npm run db:seed:prod
+NODE_ENV=production SEED_DATA_ENCRYPTION_KEY=<key> npm run db:seed:staging
 ```
 
 ### Giải mã để xem nội dung (debugging)

@@ -39,6 +39,10 @@ reports/depcruise-graph.html
 reports/depcruise-baseline.json
 reports/depcruise-latest.json
 
+# Lockfile của package manager khác (repo dùng npm — package-lock.json là canonical)
+bun.lock
+bun.lockb
+
 # Runtime logs (staging compose bind-mounts ./logs → /app/logs)
 logs/*
 !logs/.gitkeep

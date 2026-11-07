@@ -256,8 +256,12 @@ Hoặc qua npm script (chỉ profile trống + kafka/clickhouse/timescale):
 ```bash
 npm run docker:infra:up         # chỉ postgres + redis
 npm run docker:infra:down
-npm run docker:infra:logs
-npm run docker:infra:health
+
+# Logs + kiểm tra sức khoẻ container
+docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.infrastructure.development.yml logs -f
+docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.infrastructure.development.yml ps
 ```
 
 ### 4.2 Khi Kafka không chịu start (stale `__cluster_metadata`, cluster ID lệch…)

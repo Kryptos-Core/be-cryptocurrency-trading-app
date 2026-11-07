@@ -1,9 +1,9 @@
 # Secrets Quickstart
 
-> **Last reviewed: 2026-09-10**
+> **Last reviewed: 2026-11-07**
 >
 > Hướng dẫn 1 trang để operator generate + paste secrets vào `.env.development`
-> hoặc `.env.staging`. Sau incident leak 2026-09-07, **KHÔNG BAO GIỜ** commit file
+> hoặc `docker/.env.fresh`). Sau incident leak 2026-09-07, **KHÔNG BAO GIỜ** commit file
 > env có giá trị thật vào git — tất cả file `*.env.*` đã có trong `.gitignore`.
 
 ## 1. Generate tất cả secrets trong 1 lệnh
@@ -85,7 +85,7 @@ file env mà KHÔNG có trong class, `ConfigService.get()` sẽ trả về `unde
 docker compose --env-file docker/.env.fresh -f docker/docker-compose.development.yml up -d --build
 
 # Staging: sau khi `docker compose up -d --build`
-docker compose --env-file docker/.env.fresh -f docker/docker-compose.staging.yml exec app npm run db:migrate:prod
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
 ```
 
 ## 7. Quy trình rotate
@@ -118,4 +118,4 @@ Quick checklist cho 1 secret:
 - [DOCKER_SETUP.md](DOCKER_SETUP.md) — chi tiết chạy docker stack.
 - [security/secret-rotation.md](security/secret-rotation.md) — chu kỳ rotate + quy trình theo từng secret.
 - [security/incidents/2026-09-07-secret-leak.md](security/incidents/2026-09-07-secret-leak.md) — incident gốc.
-- [SECURITY_INCIDENT_RUNBOOK.md](../SECURITY_INCIDENT_RUNBOOK.md) — runbook tổng.
+- [SECURITY_INCIDENT_RUNBOOK.md](SECURITY_INCIDENT_RUNBOOK.md) — runbook tổng.

@@ -1,8 +1,8 @@
 # Onboarding NestJS Backend — Ngày 1
 
-> Last reviewed: 2026-09-07 — verified against `package.json`, `docker/docker-compose.development.yml`, `docker/docker-compose.infrastructure.development.yml`, `src/modules/`, `src/ai-assistant/`, `src/treasury-e2e-config/`, `src/system-config/`, `src/blockchain/deposit-watcher/`.
+> Last reviewed: 2026-11-07 — verified against `package.json`, `docker/docker-compose.development.yml`, `docker/docker-compose.infrastructure.development.yml`, `src/modules/`, `src/health/`, `src/ai-assistant/`, `src/treasury-e2e-config/`, `src/system-config/`, `src/blockchain/deposit-watcher/`.
 
-> **Bổ sung 2026-09-07:** Sau khi các module `ai-assistant`, `treasury-e2e-config`, `system-config`, `blockchain/deposit-watcher` được onboard, xem thêm [bounded-contexts.md](bounded-contexts.md) cho overview 28 modules.
+> **Bổ sung 2026-09-07:** Sau khi các module `ai-assistant`, `treasury-e2e-config`, `system-config`, `blockchain/deposit-watcher` được onboard, xem thêm [bounded-contexts.md](../bounded-contexts.md) cho overview 27 modules.
 
 ## 1. Prerequisites
 
@@ -24,11 +24,12 @@ cd be-cryptocurrency-trading-app
 cp .env.development.example .env.development
 # Điền CORE_DB_*, REDIS_*, JWT_SECRET, REOWN_PROJECT_ID, SEED_DATA_ENCRYPTION_KEY, … — hỏi Tech Lead.
 
-# Khởi động infrastructure (PostgreSQL + Redis; :up:full = + Kafka + ClickHouse + TimescaleDB)
+# Khởi động infrastructure (PostgreSQL + Redis)
 npm run docker:infra:up
 
 # Kiểm tra containers
-npm run docker:infra:health
+docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.infrastructure.development.yml ps
 
 # Cài dependencies
 npm install
@@ -41,7 +42,7 @@ npm run lint:boundaries
 npm run lint:uow
 
 # Seed data (optional, dev only)
-npm run db:seed
+npm run db:seed:development
 
 # Khởi động server (dev mode watch)
 npm run dev
@@ -51,14 +52,18 @@ npm run dev
 > kể từ 2026-09-06; toàn bộ khớp lệnh, ticker và public WebSocket chạy trong
 > service `app` NestJS.)
 
-> Script dev là `npm run dev` (Nest start --watch). Không còn `start:dev` / `migration:run` — xem `package.json` để biết đầy đủ (`db:migrate`, `db:migrate:revert`, `db:seed`, `seed:encrypt`, …).
+> Script dev là `npm run dev` (Nest start --watch). Không còn `start:dev` / `migration:run` — xem `package.json` để biết đầy đủ (`db:migrate`, `db:seed:development`, `db:clean`, `db:reset`, `seed:encrypt`, …).
 
 ## 3. Verify Setup
 
 ```bash
-# Health check
+# Health check (liveness)
 curl http://127.0.0.1:3000/api/v1/health
-# Expected: {"status":"ok"}
+# Expected: {"ok":true,"timestamp":"..."}
+
+# Health check (readiness — kiểm tra DB + Redis)
+curl http://127.0.0.1:3000/api/v1/health/ready
+# Expected: 200 + {"status":"ok", ...}
 
 # Swagger docs
 # Mở trình duyệt: http://127.0.0.1:3000/api/docs
@@ -91,7 +96,7 @@ src/
 │ #  binance-rest, binance-proxy, price-oracle, redis, exchange, markets, trading)
 │ ├── auth/ # ✓ Clean Architecture: domain/, application/, infrastructure/
 │ ├── orders/ # ✓ Clean Architecture + CQRS (use-cases, queries, commands)
-│ ├── matching/ # ⚠ SENSITIVE — đọc VIBE_CODE.md trước khi sửa
+│ ├── matching/ # ⚠ SENSITIVE — đọc docs/security-zones.md trước khi sửa
 │ ├── wallets/ # Hybrid: BaseRepository + transactional PostgreSQL repositories
 │ ├── users/ # Hybrid
 │ ├── user-binance-credentials/ # AES-256-GCM credential storage (mirror FE binance_trading)
@@ -129,10 +134,11 @@ src/
 ## 6. Module quan trọng cần đọc đầu tiên
 
 Trước khi code, đọc:
-- [VIBE_CODE.md](../../VIBE_CODE.md) — quy trình AI coding của team
 - [README.md](../../README.md) — full setup + module docs
 - [docs/ARCHITECTURE.md](../ARCHITECTURE.md) — outbox relay, bus, read model
 - [docs/ARCHITECTURE_FULL_ROLLOUT.md](../ARCHITECTURE_FULL_ROLLOUT.md) — relay semantics, on-chain read model
+- [docs/bounded-contexts.md](../bounded-contexts.md) — map bounded context ↔ module
+- [docs/onboarding/ai-assisted-dev.md](ai-assisted-dev.md) — quy trình AI coding của team
 - `.cursor/rules/nestjs-sensitive-zones.md` — modules cực nhạy cảm
 
 ## 7. Task đầu tiên

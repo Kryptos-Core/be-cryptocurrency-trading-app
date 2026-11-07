@@ -1,45 +1,80 @@
 # Migration Checklist
 
-> Last reviewed: 2026-09-07
+> Last reviewed: 2026-11-07 — verified against `docker/docker-compose.staging.yml`, `docker/docker-compose.infrastructure.staging.yml`, `docker/.env.fresh.example`, `package.json`.
 
-Checklist cực ngắn để bring up production stack trên server mới theo trạng thái final đã harden.
+Checklist cực ngắn để bring up **staging** stack trên server mới theo trạng thái final đã harden.
+
+> **Lưu ý:** repo **không** có `docker-compose.prod.yml` / `.env.prod`. Môi trường
+> production-like hiện tại là **staging** (`docker/docker-compose.staging.yml` +
+> `docker/.env.fresh`). Chi tiết OS-level setup: [`DEPLOY-VPS-DEV.md`](DEPLOY-VPS-DEV.md).
 
 ## 0) Secret hygiene (BẮT BUỘC sau sự cố 2026-09-07)
 
 > Tham chiếu: [`security/incidents/2026-09-07-secret-leak.md`](security/incidents/2026-09-07-secret-leak.md) và [`security/secret-rotation.md`](security/secret-rotation.md).
 
-- Trước khi deploy, đảm bảo `.env.prod` KHÔNG nằm trong git history (đã purge bằng `git-filter-repo`).
-- Tất cả secrets production phải đến từ GCP Secret Manager (`SECRET_MANAGER_PROJECT_ID`), inject qua `bootstrap-secrets.ts` + `secret-manager.module.ts`. Không bake env thẳng vào image.
-- Sau khi bring-up, chạy `npm run audit:config` để verify env thực tế khớp với `env.validation.ts`.
-- Verify `.gitignore` chứa `.env`, `.env.*`, `.env.prod` trước khi commit bất kỳ file config nào.
+- Trước khi deploy, đảm bảo `docker/.env.fresh` KHÔNG nằm trong git history (đã purge bằng `git-filter-repo`).
+- Secrets production đến từ GCP Secret Manager (`USE_SECRET_MANAGER=true` + `GOOGLE_CLOUD_PROJECT`), inject qua `bootstrap-secrets.ts` + `secret-manager.module.ts`. Không bake env thẳng vào image.
+- Sau khi bring-up, chạy `npm run audit:config` để verify runtime settings khớp whitelist.
+- Verify `.gitignore` chứa `.env`, `.env.*` trước khi commit bất kỳ file config nào.
 
 ## 1) Vào repo
 
 ```bash
-cd /home/ubuntu/be-cryptocurrency-trading-app
+cd /opt/kryptos-core/be-cryptocurrency-trading-app
 ```
 
-## 2) Chuẩn bị `.env.prod`
+## 2) Chuẩn bị `docker/.env.fresh`
+
+```bash
+cp docker/.env.fresh.example docker/.env.fresh
+chmod 600 docker/.env.fresh
+nano docker/.env.fresh   # paste secrets — xem docs/SECRETS_QUICKSTART.md
+```
 
 Đảm bảo ít nhất các biến sau có giá trị thật:
 - `BIND_HOST=127.0.0.1`
-- `KAFKA_EXTERNAL_BIND_HOST=0.0.0.0`
-- `APP_HOST=0.0.0.0`
-- `SECRET_MANAGER_PROJECT_ID=<GCP project>`
+- `APP_HOSTNAME=<domain>`
+- `CORE_DB_*` (host, port, username, password, name)
+- `REDIS_PASSWORD`
+- `JWT_SECRET`
+- `WALLET_ENCRYPTION_KEY`, `SEED_DATA_ENCRYPTION_KEY`, `BINANCE_CREDENTIALS_ENCRYPTION_KEY` (3 key khác nhau)
+- `REOWN_PROJECT_ID`
+- `USE_SECRET_MANAGER=true` + `GOOGLE_CLOUD_PROJECT=<GCP project>` (nếu dùng Secret Manager)
 - toàn bộ DB/app secrets production khác (rotate mới hoàn toàn, không reuse từ dev)
 
-## 3) Bring up baseline production stack
+## 3) Bring up infrastructure
 
 ```bash
-sudo docker-compose -f docker-compose.prod.yml --env-file .env.prod up -d
-sudo docker-compose -f docker-compose.prod.yml --env-file .env.prod ps
+# Core (PostgreSQL + Redis)
+sudo docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.infrastructure.staging.yml up -d
+
+# Optional profiles
+sudo docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d
+sudo docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.infrastructure.staging.yml --profile clickhouse up -d
+sudo docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.infrastructure.staging.yml --profile timescale up -d
 ```
 
-## 4) Chạy migrations trước khi kết luận backend lỗi
+Verify:
 
 ```bash
-sudo docker-compose -f docker-compose.prod.yml --env-file .env.prod run --rm app npm run db:migrate:prod
-sudo docker-compose -f docker-compose.prod.yml --env-file .env.prod up -d app
+sudo docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.infrastructure.staging.yml ps
+```
+
+## 4) Chạy migrations
+
+Staging chạy `NODE_ENV=production` → **KHÔNG auto-migrate**. Phải chạy thủ công:
+
+```bash
+sudo docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.staging.yml up -d --build
+
+sudo docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
 ```
 
 ## TypeORM `ALTER TYPE ... ADD VALUE`
@@ -55,33 +90,36 @@ _Moved 2026-09-06 — Prometheus/Grafana/Alertmanager stack đã được gỡ k
 Ví dụ với TimescaleDB + ClickHouse:
 
 ```bash
-sudo docker-compose -f docker-compose.prod.yml --env-file .env.prod up -d --force-recreate timescaledb clickhouse
+sudo docker compose --env-file docker/.env.fresh \
+  -f docker/docker-compose.infrastructure.staging.yml \
+  up -d --force-recreate timescaledb clickhouse
 ```
 
 ## 7) Verify health
 
 ```bash
-curl -fsS http://127.0.0.1:3000/api/v1/health
+curl -fsS http://127.0.0.1:8083/api/v1/health/ready
 ```
 
 ## 8) Verify listening ports
 
+Staging **KHÔNG** expose Postgres/Redis/Kafka/ClickHouse/TimescaleDB ra host — chỉ app `8083`.
+
 ```bash
-ss -ltnp | grep -E ':(5432|5433|6379|8123|9000|9092|29092|3000)\b'
+ss -ltnp | grep -E ':(8083)\b'
 ```
 
 Expected:
-- local-only: `5432`, `5433`, `6379`, `8123`, `9000`, `9092`
-- public: `3000`, `29092`
+- public (loopback-bound): `8083` (app)
+- local-only trong container network: `5432`, `5433`, `6379`, `8123`, `9000`, `9092`
 
 ## 9) Final sanity check
 
-- Backend healthy tại `/api/v1/health`
+- Backend healthy tại `/api/v1/health/ready`
 - Bull Board UI healthy tại `/admin/queues` (nếu expose)
-- Kafka split đúng: `9092` local / `29092` public
 - DB + infra ports không public ra Internet
 - Nếu Telegram alerts được bật: gửi test alert end-to-end
-- `audit:config` pass (không thiếu env key, không có secret còn hardcode)
+- `npm run audit:config` pass (runtime settings khớp whitelist)
 
 ## 10) Outbox + Worker state (2026-09-07)
 
@@ -89,13 +127,20 @@ Sau khi migrations xong và app khởi động:
 
 ```bash
 # Relay chạy 1 instance (Redis lock) — kiểm tra không có 2 instance cùng drain
-docker logs crypto-app 2>&1 | grep -i 'outbox-relay'
+docker logs kryptos-core-app-staging 2>&1 | grep -i 'outbox-relay'
 
 # DLQ counter — nếu tăng liên tục, xem logs để biết bounded-retry policy
-docker logs crypto-app 2>&1 | grep -i 'outbox.dlq'
+docker logs kryptos-core-app-staging 2>&1 | grep -i 'outbox.dlq'
 
 # Redis pub/sub cho ledger/wallet updates — 1 subscriber per worker
-docker logs crypto-app 2>&1 | grep -i 'pubsub'
+docker logs kryptos-core-app-staging 2>&1 | grep -i 'pubsub'
 ```
 
 Nếu relay không chạy → kiểm tra Redis lock `outbox:relay:lock` đang bị giữ bởi crashed instance: xóa key sau khi verify process đã chết.
+
+## Liên quan
+
+- [`DOCKER_SETUP.md`](DOCKER_SETUP.md) — setup Docker theo môi trường.
+- [`DEPLOY-VPS-DEV.md`](DEPLOY-VPS-DEV.md) — OS-level setup (UFW, fail2ban, auditd, Cloudflare Tunnel).
+- [`SECRETS_QUICKSTART.md`](SECRETS_QUICKSTART.md) — generate + paste secrets.
+- [`ENV.md`](ENV.md) — bảng biến môi trường đầy đủ.

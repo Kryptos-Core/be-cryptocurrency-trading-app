@@ -64,13 +64,13 @@ Từ thư mục `be-cryptocurrency-trading-app`:
 
 ```bash
 # Development (đọc .env.development, tự động decrypt nếu có users.json.enc)
-npm run db:seed
+npm run db:seed:development
 
-# Production (cần SEED_DATA_ENCRYPTION_KEY trong env)
-SEED_DATA_ENCRYPTION_KEY=<key> npm run db:seed:prod
+# Staging / Production (cần SEED_DATA_ENCRYPTION_KEY trong env)
+SEED_DATA_ENCRYPTION_KEY=<key> npm run db:seed:staging
 ```
 
-Cần file **`.env.development`** hợp lệ (`CORE_DB_HOST`, `CORE_DB_PORT`, `CORE_DB_USERNAME`, `CORE_DB_PASSWORD`, `CORE_DB_NAME` (hoặc fallback `DB_*`)) — `npm run db:seed` đặt `NODE_ENV=development`. Nên chạy `npm run db:migrate` trước lần đầu seed.
+Cần file **`.env.development`** hợp lệ (`CORE_DB_HOST`, `CORE_DB_PORT`, `CORE_DB_USERNAME`, `CORE_DB_PASSWORD`, `CORE_DB_NAME` (hoặc fallback `DB_*`)) — `npm run db:seed:development` đặt `NODE_ENV=development`. Nên chạy `npm run db:migrate` trước lần đầu seed.
 
 ## Sau khi seed
 

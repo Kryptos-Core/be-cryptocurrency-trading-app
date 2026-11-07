@@ -31,9 +31,9 @@ Sau đó:
 
 ```bash
 npm install
-npm run migration:run
-npm run db:seed
-npm run start:dev
+npm run db:migrate
+npm run db:seed:development
+npm run dev
 ```
 
 ## 3. Xác minh API đã hoạt động

@@ -1,6 +1,6 @@
 # Docker Setup — Development & Staging
 
-> **Last reviewed: 2026-09-10**
+> **Last reviewed: 2026-11-07**
 >
 > Hướng dẫn end-to-end chạy Docker compose cho cả **development** (local) và
 > **staging** (VPS Cloud). Triết lý: **KISS + Zero-Trust Security Baseline**.
@@ -125,7 +125,7 @@ docker compose --env-file docker/.env.fresh \
 
 # Chạy migration thủ công (override auto-migration)
 docker compose --env-file docker/.env.fresh \
-  -f docker/docker-compose.development.yml exec app npm run db:migrate:prod
+  -f docker/docker-compose.development.yml exec app npm run db:migrate
 
 # Restart 1 service
 docker compose --env-file docker/.env.fresh \
@@ -197,7 +197,7 @@ mỗi lần có migration mới):
 ```bash
 # Lần đầu hoặc khi có migration mới
 docker compose --env-file docker/.env.fresh \
-  -f docker/docker-compose.staging.yml exec app npm run db:migrate:prod
+  -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
 
 # ClickHouse schema (nếu bật --profile clickhouse)
 docker compose --env-file docker/.env.fresh \

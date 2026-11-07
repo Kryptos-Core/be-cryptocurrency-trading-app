@@ -1,6 +1,6 @@
 # Tài liệu — be-cryptocurrency-trading-app
 
-> Last reviewed: 2026-09-07 — verified against `package.json`, `.env.development.example`, `src/modules/`, `src/migrations/`, `src/common/`, `docker/docker-compose.infrastructure.development.yml`, `docker/docker-compose.development.yml`.
+> Last reviewed: 2026-11-07 — verified against `package.json`, `docker/.env.fresh.example`, `.env.development.example`, `src/modules/`, `src/migrations/`, `src/common/`, `docker/docker-compose.infrastructure.development.yml`, `docker/docker-compose.infrastructure.staging.yml`, `docker/docker-compose.development.yml`, `docker/docker-compose.staging.yml`.
 >
 > Phạm vi: repo NestJS backend (`be-cryptocurrency-trading-app`). Team BE dùng repo này làm workspace độc lập (xem `.claude/AGENTS.md`); FE Flutter (`fe-cryptocurrency-trading-app`) là repo riêng.
 
@@ -20,7 +20,7 @@
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) | Outbox relay, CQRS bus, UoW, read model, ranh giới module, runtime settings. |
 | [`docs/ARCHITECTURE_FULL_ROLLOUT.md`](ARCHITECTURE_FULL_ROLLOUT.md) | `published_at`, `skip_locked`, on-chain deposits read path, notification idempotent, outbox DLQ retry. |
 | [`docs/DDD_ARCHITECTURE.md`](DDD_ARCHITECTURE.md) | Hybrid DDD + Clean Architecture: layers, patterns, port/aggregate/event/UnitOfWork/Outbox/CQRS. |
-| [`docs/bounded-contexts.md`](bounded-contexts.md) | Bảng bounded contexts ↔ Nest module (28 modules). |
+| [`docs/bounded-contexts.md`](bounded-contexts.md) | Bảng bounded contexts ↔ Nest module (27 modules). |
 | [`docs/ubiquitous-language.md`](ubiquitous-language.md) | Thuật ngữ trading / outbox / read model / UoW. |
 | [`docs/DATA_ACCESS_PATTERNS.md`](DATA_ACCESS_PATTERNS.md) | Repository + ORM + Raw SQL; `TransactionContext`; SP/QB/ORM matrix; transaction placement. |
 | [`docs/BASE_REPOSITORY_USAGE.md`](BASE_REPOSITORY_USAGE.md) | `BaseRepository` method list (find/save/transaction/query). |
@@ -34,7 +34,8 @@
 
 | File | Mục đích |
 |------|---------|
-| [`docs/ENV_CONFIG_USAGE.md`](ENV_CONFIG_USAGE.md) | Danh sách env var đầy đủ (CORE_DB, MARKET_TS, EVENT_OUTBOX, KAFKA, matching, exchange, on-chain, encryption, SMTP, Firebase, VILAO AI, safety flags). |
+| [`docs/ENV.md`](ENV.md) | **Bảng biến môi trường đầy đủ** — nguồn: `docker/.env.fresh.example` + `.env.development.example`. Phân loại bắt buộc/tùy chọn + giá trị hợp lệ. |
+| [`docs/ENV_CONFIG_USAGE.md`](ENV_CONFIG_USAGE.md) | Chi tiết cách dùng từng nhóm env var (CORE_DB, MARKET_TS, EVENT_OUTBOX, KAFKA, matching, exchange, on-chain, encryption, SMTP, Firebase, VILAO AI, safety flags). |
 | [`docs/KAFKA_LOCAL_DEV_LIFECYCLE.md`](KAFKA_LOCAL_DEV_LIFECYCLE.md) | Logic Kafka hiện tại (KRaft + producer idempotent + bounded DLQ retry), timeline thay đổi từ lần đầu implement đến 2026-09-07, vì sao tắt/bật Docker trước đây làm Kafka không recover và giờ chạy bình thường, runbook cleanup / stop / start / bật driver. |
 | [`docs/kafka-kraft.md`](kafka-kraft.md) | Cấu hình KRaft combined mode (KIP-500), verification, recovery, rollback sang ZK, idempotent producer + bounded DLQ retry (mục §9). |
 | [`docs/WALLETCONNECT.md`](WALLETCONNECT.md) | WC v2 / Reown, route REST, SignClient singleton + mutex, NTP, env whitelist, scale ngang. |
@@ -100,7 +101,7 @@ Các plan dưới đây lớn, đã superseded một phần. Trước khi dùng,
 | API contract | OpenAPI `/api/docs`; thay đổi phải báo team FE qua OpenAPI + tài liệu. |
 | BE ↔ FE error codes | Bảng ổn định trong [`ERROR_CODES.md`](ERROR_CODES.md) ↔ FE `lib/core/utils/api_error_localizer.dart` + ARB files. |
 
-## Modules nhanh (28 modules)
+## Modules nhanh (27 modules)
 
 ```
 src/modules/
@@ -133,7 +134,7 @@ src/modules/
 ├── ai-assistant/                      AI Help Desk (Vilao LLM + rate-limit + daily budget)
 └── redis/                             Adapter (singleton)
 
-src/common/                            Shared infrastructure (33 sub-folders):
+src/common/                            Shared infrastructure (31 sub-folders):
 ├── application-bus/                   @nestjs/cqrs — ApplicationBusModule
 ├── outbox/                            Outbox + Bull relay → OutboxIntegrationSyncService
 ├── unit-of-work/                      UnitOfWork.run — transaction wrapper
@@ -150,20 +151,25 @@ Xem chi tiết: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`bounded-contexts.md`](bo
 
 ## Scripts / commands thường dùng
 
+<!-- AUTO-GENERATED:scripts — nguồn: package.json -->
 ```bash
 npm install
-npm run docker:infra:up          # PostgreSQL + Redis
-npm run docker:infra:up:full     # + Kafka + ClickHouse + TimescaleDB
+npm run docker:infra:up          # PostgreSQL + Redis (dev)
 npm run db:migrate               # TypeORM migrations (development)
-npm run db:seed                  # seed users (dev)
+npm run db:seed:development      # seed users (dev)
 npm run dev                      # nest start --watch (dev)
 npm run lint                     # Biome
 npm run lint:boundaries          # module boundary guard
 npm run lint:uow                 # dataSource.transaction guard
-npm run test                     # Jest
-npm run deploy:prod:full         # production deploy + migrate
+npm run lint:all                 # lint + boundaries + depcruise + eda-ddd
+npm run audit:config             # audit runtime settings (system_configs whitelist)
 npm run treasury:daily           # treasury E2E + health
-npm run audit:config             # audit env keys vs env.validation.ts
+npm run deploy:staging:up        # staging app container (build + up)
+npm run deploy:staging:migrate   # staging migration trong container
 ```
+<!-- /AUTO-GENERATED:scripts -->
+
+> Repo **không** có script `test` / `test:cov` / `format` / `db:seed` / `db:migrate:prod` /
+> `deploy:prod:*`. Bảng đầy đủ nằm ở [`README.md`](../README.md) mục **Scripts quan trọng**.
 
 Xem đầy đủ: [`README.md`](../README.md) mục **Scripts quan trọng**.

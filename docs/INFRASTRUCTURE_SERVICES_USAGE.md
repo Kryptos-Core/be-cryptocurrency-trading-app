@@ -303,7 +303,6 @@ Tất cả 4 service đều có script trong `package.json` (cập nhật 2026-0
 ```bash
 # Development (luôn chạy postgres + redis):
 npm run docker:infra:up
-npm run docker:infra:up:full    # + Kafka + ClickHouse + TimescaleDB
 
 # Staging — chỉ chạy core (postgres + redis):
 npm run docker:infra:staging:up

@@ -71,7 +71,7 @@ docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastruct
 docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d
 
 # Production
-docker compose --env-file .env.prod -f docker/docker-compose.infrastructure.prod.yml --profile kafka up -d
+docker compose --env-file docker/.env.fresh -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d
 ```
 
 A successful first boot emits (in `docker logs`):
@@ -220,5 +220,5 @@ This pattern guarantees:
 
 ### Migration
 
-The `dlq_retry_count` column was added by migration `1800000001020-AddOutboxDlqRetryCounter.ts`. Run `npm run migration:run` after pulling. The migration is forward-only and idempotent (`ADD COLUMN ... DEFAULT 0`), so existing rows are filled with `0` automatically.
+The `dlq_retry_count` column was added by migration `1800000001020-AddOutboxDlqRetryCounter.ts`. Run `npm run db:migrate` after pulling. The migration is forward-only and idempotent (`ADD COLUMN ... DEFAULT 0`), so existing rows are filled with `0` automatically.
 

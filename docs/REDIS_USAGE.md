@@ -22,8 +22,9 @@ Từ thư mục `be-cryptocurrency-trading-app`, dev mặc định dùng `.env.d
 
 ```bash
 npm run docker:infra:up         # PostgreSQL + Redis
-npm run docker:infra:up:full    # + Kafka + ClickHouse + TimescaleDB (theo profile)
 ```
+
+> Bật thêm profile (Kafka / ClickHouse / TimescaleDB) bằng `docker compose --profile <name> up -d` — xem [`docs/DOCKER_SETUP.md`](DOCKER_SETUP.md).
 
 > `docker:infra:up:redis` đã bỏ — chạy `docker:infra:up` (đã bao gồm Redis trong profile mặc định).
 
