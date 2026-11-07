@@ -1,6 +1,6 @@
 # App service cho staging (VPS). Include infrastructure.
 #
-# Env: ../.env.fresh (REQUIRED, no .env fallback).
+# Env: .env.fresh (REQUIRED, no .env fallback).
 # NODE_ENV truyền qua compose (mặc định production — không bật Swagger UI,
 # không auto-migration; phải chạy `npm run db:migrate:prod` thủ công sau khi
 # up container).
@@ -22,7 +22,7 @@ services:
     image: kryptos-core-backend:staging
     restart: unless-stopped
     env_file:
-      - ../.env.fresh
+      - .env.fresh
     environment:
       # Production-like runtime (no Swagger, no auto-migration).
       NODE_ENV: production

@@ -5,11 +5,11 @@
 #   echo "$COMPOSE_FILE $ENV_FILE"
 #
 # Pairing rules (mandatory):
-#   development  -> docker/docker-compose.development.yml        + ../.env.fresh
+#   development  -> docker/docker-compose.development.yml        + docker/.env.fresh
 #                   (includes docker/docker-compose.infrastructure.development.yml)
-#   staging      -> docker/docker-compose.staging.yml            + ../.env.fresh
+#   staging      -> docker/docker-compose.staging.yml            + docker/.env.fresh
 #                   (uses docker/docker-compose.infrastructure.staging.yml)
-#   production   -> docker/docker-compose.prod.yml               + ../.env.fresh
+#   production   -> docker/docker-compose.prod.yml               + docker/.env.fresh
 #
 # Refuses to run if no env is specified, or the resolved files don't exist.
 
@@ -30,15 +30,15 @@ case "${ENV_NAME}" in
     development|dev)
         COMPOSE_FILE="${DOCKER_DIR}/docker-compose.development.yml"
         INFRA_FILE="${DOCKER_DIR}/docker-compose.infrastructure.development.yml"
-        ENV_FILE="${REPO_ROOT}/.env.fresh"
+        ENV_FILE="${DOCKER_DIR}/.env.fresh"
         ;;
     staging|stg)
         COMPOSE_FILE="${DOCKER_DIR}/docker-compose.staging.yml"
-        ENV_FILE="${REPO_ROOT}/.env.fresh"
+        ENV_FILE="${DOCKER_DIR}/.env.fresh"
         ;;
     production|prod)
         COMPOSE_FILE="${DOCKER_DIR}/docker-compose.prod.yml"
-        ENV_FILE="${REPO_ROOT}/.env.fresh"
+        ENV_FILE="${DOCKER_DIR}/.env.fresh"
         ;;
     *)
         echo "ERROR: unknown environment '${ENV_NAME}'" >&2

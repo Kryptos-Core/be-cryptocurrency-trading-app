@@ -130,7 +130,7 @@ echo -e "\033[1;32m      Volumes removed.\033[0m"
 # Step 4: Restart Kafka
 echo -e "\033[1;33m[4/4] Starting Kafka stack...\033[0m"
 cd "$REPO_ROOT"
-docker compose --env-file "${REPO_ROOT}/.env.fresh" \
+docker compose --env-file "${DOCKER_DIR}/.env.fresh" \
   -f "${DOCKER_DIR}/docker-compose.infrastructure.development.yml" --profile kafka up -d
 
 echo ""

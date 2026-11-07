@@ -1,12 +1,12 @@
 # ============================================================
 # Development infrastructure (Postgres + Redis always; Kafka / ClickHouse /
-# Timescale qua --profile). Paired with ../.env.fresh (mandatory — no .env fallback).
+# Timescale qua --profile). Paired with .env.fresh (mandatory — no .env fallback).
 #
 # Usage:
-#   docker compose --env-file ../.env.fresh -f docker-compose.infrastructure.development.yml up -d
-#   docker compose --env-file ../.env.fresh -f docker-compose.infrastructure.development.yml --profile kafka up -d
-#   docker compose --env-file ../.env.fresh -f docker-compose.infrastructure.development.yml --profile clickhouse up -d
-#   docker compose --env-file ../.env.fresh -f docker-compose.infrastructure.development.yml --profile timescale up -d
+#   docker compose --env-file .env.fresh -f docker-compose.infrastructure.development.yml up -d
+#   docker compose --env-file .env.fresh -f docker-compose.infrastructure.development.yml --profile kafka up -d
+#   docker compose --env-file .env.fresh -f docker-compose.infrastructure.development.yml --profile clickhouse up -d
+#   docker compose --env-file .env.fresh -f docker-compose.infrastructure.development.yml --profile timescale up -d
 #
 # Xem ../docs/DOCKER_SETUP.md để biết chi tiết + lý do từng config.
 # ============================================================

@@ -1,0 +1,42 @@
+---
+description: Nơi lưu artifact tạm (log, script kiểm tra, screenshot) — KHÔNG ghi vào thư mục sản phẩm
+alwaysApply: true
+---
+
+# Artifact Placement / Vị trí lưu artifact tạm
+
+## Quy tắc bắt buộc / Mandatory rules
+
+1. Mọi script kiểm tra, build log, trace, screenshot, query export, file tải về đều PHẢI nằm trong `<app>/.cursor/tmp/`.
+   Every throwaway script, build log, trace, screenshot, query export or downloaded file MUST go to `<app>/.cursor/tmp/`.
+   Tạo thư mục nếu chưa có (nó đã được gitignore). / Create it if missing (it is gitignored).
+   TUYỆT ĐỐI KHÔNG ghi vào cây source của sản phẩm: không cạnh Dockerfile, không trong `docker/`, không trong `scripts/`, không ở gốc repo.
+   NEVER write into the product source tree: not next to Dockerfiles, not in `docker/`, not in `scripts/`, not at the repo root.
+
+2. Với lệnh chạy lâu, ưu tiên để shell tool tự thu stdout/stderr. Nếu thật sự cần file log, ghi vào
+   `<app>/.cursor/tmp/<ten-mo-ta>.log` và XOÁ file đó trước khi kết thúc task.
+   Prefer letting the shell tool capture stdout/stderr directly. If a log file is genuinely needed, write it to
+   `<app>/.cursor/tmp/<descriptive-name>.log` and delete it before ending the task.
+
+3. KHÔNG BAO GIỜ redirect output của lệnh vào file trong thư mục sản phẩm.
+   Ví dụ CẤM: `docker compose build > docker/build-out.log` hoặc `... 2> docker/build-err.log`.
+   Đây chính là nguyên nhân tạo file rác trong repo.
+   NEVER redirect a command's output to a file inside the product folders, e.g.
+   `docker compose build > docker/build-out.log` is FORBIDDEN — that is exactly what caused stray files.
+
+4. Artifact do MCP server sinh ra (screenshot, trace, video, console log, export, download) đặt vào
+   `<app>/.cursor/mcp-artifacts/<mcp-server-name>/<kind>/` (ví dụ `.cursor/mcp-artifacts/playwright/screenshots/`).
+   MCP-generated artifacts (screenshots, traces, exports) go to `<app>/.cursor/mcp-artifacts/<mcp-server-name>/<kind>/`.
+   Luôn truyền path đích tường minh, không dùng default location của MCP server.
+
+5. Trước khi kết thúc task, xoá toàn bộ những gì bạn tạo trong `.cursor/tmp/` và kiểm tra
+   `git status --short` không còn file untracked dạng log/pid/tmp.
+   Before finishing a task, delete everything you created under `.cursor/tmp/` and confirm
+   `git status --short` shows no stray untracked log/pid/tmp files.
+   Chỉ được để lại `.cursor/tmp/` (rỗng) và `.cursor/mcp-artifacts/`. / Only `.cursor/tmp/` (empty) and `.cursor/mcp-artifacts/` may remain.
+
+## Vì sao / Why
+
+Các file rác như `docker/build-out.log`, `docker/build-err.log`, `*.pid` làm bẩn cây source, gây nhiễu `git status`
+và có thể chứa thông tin nhạy cảm từ build. Quy tắc này giữ repo sạch và review được.
+Stray files pollute the source tree, create noise in `git status`, and can leak sensitive build output.

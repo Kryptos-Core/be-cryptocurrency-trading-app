@@ -46,3 +46,11 @@ docker/*.log
 docker/build-*.log
 *.pid
 
+# Keep the artifact dirs tracked via .gitkeep (dir ignored, contents ignored, .gitkeep kept)
+!.cursor/tmp/
+.cursor/tmp/*
+!.cursor/tmp/.gitkeep
+!.cursor/mcp-artifacts/
+.cursor/mcp-artifacts/*
+!.cursor/mcp-artifacts/.gitkeep
+

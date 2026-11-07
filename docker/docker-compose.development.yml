@@ -1,7 +1,7 @@
 # App service cho development. Include infrastructure (postgres + redis always,
 # kafka/clickhouse/timescale qua --profile).
 #
-# Env: ../.env.fresh (REQUIRED, no .env fallback).
+# Env: .env.fresh (REQUIRED, no .env fallback).
 # NODE_ENV=development: bật Swagger UI (/api/docs) + auto-migration khi boot.
 #
 # Xem ../docs/DOCKER_SETUP.md để biết chi tiết + smoke test commands.
@@ -18,7 +18,7 @@ services:
     image: kryptos-core-backend:dev
     restart: unless-stopped
     env_file:
-      - ../.env.fresh
+      - .env.fresh
     environment:
       # Force dev mode regardless of what's in .env.fresh.
       NODE_ENV: development
