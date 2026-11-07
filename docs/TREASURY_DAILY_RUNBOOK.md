@@ -4,7 +4,7 @@
 
 Chạy mọi lệnh `npm run treasury:*` từ thư mục **`be-cryptocurrency-trading-app`** (backend đã cài `npm install`).
 
-> **Lưu ý 2026-09-07:** Cấu hình E2E ưu tiên đọc từ DB (`treasury_e2e_configs` table, status `ACTIVE` theo env); `scripts/treasury-e2e.env` chỉ còn fallback dev. Xem [`TREASURY_E2E_CONFIG_DB_UI_PLAN.md`](TREASURY_E2E_CONFIG_DB_UI_PLAN.md).
+> **Lưu ý 2026-09-07:** Cấu hình E2E ưu tiên đọc từ DB (`treasury_e2e_configs` table, status `ACTIVE` theo env); `scripts/treasury-e2e.env` chỉ còn fallback dev (file local, KHÔNG commit). Xem [`TREASURY_E2E_CONFIG_DB_UI_PLAN.md`](TREASURY_E2E_CONFIG_DB_UI_PLAN.md).
 
 Hướng dẫn này được sử dụng để củng cố quy trình nạp/rút coin trên mạng thử nghiệm (testnet), tuân theo các nguyên tắc:
 - Backend (BE) quản lý trạng thái tài chính.
@@ -33,6 +33,9 @@ Trong môi trường phát triển (dev), trình chạy mặc định:
 Nếu cần chạy đầy đủ E2E, ưu tiên tạo cấu hình ACTIVE trong Admin UI -> Treasury E2E Config. File `scripts/treasury-e2e.env` chỉ còn là fallback/override dev từ mẫu:
 - `scripts/treasury-e2e.env.example`
 
+> `scripts/treasury-e2e.env` là file local chứa token/secret thật — KHÔNG được commit.
+> Copy từ mẫu `.example` rồi điền giá trị; file đã nằm trong `.gitignore`.
+
 Chạy riêng luồng E2E:
 
 ```bash
@@ -45,24 +48,14 @@ Chạy riêng kiểm tra sức khỏe và báo cáo đối soát:
 npm run treasury:health
 ```
 
-Đăng ký Windows Task Scheduler (02:30 mỗi ngày):
-
-```bash
-npm run treasury:schedule:register
-```
-
-Mặc định tác vụ được tạo với `RunLevel=Limited` để tránh lỗi quyền truy cập.
-Nếu cần `RunLevel=Highest`, hãy chạy script trực tiếp với quyền quản trị (admin):
+Đăng ký Windows Task Scheduler (02:30 mỗi ngày) — dùng Task Scheduler GUI, trỏ action vào:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/register-treasury-daily-task.ps1 -RunWithHighest
+npm run treasury:daily
 ```
 
-Gỡ bỏ tác vụ trong Task Scheduler:
-
-```bash
-npm run treasury:schedule:unregister
-```
+> Script `scripts/register-treasury-daily-task.ps1` đã bị gỡ bỏ cùng đợt cleanup script;
+> đăng ký task thủ công trong Windows Task Scheduler (chạy với `npm run treasury:daily`).
 
 ## 3) Nguồn cấu hình cho script E2E
 

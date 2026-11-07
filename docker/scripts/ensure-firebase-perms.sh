@@ -4,8 +4,8 @@
 # container can read the file (compose bind mount does NOT remap ownership).
 #
 # Usage:
-#   ./scripts/docker/ensure-firebase-perms.sh         # chmod 644 if missing
-#   ./scripts/docker/ensure-firebase-perms.sh --check # report only, no fix
+#   ./docker/scripts/ensure-firebase-perms.sh         # chmod 644 if missing
+#   ./docker/scripts/ensure-firebase-perms.sh --check # report only, no fix
 #
 # Cross-platform notes:
 #   - On Linux/macOS host: chmod 644 works as expected.
@@ -68,4 +68,4 @@ echo "Fixing permissions: chmod 644 ${TARGET}"
 chmod 644 "${TARGET}"
 NEW_MODE="$(stat -c '%a' "${TARGET}" 2>/dev/null || stat -f '%Lp' "${TARGET}")"
 echo "New mode=${NEW_MODE}"
-echo "Done. You can now run ./scripts/docker/up.sh"
+echo "Done. You can now run ./docker/scripts/up.sh"

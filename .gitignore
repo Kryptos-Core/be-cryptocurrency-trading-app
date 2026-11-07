@@ -6,8 +6,12 @@ dist/
 # Environment (do not commit secrets)
 .env.development
 .env.staging
+.env.fresh
 .env.prod
 # .env.*
+
+# Treasury E2E local fallback env (chứa bearer token thật — KHÔNG commit)
+scripts/treasury-e2e.env
 
 ./reports/*.txt
 ./reports/*.json
@@ -34,3 +38,11 @@ src/coverage/
 reports/depcruise-graph.html
 reports/depcruise-baseline.json
 reports/depcruise-latest.json
+
+# Artifact placement (throwaway scripts, logs, MCP outputs must live under .cursor/)
+.cursor/tmp/
+.cursor/mcp-artifacts/
+docker/*.log
+docker/build-*.log
+*.pid
+

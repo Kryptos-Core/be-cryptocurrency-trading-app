@@ -1,6 +1,6 @@
 # Kafka trong `be-cryptocurrency-trading-app` — Logic hiện tại & vòng đời local dev
 
-> Last reviewed: 2026-09-07 — verified against `docker-compose.infrastructure.development.yml`, `docker-compose.development.yml`, `scripts/docker/cleanup-kafka-volumes.{ps1,sh,js}`, `src/common/outbox/{outbox.module,kafka-outbox-event-publisher,kafka-outbox-dlq-publisher,kafka-producer-circuit-breaker,outbox-relay}.ts`, `src/common/kafka/{kafka.module,kafka-consumer-runner}.ts`, `.env.development.example`, `package.json`.
+> Last reviewed: 2026-09-07 — verified against `docker/docker-compose.infrastructure.development.yml`, `docker/docker-compose.development.yml`, `docker/scripts/cleanup-kafka-volumes.sh`, `src/common/outbox/{outbox.module,kafka-outbox-event-publisher,kafka-outbox-dlq-publisher,kafka-producer-circuit-breaker,outbox-relay}.ts`, `src/common/kafka/{kafka.module,kafka-consumer-runner}.ts`, `.env.development.example`, `package.json`.
 >
 > **2026-09-07 addendum:** Bounded DLQ retry counter đã tăng visibility — `outbox:dlq:{eventType}` Redis key INCR mỗi fail, surfaced vào ops dashboard. Idempotent producer + `acks=-1, maxInFlight=1` vẫn là default.
 >
@@ -30,9 +30,9 @@ Tài liệu này tổng hợp **logic Kafka hiện đang chạy trong repo** (c�
 | DLQ publisher | Bật theo `KAFKA_DLQ_TOPIC_ENABLED` | `src/common/outbox/kafka-outbox-dlq-publisher.service.ts` |
 | Circuit Breaker cho producer | 5 fail liên tiếp → OPEN 60s → HALF_OPEN 1 trial | `src/common/outbox/kafka-producer-circuit-breaker.service.ts` + `circuit-breaker.ts` |
 | Consumer runner | Tắt mặc định, scaffold sẵn | `src/common/kafka/kafka-consumer-runner.service.ts`, `src/common/kafka/kafka.module.ts` |
-| Cleanup volumes (Node wrapper + `.sh` + `.ps1`) | Bắt buộc khi `__cluster_metadata` log bị stale; KRaft không còn `NodeExistsException` | `scripts/docker/cleanup-kafka-volumes.{js,sh,ps1}` |
+| Cleanup volumes (`.sh`) | Bắt buộc khi `__cluster_metadata` log bị stale; KRaft không còn `NodeExistsException` | `docker/scripts/cleanup-kafka-volumes.sh` |
 | Outbox relay coordination | Redis lock `outbox:relay:lock` (TTL 45s) + `pessimistic_write` + `skip_locked` | `src/common/outbox/outbox-relay.service.ts` |
-| Tạo topic nhanh (dev) | Optional auto-create trong broker; explicit script dùng cho prod | `scripts/create-kafka-topics.js` |
+| Tạo topic nhanh (dev) | Broker tự auto-create topic (`KAFKA_AUTO_CREATE_TOPICS_ENABLE=true`) | `docker/docker-compose.infrastructure.development.yml` |
 
 ### 1.3 Env liên quan (`.env.development.example`)
 
@@ -127,7 +127,7 @@ Phần này dựng lại **từ `git log`** để trả lời câu hỏi "logic 
 **Đây là commit quan trọng nhất trả lời câu hỏi "vì sao lúc đầu restart là hỏng".**
 
 - Thêm `restart: "no"` cho cả `zookeeper` và `kafka` trong compose (override default Docker auto-restart). Lý do: khi `unless-stopped` (default) mà container crash, Docker lặp lại restart loop trong khi trạng thái trên disk (Zookeeper znodes, Kafka log) bị "frozen" không nhất quán → broker khởi động lại ném lỗi `KeeperErrorCode = NodeExistsException` (Zookeeper đã có znodes từ session cũ, broker ID conflict) và **không bao giờ recover được**, mỗi lần restart càng làm tệ hơn vì volume bị rewrite liên tục.
-- Tạo `scripts/docker/cleanup-kafka-volumes.ps1` + `.sh`:
+- Tạo `scripts/docker/cleanup-kafka-volumes.ps1` + `.sh` (nay còn `docker/scripts/cleanup-kafka-volumes.sh`):
   1. `docker stop` & `docker rm` 2 container Kafka + Zookeeper.
   2. Backup 3 named volume (`*_zookeeper_data`, `*_zookeeper_txn`, `*_kafka_data`) ra `kafka-volume-backup-{ts}.tar.gz` qua `alpine:latest`.
   3. `docker volume rm` 3 volume đó.
@@ -142,7 +142,7 @@ Phần này dựng lại **từ `git log`** để trả lời câu hỏi "logic 
 ### 2.5 Commit `a2cb42d` — refactor(docker): replace PowerShell cleanup script with cross-platform Node.js wrapper (2026-05-22)
 
 - Thêm `scripts/docker/cleanup-kafka-volumes.js`: detect OS, gọi `.sh` (Unix) hoặc `.ps1` (Windows). `package.json` chuyển `docker:kafka:cleanup` từ `pwsh` sang `node scripts/docker/cleanup-kafka-volumes.js`.
-- Đây là cách gọi cross-platform hiện tại: `npm run docker:kafka:cleanup` hoặc `node scripts/docker/cleanup-kafka-volumes.js [-y|--yes]`.
+- (Hiện tại: wrapper `.js` + `.ps1` đã bị gỡ bỏ; dùng `docker/scripts/cleanup-kafka-volumes.sh`.)
 
 ### 2.6 Commit `eefc904` — chore: restructure Docker Compose setup for development environment (2026-07-30)
 
@@ -197,7 +197,7 @@ Bốn cải tiến xếp chồng lên nhau:
    - Operator phải tự quyết định: chạy lại (sẽ thành công nếu state còn sạch) hoặc cleanup (nếu state đã hỏng).
 2. **Cleanup scripts cross-platform** (`76e72a2` + `c384475` + `a2cb42d`)
    - Dừng container → backup volume → xóa volume → khởi động lại sạch. Tự động phát hiện OS, có backup best-effort trước khi xóa để không mất dữ liệu.
-   - Script `cleanup-kafka-volumes.js` là wrapper gọi `.sh` hoặc `.ps1`; package.json expose `npm run docker:kafka:cleanup`.
+   - Script `cleanup-kafka-volumes.sh` là bản duy nhất còn lại (bản `.ps1` + wrapper `.js` đã bị gỡ bỏ vì trùng lặp).
 3. **Healthcheck hardening** trong compose (`start_period: 60s`, retries cao hơn) — tránh Docker kill container trong khi broker đang warm up.
 4. **`confluentinc/cp-kafka:7.6.1`** kết hợp **named volumes** (`kafka_data`, `zookeeper_data`, `zookeeper_txn`) để giữ cluster ID, znodes, log segments đồng bộ giữa các lần restart bình thường — đây là điều kiện để restart "bình thường" thực sự hoạt động.
 
@@ -212,7 +212,7 @@ Sau khi state ổn định (volume sạch + named volume persistent + container 
 Hai lưu ý vận hành để restart vẫn "bình thường":
 
 - **Tắt hẳn qua `docker compose stop`** (gửi SIGTERM, 10s timeout) thay vì `docker kill` / `docker compose kill` / tắt Docker Desktop từ taskbar. Tắt Docker Desktop đôi khi tương đương `kill -9` cả daemon → container bị SIGKILL, dễ rơi vào tình trạng ban đầu.
-- Nếu trước đó đã từng crash giữa chừng / cắt điện đột ngột / máy reboot mất điện, **chạy `npm run docker:kafka:cleanup` một lần** trước khi `up`. Script sẽ backup + recreate sạch.
+- Nếu trước đó đã từng crash giữa chừng / cắt điện đột ngột / máy reboot mất điện, **chạy `./docker/scripts/cleanup-kafka-volumes.sh -y` một lần** trước khi `up`. Script sẽ backup + recreate sạch.
 
 ### 3.4 Logic còn "chưa có / chưa xong" cho production
 
@@ -263,9 +263,7 @@ npm run docker:infra:health
 ### 4.2 Khi Kafka không chịu start (stale `__cluster_metadata`, cluster ID lệch…)
 
 ```bash
-npm run docker:kafka:cleanup
-# Hoặc cross-platform thủ công:
-node scripts/docker/cleanup-kafka-volumes.js -y
+./docker/scripts/cleanup-kafka-volumes.sh -y
 ```
 
 Script này (sau migration KRaft 2026-08-16):
@@ -288,24 +286,18 @@ docker exec kryptos-core-dev-kafka kafka-broker-api-versions --bootstrap-server 
 ```bash
 # Dev: bật auto-create (KAFKA_AUTO_CREATE_TOPICS_ENABLE=true) — không cần tạo trước
 # List topic
-npm run kafka:topics:list
-
-# Tạo topic cho prod (script trỏ vào KAFKA_BROKER qua env, default localhost:9092)
-KAFKA_BROKER=localhost:29092 npm run kafka:topics:create
+docker exec kryptos-core-dev-kafka \
+  kafka-topics --bootstrap-server localhost:9092 --list
 ```
 
-`scripts/create-kafka-topics.js` định nghĩa các topic:
-
-```text
-kryptos-core.orderplaced        partitions 6, RF 1
-kryptos-core.ordercancelled      partitions 6, RF 1
-kryptos-core.tradeexecuted       partitions 6, RF 1
-kryptos-core.depositconfirmed    partitions 3, RF 1
-kryptos-core.walletbalancechanged partitions 6, RF 1
-kryptos-core.market.ticker       partitions 3, RF 1
-```
-
-⚠ Lưu ý: tên topic trong script (`kryptos-core.*`) **không trùng** với `KafkaOutboxEventPublisher.resolveTopic()` mặc định (`{prefix}.{eventType.toLowerCase().replace(/[^a-z0-9]+/g, '.')}`). Topic thực tế phát ra từ code NestJS là `kryptos-core.order.created`, `kryptos-core.trade.executed`, … (xem `OutboxIntegrationEventType` ở `src/common/integration-events/integration-event-catalog.ts`). Script `create-kafka-topics.js` chỉ phù hợp khi cần tạo trước các topic tương ứng — nên cập nhật danh sách cho khớp với runtime.
+> Script `scripts/create-kafka-topics.js` đã bị gỡ bỏ: broker đã bật
+> `KAFKA_AUTO_CREATE_TOPICS_ENABLE=true` (dev + staging) nên topic được tạo tự động
+> khi publisher publish lần đầu. Nếu cần tạo topic thủ công cho prod, dùng
+> `docker exec <kafka-container> kafka-topics --bootstrap-server <broker> --create --topic <name>`.
+>
+> Lưu ý: topic runtime thực tế do `KafkaOutboxEventPublisher.resolveTopic()` sinh ra —
+> `kryptos-core.order.created`, `kryptos-core.trade.executed`, … (xem
+> `OutboxIntegrationEventType` ở `src/common/integration-events/integration-event-catalog.ts`).
 
 ### 4.4 Bật Kafka cho backend (khi container đã chạy)
 
@@ -438,7 +430,7 @@ kafka:
 Trước đây `docker-compose.development.yml` định nghĩa 3 Go service với
 `KAFKA_BROKERS=kafka:9092` qua Docker DNS nội bộ. Khi đó:
 - Truy cập từ **bên trong** Docker network dùng `kafka:9092` (PLAINTEXT).
-- Truy cập từ **host** (dev tool, `scripts/create-kafka-topics.js`) dùng `localhost:29092` (PLAINTEXT_EXTERNAL đã được `ports:` map ra host).
+- Truy cập từ **host** (dev tool, `kafka-topics` CLI) dùng `localhost:29092` (PLAINTEXT_EXTERNAL đã được `ports:` map ra host).
 
 Đây là lý do compose khai 2 listener ngoài (`KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_EXTERNAL:PLAINTEXT` — listener thứ 3 là `CONTROLLER` cho Raft quorum, không advertise) — code Go service trước đây thấy broker qua DNS nội bộ, code dev thấy qua localhost.
 
@@ -450,7 +442,7 @@ Trước đây `docker-compose.development.yml` định nghĩa 3 Go service vớ
 2. **Backend env `EVENT_PUBLISHER_DRIVER` khớp?** `kafka` ↔ container đang chạy, `noop` ↔ không có container (hoặc muốn test mà không cần Kafka).
 3. **`KAFKA_BROKERS` đúng listener?** Trong container network: `kafka:9092`. Từ host: `localhost:29092`.
 4. **Restart an toàn?** Dùng `docker compose stop` rồi `start`, không dùng `kill` / tắt Docker Desktop cưỡng bức.
-5. **Volume integrity?** Sau crash cứng / cắt điện, chạy `npm run docker:kafka:cleanup`.
+5. **Volume integrity?** Sau crash cứng / cắt điện, chạy `./docker/scripts/cleanup-kafka-volumes.sh -y`.
 6. **Backend có kết nối?** Bật `EVENT_PUBLISHER_DRIVER=kafka`, restart NestJS, kiểm tra log `"Kafka outbox publisher connected brokers=... idempotent=true maxInFlight=1 acks=-1"`. Nếu không thấy, kiểm tra circuit breaker state qua admin endpoint.
 7. **Outbox có tiến triển?** `/api/v1/admin/outbox/stats` (qua `OutboxAdminService`) — `unpublishedRows`, `deadLetterRows`, `oldestUnpublishedAgeSeconds`.
 8. **KRaft controller active?** Log KRaft trong container: `kafka_controller_active_count == 1` (xem `kafka-broker-api-versions`); nếu controller không active, cluster không elect được leader.
@@ -494,6 +486,5 @@ Từ `docs/KAFKA_EVENT_BUS_SOURCE_OF_TRUTH_PLAN.md` (archive) + audit 2026-07-28
 | Event catalog (15+ types) | `src/common/integration-events/integration-event-catalog.ts` |
 | Kafka module (consumer) | `src/common/kafka/kafka.module.ts`, `kafka-consumer-runner.service.ts` |
 | Runtime setting `KAFKA_DLQ_TOPIC_ENABLED` | `src/modules/system-config/runtime-settings.definitions.ts:423-430` |
-| `docker:kafka:cleanup` script | `package.json:50` → `scripts/docker/cleanup-kafka-volumes.js` |
-| Topic tạo sẵn (legacy) | `scripts/create-kafka-topics.js` |
+| Cleanup volumes script | `docker/scripts/cleanup-kafka-volumes.sh` |
 | Env example | `.env.development.example` dòng 26-36 |

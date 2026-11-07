@@ -55,7 +55,7 @@
 >
 > 1. KHÔNG paste thẳng secret vào `.env.development` và commit. Repo đã purge `.env.development` khỏi git history bằng `git-filter-repo`.
 > 2. Secrets được lưu trong GCP Secret Manager dưới project `SECRET_MANAGER_PROJECT_ID`. App pull lúc boot qua `bootstrap-secrets.ts`.
-> 3. Local dev có thể dùng `secret-manager-bootstrap.sh` (xem `scripts/setup-secret-manager.sh`) để fetch xuống `/run/secrets/*.env` rồi mount vào container.
+> 3. Local dev có thể dùng `gcloud secrets versions access` để fetch secret xuống `/run/secrets/*.env` rồi mount vào container (xem `docs/SECRETS_QUICKSTART.md`).
 > 4. Sau khi boot, chạy `npm run audit:config` để verify env thực tế khớp với `env.validation.ts`.
 
 Lưu các giá trị mới vào `1Password/KeePass`. **KHÔNG commit lên git.**

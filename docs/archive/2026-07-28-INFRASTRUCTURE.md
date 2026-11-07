@@ -184,7 +184,7 @@ clickhouse:
     CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
   volumes:
     - clickhouse_data:/var/lib/clickhouse
-    - ./scripts/docker/clickhouse-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    - ./docker/scripts/clickhouse-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
   healthcheck:
     test: ["CMD", "wget", "--spider", "-q", "localhost:8124/ping"]
     interval: 10s
@@ -223,18 +223,15 @@ timescaledb:
 Khi Kafka gặp lỗi `NodeExistsException` (thường do crash không clean), chạy:
 
 ```bash
-# PowerShell
-.\scripts\docker\cleanup-kafka-volumes.ps1
-
 # Bash
-bash scripts/docker/cleanup-kafka-volumes.sh
+bash docker/scripts/cleanup-kafka-volumes.sh
 ```
 
 Script sẽ xóa các Kafka volumes và Zookeeper data để bootstrap lại từ đầu.
 
 **ClickHouse Init SQL**
 
-File `scripts/docker/clickhouse-init.sql` tạo schema cho analytics:
+File `docker/scripts/clickhouse-init.sql` tạo schema cho analytics:
 
 ```sql
 CREATE DATABASE IF NOT EXISTS analytics;

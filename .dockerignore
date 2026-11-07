@@ -5,6 +5,7 @@ dist
 *.md
 .env*
 !.env.prod.example
+!.env.fresh.example
 coverage
 .nyc_output
 .DS_Store

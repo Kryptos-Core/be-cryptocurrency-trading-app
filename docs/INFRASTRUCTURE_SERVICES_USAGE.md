@@ -157,9 +157,9 @@ KAFKA_DLQ_TOPIC_ENABLED=true
 
 1. **Module đã viết nhưng chưa wire**: `src/common/clickhouse/clickhouse.module.ts` được khai báo, nhưng **không có module nào import nó** (verified — không có match `ClickHouseModule` trong `imports`). Hệ quả: `ClickHouseAuditConsumerService` **không bao giờ được instantiate** ở runtime.
 2. **Không dùng official SDK**: `@clickhouse/client` **không có trong `package.json`**. Service dùng global `fetch` + manual SQL string-build. Phase 5c = basic sink, không phải heavy integration.
-3. **Schema qua Docker init-volume**: `scripts/docker/clickhouse-init.sql` được mount vào `/docker-entrypoint-initdb.d/`, chạy 1 lần khi container khởi tạo volume trống. **Không có migration runner**.
+3. **Schema qua Docker init-volume**: `docker/scripts/clickhouse-init.sql` được mount vào `/docker-entrypoint-initdb.d/`, chạy 1 lần khi container khởi tạo volume trống. **Không có migration runner**.
 
-### Schema (từ `scripts/docker/clickhouse-init.sql`)
+### Schema (từ `docker/scripts/clickhouse-init.sql`)
 
 ```sql
 CREATE DATABASE IF NOT EXISTS analytics ENGINE = Atomic;
@@ -216,7 +216,7 @@ CLICKHOUSE_DB=default
 
 - `src/common/clickhouse/` — service + module.
 - `src/migrations/clickhouse/1800000001001-CreateEventAuditLog.sql` — DDL (duplicated với docker-init).
-- `scripts/docker/clickhouse-init.sql` — schema init qua volume mount.
+- `docker/scripts/clickhouse-init.sql` — schema init qua volume mount.
 - `docker-compose.infrastructure.{development,staging}.yml` — `clickhouse` service dưới profile `clickhouse`.
 
 ---

@@ -7,8 +7,8 @@
 # archive, then removes the stale volume so Kafka can start fresh.
 #
 # Usage:
-#   ./scripts/docker/cleanup-kafka-volumes.sh       # Interactive (prompts for confirm)
-#   ./scripts/docker/cleanup-kafka-volumes.sh -y   # Non-interactive
+#   ./docker/scripts/cleanup-kafka-volumes.sh       # Interactive (prompts for confirm)
+#   ./docker/scripts/cleanup-kafka-volumes.sh -y   # Non-interactive
 
 set -e
 
@@ -36,7 +36,8 @@ TARGET_VOLUMES=(
 )
 BACKUP_DIR="kafka-volume-backup-$(date +'%Y%m%d%H%M%S')"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+DOCKER_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+REPO_ROOT="$(cd "${DOCKER_DIR}/.." && pwd)"
 AUTO_CONFIRM=false
 
 if [[ "${1:-}" == "-y" ]] || [[ "${1:-}" == "--yes" ]]; then
@@ -129,7 +130,8 @@ echo -e "\033[1;32m      Volumes removed.\033[0m"
 # Step 4: Restart Kafka
 echo -e "\033[1;33m[4/4] Starting Kafka stack...\033[0m"
 cd "$REPO_ROOT"
-docker compose -f docker-compose.infrastructure.yml --profile kafka up -d
+docker compose --env-file "${REPO_ROOT}/.env.fresh" \
+  -f "${DOCKER_DIR}/docker-compose.infrastructure.development.yml" --profile kafka up -d
 
 echo ""
 echo -e "\033[1;36m=== Done ===\033[0m"

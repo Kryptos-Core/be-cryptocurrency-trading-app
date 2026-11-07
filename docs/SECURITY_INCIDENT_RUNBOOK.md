@@ -1,6 +1,6 @@
 # 🚨 RUNBOOK SỰ CỐ BẢO MẬT — be-cryptocurrency-trading-app
 
-> **Last reviewed: 2026-09-07** — verified against `docs/security/incidents/2026-09-07-secret-leak.md` (incident report), `docs/security/secret-rotation.md` (rotation playbook), `src/config/secret-manager.module.ts`, `src/config/bootstrap-secrets.ts`, `scripts/setup-secret-manager.sh`, `.github/workflows/secret-scan.yml`.
+> **Last reviewed: 2026-09-07** — verified against `docs/security/incidents/2026-09-07-secret-leak.md` (incident report), `docs/security/secret-rotation.md` (rotation playbook), `src/config/secret-manager.module.ts`, `src/config/bootstrap-secrets.ts`, `.github/workflows/secret-scan.yml`.
 
 **Repo**: `Kryptos-Core/be-cryptocurrency-trading-app`
 **Branch**: `develop` (HEAD `2b2a93c`) — file `firebase-service-account.json` hiện đang public

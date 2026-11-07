@@ -19,13 +19,13 @@
 
 ### Trên macOS / Linux
 ```bash
-bash scripts/generate-secrets.sh > /tmp/new-secrets.txt
+openssl rand -base64 32 > /tmp/new-secrets.txt
 # Sau đó copy từng giá trị vào .env.production trên VPS
 ```
 
 ### Trên Windows
 ```powershell
-pwsh scripts/generate-secrets.ps1
+openssl rand -base64 32
 # Sau đó copy từng giá trị vào .env.production trên VPS
 ```
 

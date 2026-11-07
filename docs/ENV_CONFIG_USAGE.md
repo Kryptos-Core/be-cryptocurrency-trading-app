@@ -1,6 +1,6 @@
 # Cấu hình môi trường - Cập nhật theo mã nguồn hiện tại
 
-> Last reviewed: 2026-09-07 — verified against `.env.development.example`, `src/config/env.validation.ts`, `src/config/app.config.ts`, `src/modules/system-config/runtime-settings.definitions.ts`, `src/config/audit-config-keys.mjs`.
+> Last reviewed: 2026-09-07 — verified against `.env.development.example`, `src/config/env.validation.ts`, `src/config/app.config.ts`, `src/modules/system-config/runtime-settings.definitions.ts`, `scripts/audit-config-keys.mjs`.
 >
 > **Bắt buộc**: Sau khi thêm biến mới vào `.env.*.example`, chạy `npm run audit:config` để xác minh biến đó đã có trong `EnvironmentVariables` + `envVarKeys` của `env.validation.ts`. Nếu không, biến sẽ bị `validate` loại và `ConfigService.get()` trả về `undefined` (đã gặp với `WALLETCONNECT_*` trước khi bổ sung, và `VILAO_*` ở lần seed đầu).
 

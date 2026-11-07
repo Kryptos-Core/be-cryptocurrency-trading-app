@@ -126,14 +126,11 @@ If the broker refuses to start with errors mentioning `__cluster_metadata`, `Bad
 
 ```bash
 # Linux / macOS
-./scripts/docker/cleanup-kafka-volumes.sh -y
-
-# Windows
-powershell -ExecutionPolicy Bypass -File scripts\docker\cleanup-kafka-volumes.ps1 -AutoConfirm
-
-# Cross-platform wrapper
-npm run docker:kafka:cleanup
+./docker/scripts/cleanup-kafka-volumes.sh -y
 ```
+
+> Chỉ còn bản `.sh` (cross-platform qua Git Bash/WSL). Bản `.ps1` và wrapper `.js`
+> đã bị gỡ bỏ vì trùng lặp và tham chiếu compose file/path không còn tồn tại.
 
 The script backs up `be-cryptocurrency-trading-app_kafka_data` (which contains the `__cluster_metadata` partition) to a timestamped `kafka-volume-backup-*.tar.gz`, then removes the volume and brings Kafka back up. The named volume is auto-recreated by Docker.
 

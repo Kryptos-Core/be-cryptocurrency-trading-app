@@ -1,21 +1,17 @@
 #!/usr/bin/env bash
-# up.sh — bring up the local stack using .env.development.
+# up.sh — bring up the local stack using .env.fresh.
 #
-# Each compose file pairs with its own .env file. This script defaults to the
-# development pair but lets you target any environment.
+# Each compose file pairs with .env.fresh. This script defaults to the
+# development compose file but lets you target any environment.
 #
 # Usage:
-#   ./scripts/docker/up.sh                            # development (default)
-#   ./scripts/docker/up.sh staging                    # .env.staging + docker-compose.staging.yml
-#   ./scripts/docker/up.sh staging --infra-only       # only infra pieces from the staging compose
-#   ./scripts/docker/up.sh development --down         # stop + remove volumes
+#   ./docker/scripts/up.sh                            # development (default)
+#   ./docker/scripts/up.sh staging                    # docker-compose.staging.yml
+#   ./docker/scripts/up.sh staging --infra-only       # only infra pieces from the staging compose
+#   ./docker/scripts/up.sh development --down         # stop + remove volumes
 #
 # Pairing is enforced by compose-env.sh: a bare .env file at repo root causes
 # the script to abort.
-#
-# Note (2026-09-06): the `--services-only` flag for Go services was removed
-# together with the market-aggregator / matching-engine / public-ws-gateway
-# stack.
 
 set -euo pipefail
 
@@ -49,11 +45,7 @@ DOCKER_BASE=(docker compose --env-file "${ENV_FILE}")
 
 if [[ "${DOWN}" == true ]]; then
     echo "==> Stopping and removing containers + volumes for ${ENV_NAME}"
-    if [[ -n "${INFRA_FILE:-}" ]]; then
-        "${DOCKER_BASE[@]}" -f "${COMPOSE_FILE}" down -v
-    else
-        "${DOCKER_BASE[@]}" -f "${COMPOSE_FILE}" down -v
-    fi
+    "${DOCKER_BASE[@]}" -f "${COMPOSE_FILE}" down -v
     exit $?
 fi
 

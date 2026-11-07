@@ -1,12 +1,12 @@
 # App service cho staging (VPS). Include infrastructure.
 #
-# Env: .env.staging (REQUIRED, no .env fallback).
-# NODE_ENV truyền qua .env.staging (mặc định production — không bật Swagger UI,
+# Env: ../.env.fresh (REQUIRED, no .env fallback).
+# NODE_ENV truyền qua compose (mặc định production — không bật Swagger UI,
 # không auto-migration; phải chạy `npm run db:migrate:prod` thủ công sau khi
 # up container).
 #
 # App listen port 8083 để tránh đụng với dev (8081) và các dự án khác (8082).
-# Xem docs/DOCKER_SETUP.md để biết chi tiết.
+# Xem ../docs/DOCKER_SETUP.md để biết chi tiết.
 
 name: kryptos-core-staging
 
@@ -16,13 +16,13 @@ include:
 services:
   app:
     build:
-      context: .
-      dockerfile: Dockerfile.staging
+      context: ..
+      dockerfile: docker/Dockerfile.staging
     container_name: kryptos-core-app-staging
     image: kryptos-core-backend:staging
     restart: unless-stopped
     env_file:
-      - .env.staging
+      - ../.env.fresh
     environment:
       # Production-like runtime (no Swagger, no auto-migration).
       NODE_ENV: production
@@ -39,10 +39,10 @@ services:
     volumes:
       # Mount encrypted seed file as read-only secret volume (production pattern).
       # File MUST exist on host at src/seed/data/users.json.enc before `up`.
-      # File is decrypted at runtime using SEED_DATA_ENCRYPTION_KEY from .env.staging.
-      - ./src/seed/data/users.json.enc:/run/seeds/users.json.enc:ro
-      - ./firebase-service-account.json:/app/firebase-service-account.json:ro
-      - ./logs:/app/logs:rw
+      # File is decrypted at runtime using SEED_DATA_ENCRYPTION_KEY from .env.fresh.
+      - ../src/seed/data/users.json.enc:/run/seeds/users.json.enc:ro
+      - ../firebase-service-account.json:/app/firebase-service-account.json:ro
+      - ../logs:/app/logs:rw
     depends_on:
       postgres:
         condition: service_healthy

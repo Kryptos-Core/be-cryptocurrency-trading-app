@@ -1,10 +1,10 @@
 # App service cho development. Include infrastructure (postgres + redis always,
 # kafka/clickhouse/timescale qua --profile).
 #
-# Env: .env.development (REQUIRED, no .env fallback).
+# Env: ../.env.fresh (REQUIRED, no .env fallback).
 # NODE_ENV=development: bật Swagger UI (/api/docs) + auto-migration khi boot.
 #
-# Xem docs/DOCKER_SETUP.md để biết chi tiết + smoke test commands.
+# Xem ../docs/DOCKER_SETUP.md để biết chi tiết + smoke test commands.
 
 include:
   - ./docker-compose.infrastructure.development.yml
@@ -12,15 +12,15 @@ include:
 services:
   app:
     build:
-      context: .
-      dockerfile: Dockerfile.development
+      context: ..
+      dockerfile: docker/Dockerfile.development
     container_name: kryptos-core-app
     image: kryptos-core-backend:dev
     restart: unless-stopped
     env_file:
-      - .env.development
+      - ../.env.fresh
     environment:
-      # Force dev mode regardless of what's in .env.development.
+      # Force dev mode regardless of what's in .env.fresh.
       NODE_ENV: development
       PORT: "3000"
       CORE_DB_HOST: postgres
@@ -29,8 +29,8 @@ services:
     ports:
       - "127.0.0.1:8081:3000"
     volumes:
-      # Xem scripts/docker/ensure-firebase-perms.sh nếu app fail với EACCES.
-      - ./firebase-service-account.json:/app/firebase-service-account.json:ro
+      # Xem docker/scripts/ensure-firebase-perms.sh nếu app fail với EACCES.
+      - ../firebase-service-account.json:/app/firebase-service-account.json:ro
     depends_on:
       postgres:
         condition: service_healthy

@@ -70,7 +70,7 @@ Lưu ý: script dev trong `package.json` là `npm run dev` (không còn `start:d
 | `npm run lint:boundaries` | Module boundary guard (`scripts/check-module-boundaries.mjs`) |
 | `npm run lint:uow` | Direct `dataSource.transaction` guard (`scripts/check-uow-policy.mjs`) |
 | `npm run docker:infra:up` / `:up:full` / `:down` / `:logs` / `:health` | Docker compose infrastructure |
-| `npm run treasury:e2e` / `treasury:health` / `treasury:daily` / `treasury:schedule:register` | Treasury runbook |
+| `npm run treasury:e2e` / `treasury:health` / `treasury:daily` | Treasury runbook |
 | `npm run deploy:prod:up` / `:build` / `:migrate` / `:full` | Production deploy |
 
 ## Kiểm tra nhanh

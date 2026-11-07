@@ -10,13 +10,15 @@
 
 ```bash
 # macOS / Linux
-bash scripts/generate-secrets.sh
+openssl rand -base64 32
 
 # Windows PowerShell
-pwsh scripts/generate-secrets.ps1
+openssl rand -base64 32
 ```
 
-Script in ra tất cả self-generated secrets (DB password, JWT, encryption keys…).
+> Script `scripts/generate-secrets.{sh,ps1}` đã bị gỡ bỏ — dùng lệnh `openssl` trực tiếp
+> (mapping biến ↔ generator command ở bảng bên dưới).
+
 Copy từng dòng vào file env tương ứng.
 
 ## 2. Mapping biến ↔ generator command
