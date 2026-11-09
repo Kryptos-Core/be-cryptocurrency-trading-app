@@ -13,7 +13,7 @@ Checklist cực ngắn để bring up **staging** stack trên server mới theo 
 > Tham chiếu: [`security/incidents/2026-09-07-secret-leak.md`](security/incidents/2026-09-07-secret-leak.md) và [`security/secret-rotation.md`](security/secret-rotation.md).
 
 - Trước khi deploy, đảm bảo `docker/.env.fresh.staging` KHÔNG nằm trong git history (đã purge bằng `git-filter-repo`).
-- Secrets production đến từ GCP Secret Manager (`USE_SECRET_MANAGER=true` + `GOOGLE_CLOUD_PROJECT`), inject qua `bootstrap-secrets.ts` + `secret-manager.module.ts`. Không bake env thẳng vào image.
+- Secrets production đến từ GCP Secret Manager (`USE_SECRET_MANAGER=true` + `GOOGLE_CLOUD_PROJECT`), inject qua `bootstrap-secrets.ts`. Không bake env thẳng vào image.
 - Sau khi bring-up, chạy `npm run audit:config` để verify runtime settings khớp whitelist.
 - Verify `.gitignore` chứa `.env`, `.env.*` trước khi commit bất kỳ file config nào.
 

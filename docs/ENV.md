@@ -319,8 +319,11 @@ Cột `DateTime64(3, 'UTC')` **không** nhận chuỗi ISO-8601 có đuôi `Z`
 
 | Biến | Bắt buộc | Mô tả |
 |------|----------|-------|
-| `USE_SECRET_MANAGER` | `false` | Bật load secret từ GCP Secret Manager |
-| `GOOGLE_CLOUD_PROJECT` | Khi `USE_SECRET_MANAGER=true` | GCP project ID — **bắt buộc** |
+| `USE_SECRET_MANAGER` | `false` | Bật load secret từ GCP Secret Manager. Chấp nhận `true` / `1` / `yes` / `on` |
+| `GOOGLE_CLOUD_PROJECT` | Khi `USE_SECRET_MANAGER=true` | GCP project ID — **bắt buộc**, app fail-fast nếu thiếu |
+
+Danh sách secret được nạp khai báo trong `SECRET_NAMES` ở `src/config/bootstrap-secrets.ts`
+(allowlist đóng — secret ngoài danh sách sẽ **không** được load từ Secret Manager).
 
 ## Seed
 

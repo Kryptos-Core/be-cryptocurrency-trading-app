@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import * as dotenv from 'dotenv';
 
@@ -45,6 +45,37 @@ export function loadEnvFilesForCli(cwd: string = process.cwd()): void {
   const nodeEnv = nodeEnvForEnvFile();
   const suffix = envFileSuffixForNodeEnv(nodeEnv);
   dotenv.config({ path: path.join(cwd, `.env.${suffix}`) });
+}
+
+/**
+ * Read `.env.${suffix}` WITHOUT mutating `process.env`.
+ *
+ * Used by the secret bootstrap: it needs to see `USE_SECRET_MANAGER` /
+ * `GOOGLE_CLOUD_PROJECT` from the env file (so the flag works for native runs
+ * where nothing has loaded the file yet), but must not pin file values into
+ * `process.env`. `dotenv.config()` does not override variables that are
+ * already set, so calling it here would let a stale env file shadow the real
+ * secrets injected by Docker `env_file:` / the process environment.
+ *
+ * Returns an empty object when the file is missing. Read errors are logged
+ * and swallowed — an unreadable env file must not crash the boot, but it
+ * must be visible: silently ignoring it would disable Secret Manager
+ * without any trace.
+ */
+export function readEnvFile(cwd: string = process.cwd()): Record<string, string> {
+  const nodeEnv = nodeEnvForEnvFile();
+  const suffix = envFileSuffixForNodeEnv(nodeEnv);
+  const envPath = path.join(cwd, `.env.${suffix}`);
+
+  try {
+    if (!existsSync(envPath)) return {};
+    return dotenv.parse(readFileSync(envPath));
+  } catch (error) {
+    console.warn(
+      `[load-env-files] Could not read ${envPath}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return {};
+  }
 }
 
 /**

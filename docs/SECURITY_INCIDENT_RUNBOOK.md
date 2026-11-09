@@ -1,6 +1,6 @@
 # 🚨 RUNBOOK SỰ CỐ BẢO MẬT — be-cryptocurrency-trading-app
 
-> **Last reviewed: 2026-09-07** — verified against `docs/security/incidents/2026-09-07-secret-leak.md` (incident report), `docs/security/secret-rotation.md` (rotation playbook), `src/config/secret-manager.module.ts`, `src/config/bootstrap-secrets.ts`, `.github/workflows/secret-scan.yml`.
+> **Last reviewed: 2026-11-09** — verified against `docs/security/incidents/2026-09-07-secret-leak.md` (incident report), `docs/security/secret-rotation.md` (rotation playbook), `src/config/bootstrap-secrets.ts`, `src/config/env.validation.ts`, `.github/workflows/secret-scan.yml`.
 
 **Repo**: `Kryptos-Core/be-cryptocurrency-trading-app`
 **Branch**: `develop` (HEAD `2b2a93c`) — file `firebase-service-account.json` hiện đang public
@@ -367,19 +367,20 @@ Với mỗi biến trong `.env`, tạo một entry Secret Manager:
 echo -n "<giá trị>" | gcloud secrets create jwt-secret --data-file=- --project=kryptos-core-418c7
 ```
 
-Cập nhật NestJS bootstrap để load từ Secret Manager:
+Cơ chế load đã implement trong `src/config/bootstrap-secrets.ts` — app tự pull secret vào
+`process.env` lúc boot (trước `NestFactory.create()`), nên `ConfigService.get()` đọc được:
 
 ```typescript
-// src/config/secret-loader.ts
-import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
+// src/config/bootstrap-secrets.ts (rút gọn)
 const client = new SecretManagerServiceClient();
-export async function loadSecret(name: string): Promise<string> {
-  const [version] = await client.accessSecretVersion({
-    name: `projects/kryptos-core-418c7/secrets/${name}/versions/latest`,
-  });
-  return version.payload?.data?.toString() ?? '';
-}
+const [version] = await client.accessSecretVersion({
+  name: `projects/${projectId}/secrets/${resourceId}/versions/latest`,
+});
+process.env[envName] = version.payload?.data?.toString() ?? '';
 ```
+
+Tên resource id được suy ra tự động từ tên biến env (vd `JWT_SECRET` → `jwt-secret`).
+Danh sách secret nạp được khai báo trong `SECRET_NAMES` — thêm secret mới cần thêm entry ở đó.
 
 ### 4.4 Thêm bước CI fail khi phát hiện secret
 

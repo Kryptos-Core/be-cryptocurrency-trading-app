@@ -564,7 +564,7 @@ export function createAppConfig(env: EnvironmentVariables): AppConfig {
     )
     .setSecretManager(
       bool(env.USE_SECRET_MANAGER, false),
-      env.GOOGLE_CLOUD_PROJECT?.trim() || 'kryptos-core-418c7',
+      env.GOOGLE_CLOUD_PROJECT?.trim() || '',
     )
     .build();
 }

@@ -20,7 +20,6 @@ import { DatabaseProvidersModule } from './config/database.module';
 import { validateEnvironment } from './config/env.validation';
 import { nestEnvFilePaths } from './config/load-env-files';
 import { getBullRedisConfig } from './config/redis.config';
-import { SecretManagerModule } from './config/secret-manager.module';
 import { getTypeOrmConfig } from './config/typeorm.config';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -121,7 +120,6 @@ class BullBoardAuthMiddleware {
     }),
     TelemetryModule,
     RedisModule,
-    SecretManagerModule,
     ApplicationBusModule,
     UnitOfWorkModule,
     OutboxModule,

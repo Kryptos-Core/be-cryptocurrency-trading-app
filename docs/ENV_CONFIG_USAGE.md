@@ -16,7 +16,7 @@ Backend sử dụng:
   | `staging` | `.env.staging` |
   | `production` | `.env.prod` (fallback `.env.production` nếu file cũ còn tồn tại) |
   | `test` | `.env.test` (fallback `.env.development`) |
-- `src/config/secret-manager.module.ts` — tùy chọn load secret từ GCP Secret Manager khi `USE_SECRET_MANAGER=true` (xem §Secret Manager bên dưới).
+- `src/config/bootstrap-secrets.ts` — tùy chọn load secret từ GCP Secret Manager khi `USE_SECRET_MANAGER=true`. Chạy **trước** `NestFactory.create()` trong `src/main.ts`, nạp tất cả secret vào `process.env` để `ConfigService.get()` đọc được (xem §Secret Manager bên dưới).
 
 > Bảng biến môi trường đầy đủ (bắt buộc / tuỳ chọn / giá trị hợp lệ): [`ENV.md`](ENV.md).
 
@@ -144,14 +144,26 @@ Runbook: [`TREASURY_DAILY_RUNBOOK.md`](TREASURY_DAILY_RUNBOOK.md). Plan + deviat
 
 | Biến | Mô tả |
 |---|---|
-| `USE_SECRET_MANAGER` | `true` / `false` (mặc định `false`). Bật thì Nest load secret từ GCP Secret Manager thay vì env (xem `src/config/secret-manager.module.ts`). |
+| `USE_SECRET_MANAGER` | `true` / `false` (mặc định `false`). Bật thì app pull secret từ GCP Secret Manager thay vì đọc từ `.env` (xem `src/config/bootstrap-secrets.ts`). |
 | `GOOGLE_CLOUD_PROJECT` | Project id GCP (vd `kryptos-core-418c7`). **Bắt buộc** khi `USE_SECRET_MANAGER=true` — app fail-fast nếu thiếu. |
 
 > Tên biến thực tế trong code là `USE_SECRET_MANAGER` + `GOOGLE_CLOUD_PROJECT`
-> (xem `src/config/secret-manager.module.ts` và `src/config/env.validation.ts`),
+> (xem `src/config/bootstrap-secrets.ts` và `src/config/env.validation.ts`),
 > **không phải** `SECRET_MANAGER_ENABLED` / `GCP_PROJECT_ID`.
-> Danh sách secret nạp được cấu hình trong `bootstrap-secrets.ts` /
-> `secret-manager.module.ts` (không dùng biến `SECRET_MANAGER_KEYS`).
+> Danh sách secret nạp được khai báo trong `SECRET_NAMES` (một nguồn duy nhất) ở
+> `src/config/bootstrap-secrets.ts` (không dùng biến `SECRET_MANAGER_KEYS`).
+>
+> **Cơ chế:** `bootstrapSecrets()` chạy trước `NestFactory.create()`, đọc (không load)
+> file `.env.<NODE_ENV>` để lấy `USE_SECRET_MANAGER` / `GOOGLE_CLOUD_PROJECT`.
+> Vì vậy cờ này có hiệu lực **cả khi đặt trong file `.env.<NODE_ENV>`** (native dev)
+> lẫn khi truyền qua process environment (Docker `env_file:`).
+>
+> **Thứ tự ưu tiên:** process environment (Docker `env_file:`) > `.env.<NODE_ENV>` > mặc định.
+> File env **không** được ghi đè vào `process.env` — giá trị thật từ container luôn thắng.
+>
+> **Fail-fast:** nếu `USE_SECRET_MANAGER=true` mà thiếu `GOOGLE_CLOUD_PROJECT`, hoặc bất kỳ
+> secret nào không tải được, app **không khởi động** và log lý do.
+> `USE_SECRET_MANAGER` chấp nhận các token truthy: `true`, `1`, `yes`, `on`.
 
 ### Application-level safety flags (production)
 
@@ -258,8 +270,9 @@ Nguồn cấu hình **ưu tiên**: bản ghi **active** trong DB (`payment_metho
 Sau incident secret leak 2026-09-07 (xem [`SECURITY_INCIDENT_RUNBOOK.md`](SECURITY_INCIDENT_RUNBOOK.md)), team đang migrate từ `.env` plaintext sang GCP Secret Manager:
 
 - Bật `USE_SECRET_MANAGER=true` + `GOOGLE_CLOUD_PROJECT=...`.
-- Backend đọc các key này qua `SecretManagerServiceClient().accessSecretVersion()` trong `secret-manager.module.ts` thay vì `process.env`.
-- Các secret khác (DB password, Redis password, PayOS key, Cloudinary secret, SMTP, Binance testnet, VILAO PAT) ưu tiên Secret Manager trong tương lai.
+- Backend đọc các key này qua `SecretManagerServiceClient().accessSecretVersion()` trong `bootstrap-secrets.ts`, rồi ghi vào `process.env` **trước** khi Nest khởi động — nên `ConfigService.get()` và các consumer đọc secret (DB core + market TS, Redis, JWT + refresh, wallet/Binance credential encryption, PayOS, Cloudinary, SMTP, Binance testnet + mainnet, TronGrid, Reown/WalletConnect, Vilao, ClickHouse, deposit-watcher webhook) đều hoạt động như bình thường.
+- `SECRET_NAMES` là **allowlist đóng** — secret không có trong danh sách sẽ **không** được load từ Secret Manager. Thêm secret mới cần thêm entry ở `src/config/bootstrap-secrets.ts`.
+- Rotate secret trong GCP cần **restart service** — app không tự refresh giá trị đã nạp.
 
 Rotate ngay khi có leak — không đợi cuối chu kỳ (xem [`docs/security/secret-rotation.md`](security/secret-rotation.md)).
 

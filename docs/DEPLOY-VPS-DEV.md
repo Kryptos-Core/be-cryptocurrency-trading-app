@@ -7,7 +7,7 @@
 > Hướng dẫn deploy `be-cryptocurrency-trading-app` lên VPS Cloud với Cloudflare Tunnel + Access.
 > Đọc kỹ `/opt/VPS-DEV-PLAN.md` và `/opt/DEPLOYMENT-PROGRESS.md` để biết chi tiết.
 
-> **⚠️ Secret hygiene (2026-09-07):** Sau sự cố secret leak, KHÔNG bake secrets thẳng vào image. Tất cả secrets phải đến từ GCP Secret Manager (`SECRET_MANAGER_PROJECT_ID`), inject qua `bootstrap-secrets.ts` + `secret-manager.module.ts`. Xem [`security/incidents/2026-09-07-secret-leak.md`](security/incidents/2026-09-07-secret-leak.md) và [`security/secret-rotation.md`](security/secret-rotation.md) trước khi rotate.
+> **⚠️ Secret hygiene (2026-09-07):** Sau sự cố secret leak, KHÔNG bake secrets thẳng vào image. Tất cả secrets phải đến từ GCP Secret Manager (`GOOGLE_CLOUD_PROJECT` + `USE_SECRET_MANAGER=true`), inject qua `bootstrap-secrets.ts`. Xem [`security/incidents/2026-09-07-secret-leak.md`](security/incidents/2026-09-07-secret-leak.md) và [`security/secret-rotation.md`](security/secret-rotation.md) trước khi rotate.
 
 ---
 
@@ -54,7 +54,7 @@
 > **Quy trình mới (sau sự cố 2026-09-07):**
 >
 > 1. KHÔNG paste thẳng secret vào `.env.development` và commit. Repo đã purge `.env.development` khỏi git history bằng `git-filter-repo`.
-> 2. Secrets được lưu trong GCP Secret Manager dưới project `SECRET_MANAGER_PROJECT_ID`. App pull lúc boot qua `bootstrap-secrets.ts`.
+> 2. Secrets được lưu trong GCP Secret Manager dưới project `GOOGLE_CLOUD_PROJECT`. App pull lúc boot qua `bootstrap-secrets.ts` (bật bằng `USE_SECRET_MANAGER=true`).
 > 3. Local dev có thể dùng `gcloud secrets versions access` để fetch secret xuống `/run/secrets/*.env` rồi mount vào container (xem `docs/SECRETS_QUICKSTART.md`).
 > 4. Sau khi boot, chạy `npm run audit:config` để verify env thực tế khớp với `env.validation.ts`.
 

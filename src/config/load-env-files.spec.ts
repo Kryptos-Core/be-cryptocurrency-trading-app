@@ -1,5 +1,7 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
-import { envFileSuffixForNodeEnv, nestEnvFilePaths } from './load-env-files';
+import { envFileSuffixForNodeEnv, nestEnvFilePaths, readEnvFile } from './load-env-files';
 
 describe('load-env-files', () => {
   const cwd = path.join('tmp', 'fake-project');
@@ -40,6 +42,37 @@ describe('load-env-files', () => {
       // cwd points to a directory that does not exist; both .env.prod and
       // .env.production are absent, so we still expect the canonical path.
       expect(nestEnvFilePaths(cwd)).toEqual([path.join(cwd, '.env.prod')]);
+    });
+  });
+
+  describe('readEnvFile', () => {
+    let tmpDir: string;
+
+    beforeEach(() => {
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'load-env-files-'));
+      process.env.NODE_ENV = 'development';
+    });
+
+    afterEach(() => {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    it('parses the env file without mutating process.env', () => {
+      fs.writeFileSync(
+        path.join(tmpDir, '.env.development'),
+        'USE_SECRET_MANAGER=true\nGOOGLE_CLOUD_PROJECT=from-file\n',
+      );
+
+      const parsed = readEnvFile(tmpDir);
+
+      expect(parsed.USE_SECRET_MANAGER).toBe('true');
+      expect(parsed.GOOGLE_CLOUD_PROJECT).toBe('from-file');
+      expect(process.env.USE_SECRET_MANAGER).toBeUndefined();
+      expect(process.env.GOOGLE_CLOUD_PROJECT).toBeUndefined();
+    });
+
+    it('returns an empty object when the env file does not exist', () => {
+      expect(readEnvFile(tmpDir)).toEqual({});
     });
   });
 });
