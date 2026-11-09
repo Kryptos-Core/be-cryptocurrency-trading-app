@@ -206,10 +206,14 @@ describe('UsersService', () => {
       const result = await service.requestSecurityChange('user-1', dto);
 
       expect(twoFaService.verifyOtp).not.toHaveBeenCalled();
+      // The service generates its own request id (`newUuid()`), so match on the
+      // repository's actual call signature instead of hard-coding an id:
+      // reviewSecurityChangeRequest(requestId, reviewedBy, approve, reviewNote).
       expect(usersRepository.reviewSecurityChangeRequest).toHaveBeenCalledWith(
-        'auto-approved-req',
+        expect.any(String),
         'user-1',
-        { approve: true },
+        true,
+        null,
       );
       expect(result.status).toBe('APPROVED');
     });

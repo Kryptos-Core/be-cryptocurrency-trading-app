@@ -98,7 +98,6 @@ cùng với Go services ngày 2026-09-06. Tham khảo lịch sử tại
 | Biến | Mô tả |
 |---|---|
 | `WALLET_ENCRYPTION_KEY` | 32 bytes hex (64 ký tự) — AES-256-GCM cho treasury / payment-config payloads. |
-| `SEED_DATA_ENCRYPTION_KEY` | 32 bytes hex — giải mã `users.json.enc` (xem `src/seed/README.md`). Generate: `openssl rand -hex 32`. |
 | `BINANCE_CREDENTIALS_ENCRYPTION_KEY` | 32 bytes hex — AES-256 cho per-user Binance API keys (lưu ở `user-binance-credentials`/FE `binance_trading`). |
 
 ### Email & Push
@@ -180,7 +179,7 @@ Runbook: [`TREASURY_DAILY_RUNBOOK.md`](TREASURY_DAILY_RUNBOOK.md). Plan + deviat
 
 | Biến | Mô tả |
 |---|---|
-| `CLICKHOUSE_DB` / `CLICKHOUSE_USER` / `CLICKHOUSE_PASSWORD` / `CLICKHOUSE_PORT` / `CLICKHOUSE_TCP_PORT` | ClickHouse (audit/analytics). Migration scripts: `src/migrations/clickhouse/`. |
+| `CLICKHOUSE_DB` / `CLICKHOUSE_USER` / `CLICKHOUSE_PASSWORD` / `CLICKHOUSE_PORT` / `CLICKHOUSE_TCP_PORT` | ClickHouse (audit/analytics). `CLICKHOUSE_DB=analytics` — database do `docker/scripts/clickhouse-init.sql` tạo; app chọn database qua header `X-ClickHouse-Database`. Migration scripts: `src/migrations/clickhouse/`. |
 
 ### Giao dịch và Sàn giao dịch (Trading và Exchange)
 

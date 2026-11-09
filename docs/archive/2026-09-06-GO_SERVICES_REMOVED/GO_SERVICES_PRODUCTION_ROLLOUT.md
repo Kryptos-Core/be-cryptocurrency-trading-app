@@ -1,5 +1,12 @@
 # Go Services Production Rollout
 
+> **ARCHIVED — 2026-09-06.** Tài liệu này ghi lại lịch sử rollout của Go services (`go-services/`),
+> đã bị **xoá khỏi repo** trong đợt đơn giản hoá 2026-09-06.
+> Các file compose được nhắc tới (`docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.staging.yml`
+> ở repo root) **không còn tồn tại**. Cấu trúc `docker/` hiện tại chỉ gồm:
+> `docker/docker-compose.infrastructure.yml` + `docker/docker-compose.app.yml`.
+> Xem [`docs/DOCKER_SETUP.md`](../../DOCKER_SETUP.md) cho cấu hình hiện hành.
+
 This document records the production-ready rollout path for the Go services under `go-services/`.
 
 > Last reviewed: 2026-07-29 — verified against `docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.staging.yml`, `go-services/Makefile`.

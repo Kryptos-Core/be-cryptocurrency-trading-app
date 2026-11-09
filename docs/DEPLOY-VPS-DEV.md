@@ -68,7 +68,7 @@ openssl rand -base64 32   # REDIS_PASSWORD
 openssl rand -base64 32   # MARKET_TS_PASSWORD
 openssl rand -base64 64   # JWT_SECRET
 openssl rand -hex 32      # WALLET_ENCRYPTION_KEY
-openssl rand -hex 32      # SEED_DATA_ENCRYPTION_KEY
+openssl rand -hex 32      # 
 openssl rand -hex 32      # BINANCE_CREDENTIALS_ENCRYPTION_KEY
 openssl rand -hex 32      # PAYOS_CHECKSUM_KEY
 ```
@@ -264,7 +264,7 @@ cp .env.development.example .env.development
 nano .env.development
 # Paste cac secret moi tu 1Password:
 #   CORE_DB_PASSWORD, REDIS_PASSWORD, MARKET_TS_PASSWORD
-#   JWT_SECRET, WALLET_ENCRYPTION_KEY, SEED_DATA_ENCRYPTION_KEY
+#   JWT_SECRET, WALLET_ENCRYPTION_KEY, 
 #   BINANCE_CREDENTIALS_ENCRYPTION_KEY, PAYOS_CHECKSUM_KEY
 #   BINANCE_TESTNET_API_KEY/SECRET, VILAO_API_KEY, TRON_GRID_API_KEY
 #   SMTP_USER/PASS, REOWN_PROJECT_ID, CLOUDINARY_*, PAYOS_*
@@ -287,10 +287,10 @@ chmod 600 .env.development
 
 Compose files + Dockerfile đã có sẵn trong repo (đã đơn giản hóa theo KISS):
 
-- `Dockerfile.development` — local dev (multi-stage lite, `NODE_ENV=development`)
-- `Dockerfile.staging` — staging (multi-stage production, `NODE_ENV=production` qua `COMPOSE_APP_RUNTIME_ENV` trong `docker/.env.fresh.staging`)
-- `docker/docker-compose.development.yml` (+ `docker/docker-compose.infrastructure.development.yml`)
-- `docker/docker-compose.staging.yml` (+ `docker/docker-compose.infrastructure.staging.yml`)
+- `Dockerfile` — local dev (multi-stage lite, `NODE_ENV=development`)
+- `Dockerfile` — staging (multi-stage production, `NODE_ENV=production` qua `NODE_ENV` trong `docker/.env.fresh.staging`)
+- `docker/docker-compose.app.yml` (+ `docker/docker-compose.infrastructure.yml`)
+- `docker/docker-compose.app.yml` (+ `docker/docker-compose.infrastructure.yml`)
 
 Tất cả secrets đi qua `.env.development` (gitignored) hoặc `.env.staging`. Generate secrets theo **[docs/SECRETS_QUICKSTART.md](SECRETS_QUICKSTART.md)** trước khi boot container.
 
@@ -305,25 +305,25 @@ cd /opt/kryptos-core/be-cryptocurrency-trading-app
 
 # 1. Pull images + boot infrastructure
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.infrastructure.staging.yml \
+  -f docker/docker-compose.infrastructure.yml \
   --profile kafka --profile clickhouse --profile timescale \
   up -d
 
 # 2. Verify
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.infrastructure.staging.yml ps
+  -f docker/docker-compose.infrastructure.yml ps
 
 # 3. Build + start app
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.staging.yml up -d --build
+  -f docker/docker-compose.app.yml up -d --build
 
 # 4. Migration (lần đầu — staging dùng NODE_ENV=production nên KHÔNG auto-migrate)
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
+  -f docker/docker-compose.app.yml exec app npm run db:migrate:staging
 
 # 5. Verify env khớp schema
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.staging.yml exec app npm run audit:config
+  -f docker/docker-compose.app.yml exec app npm run audit:config
 
 # 6. Verify health
 curl -fsS http://127.0.0.1:8083/api/v1/health/ready
@@ -468,7 +468,7 @@ sudo fail2ban-client status sshd
 ```bash
 cd /opt/kryptos-core/be-cryptocurrency-trading-app
 sudo docker compose --env-file docker/.env.fresh.development \
-  -f docker/docker-compose.development.yml \
+  -f docker/docker-compose.app.yml \
   restart app
 ```
 
@@ -477,8 +477,8 @@ sudo docker compose --env-file docker/.env.fresh.development \
 ```bash
 cd /opt/kryptos-core/be-cryptocurrency-trading-app
 sudo docker compose --env-file docker/.env.fresh.development \
-  -f docker/docker-compose.infrastructure.development.yml \
-  -f docker/docker-compose.development.yml \
+  -f docker/docker-compose.infrastructure.yml \
+  -f docker/docker-compose.app.yml \
   down
 
 # Restore tu backup
@@ -505,7 +505,7 @@ pg_restore -h 127.0.0.1 -U kryptos_user -d kryptos_core_platform /opt/backups/db
 sudo docker ps -a
 
 # Logs (real-time)
-sudo docker compose -f docker/docker-compose.development.yml logs -f app
+sudo docker compose -f docker/docker-compose.app.yml logs -f app
 
 # Disk usage
 sudo docker system df

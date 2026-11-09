@@ -2,7 +2,7 @@ import { getQueueToken } from '@nestjs/bull';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
-import { CacheService, RedisService } from '@/common/services';
+import { CacheInvalidationHelper, CacheService, RedisService } from '@/common/services';
 import { MARKET_REPOSITORY } from '@/modules/markets/domain/ports';
 import { EnqueueMatchUseCase } from '@/modules/matching/application/use-cases';
 import { MATCHING_REPOSITORY, TRADE_AUDIT_LOG_REPOSITORY } from '@/modules/matching/domain/ports';
@@ -48,6 +48,10 @@ describe('Orders -> Matching queue integration', () => {
   const cacheService = {
     get: jest.fn(),
     set: jest.fn(),
+  };
+  const cacheInvalidator = {
+    invalidateUserCaches: jest.fn().mockResolvedValue(undefined),
+    invalidateUserNamespace: jest.fn().mockResolvedValue(undefined),
   };
   const matchingRepository = {
     getOpenOrdersForPair: jest.fn(),
@@ -100,6 +104,7 @@ describe('Orders -> Matching queue integration', () => {
         { provide: MATCHING_REPOSITORY, useValue: matchingRepository },
         { provide: TRADE_AUDIT_LOG_REPOSITORY, useValue: tradeAuditLogRepository },
         { provide: CacheService, useValue: cacheService },
+        { provide: CacheInvalidationHelper, useValue: cacheInvalidator },
         { provide: RedisService, useValue: redisService },
         { provide: ConfigService, useValue: configService },
         { provide: getQueueToken(MATCHING_QUEUE), useValue: queue },

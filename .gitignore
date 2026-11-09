@@ -6,11 +6,12 @@ dist/
 # Environment (do not commit secrets)
 .env.development
 .env.staging
-.env.fresh
-.env.fresh.development
-.env.fresh.staging
 .env.prod
 # .env.*
+
+# Docker compose env files (real only — templates *.example ARE tracked)
+docker/.env.fresh.development
+docker/.env.fresh.staging
 
 # Treasury E2E local fallback env (chứa bearer token thật — KHÔNG commit)
 scripts/treasury-e2e.env
@@ -27,9 +28,6 @@ gcp-credentials.json
 # TypeScript incremental build cache
 *.tsbuildinfo
 tsconfig.tsbuildinfo
-
-# Local seed users (copy from src/seed/data/users.json.example)
-src/seed/data/users.json
 
 # Test coverage (Jest / Istanbul)
 coverage/

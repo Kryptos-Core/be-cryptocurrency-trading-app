@@ -5,11 +5,15 @@ dist
 *.md
 .env*
 !.env.prod.example
-!.env.fresh.example
-!docker/.env.fresh.example
-# docker/.env.fresh chứa secrets thật — KHÔNG được đưa vào build context
-docker/.env.fresh
-**/.env.fresh
+!.env.development.example
+!.env.staging.example
+!docker/.env.development.example
+!docker/.env.staging.example
+# File env chứa secrets thật — KHÔNG được đưa vào build context
+.env.development
+.env.staging
+**/.env.development
+**/.env.staging
 coverage
 .nyc_output
 .DS_Store

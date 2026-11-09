@@ -61,9 +61,28 @@ export class ApplyTransactionUseCase {
       let result: WalletBalanceDto;
       if (joinTransaction) {
         result = await this.runCoreActions(dto, userId, currencyId, symbol, amount, joinTransaction);
+        // The outbox row must be written inside the same transaction as the
+        // balance mutation so the audit event is atomic with the state change.
+        await this.appendWalletBalanceChangedEvent(
+          joinTransaction,
+          userId,
+          currencyId,
+          symbol,
+          result.available,
+          result.frozen,
+        );
       } else {
         result = await this.walletRepo.transaction(async (manager) => {
-          return this.runCoreActions(dto, userId, currencyId, symbol, amount, manager);
+          const applied = await this.runCoreActions(dto, userId, currencyId, symbol, amount, manager);
+          await this.appendWalletBalanceChangedEvent(
+            manager,
+            userId,
+            currencyId,
+            symbol,
+            applied.available,
+            applied.frozen,
+          );
+          return applied;
         });
       }
 

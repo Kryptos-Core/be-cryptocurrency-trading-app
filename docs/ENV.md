@@ -1,9 +1,9 @@
 # Biến môi trường (Environment Variables)
 
-> **Last reviewed: 2026-11-07**
+> **Last reviewed: 2026-11-08**
 >
 > Nguồn của sự thật:
-> - Template: [`docker/.env.fresh.development.example`](../docker/.env.fresh.development.example) + [`docker/.env.fresh.staging.example`](../docker/.env.fresh.staging.example) (Docker), [`.env.development.example`](../.env.development.example) (chạy ở host)
+> - Template: [`docker/.env.fresh.development.example`](../docker/.env.fresh.development.example) + [`docker/.env.fresh.staging.example`](../docker/.env.fresh.staging.example) (Docker compose), [`.env.development.example`](../.env.development.example) + [`.env.staging.example`](../.env.staging.example) (app config)
 > - Schema validate lúc boot: [`src/config/env.validation.ts`](../src/config/env.validation.ts)
 > - Chi tiết cách dùng từng nhóm: [`ENV_CONFIG_USAGE.md`](ENV_CONFIG_USAGE.md)
 
@@ -11,92 +11,51 @@
 
 | File | Dùng cho | Template | Gitignore |
 |------|----------|----------|-----------|
-| `docker/.env.fresh.development` | Docker compose **dev** (`docker-compose.development.yml`, `docker-compose.infrastructure.development.yml`) | `docker/.env.fresh.development.example` | ✅ |
-| `docker/.env.fresh.staging` | Docker compose **staging** (`docker-compose.staging.yml`, `docker-compose.infrastructure.staging.yml`) | `docker/.env.fresh.staging.example` | ✅ |
-| `.env.development` | Chạy app trực tiếp ở host (`npm run dev`) | `.env.development.example` | ✅ |
-| `.env.staging` | Chạy app ở host với `NODE_ENV=staging` (PM2 trên VPS) | `.env.staging.example` | ✅ |
+| `docker/.env.fresh.development` | Docker compose **dev** (`docker-compose.infrastructure.yml`, `docker-compose.app.yml`) | `docker/.env.fresh.development.example` | ✅ |
+| `docker/.env.fresh.staging` | Docker compose **staging** (cùng 2 compose file) | `docker/.env.fresh.staging.example` | ✅ |
+| `.env.development` | Chạy app trực tiếp ở host (`bun dev`) **và** app container dev (qua `env_file:`) | `.env.development.example` | ✅ |
+| `.env.staging` | App ở host với `NODE_ENV=staging` + app container staging (qua `env_file:`) | `.env.staging.example` | ✅ |
 
-> **Quy tắc:** KHÔNG dùng `.env` chung cho compose. Mỗi profile Docker có **file env
+> **Quy tắc:** KHÔNG dùng `.env` chung cho compose. Mỗi môi trường có **file env
 > riêng** (`docker/.env.fresh.development` cho dev, `docker/.env.fresh.staging` cho staging) —
 > dev và staging chạy trên **hai VPS host khác nhau**. Generate secrets theo
 > [`SECRETS_QUICKSTART.md`](SECRETS_QUICKSTART.md).
 > Env var được validate lúc boot bởi `src/config/env.validation.ts` (fail-fast).
 
-### Profile selector vs runtime mode (Docker)
+### Hai lớp env file
 
-Trong `docker/.env.fresh.*` có **hai biến khác nhau, không được trộn**:
+| Lớp | File | Nội dung | Ai đọc |
+|------|------|----------|--------|
+| Compose interpolation | `docker/.env.fresh.development` / `docker/.env.fresh.staging` | Project name, volume prefix, published ports, credentials của infra | **Chỉ compose** dùng để interpolate `${...}` |
+| App config | `.env.development` / `.env.staging` (repo root) | Toàn bộ config của app: NODE_ENV, secrets, DB creds, CORS… | **App** đọc qua `env_file:` (container) hoặc dotenv (native) |
 
-| Biến | `.env.fresh.development` | `.env.fresh.staging` | Vai trò |
-|------|------------------|---------------------|---------|
-| `COMPOSE_PROFILE_ENV` | `.env.fresh.development` | `.env.fresh.staging` | Chọn file env mà compose `env_file:` load |
-| `COMPOSE_APP_RUNTIME_ENV` | `development` | `production` | Runtime mode của container (`NODE_ENV` trong container) |
+### Hostname: host vs container
 
-> **KHÔNG dùng `NODE_ENV` làm profile selector.** Compose cho **shell environment
-> precedence cao hơn `--env-file`**, nên một biến `NODE_ENV` stray trong shell (CI runner,
-> `cross-env` leakage) sẽ làm sai runtime mode — ví dụ staging chạy `development` → bật
-> Swagger + auto-migration. Vì vậy compose chỉ interpolate `COMPOSE_APP_RUNTIME_ENV`
-> (chỉ env file mới cung cấp), không bao giờ interpolate `NODE_ENV` từ shell.
+App chạy native trên host và app chạy trong container dùng **hostname khác nhau**:
 
-### Vì sao mọi biến interpolate của compose đều có prefix `COMPOSE_`
+| Biến | Chạy native trên host | Chạy trong container |
+|------|----------------------|---------------------|
+| `CORE_DB_HOST` / `CORE_DB_PORT` | `127.0.0.1` / `15432` | `postgres` / `5432` |
+| `REDIS_HOST` / `REDIS_PORT` | `127.0.0.1` / `16379` | `redis` / `6379` |
+| `MARKET_TS_HOST` / `MARKET_TS_PORT` | `127.0.0.1` / `5433` | `timescaledb` / `5432` |
+| `CLICKHOUSE_URL` | `http://127.0.0.1:8123` | `http://clickhouse:8123` |
+| `SEED_USERS_JSON` | `src/seed/data/users.json` | `/app/seed/users.json` |
 
-> **Quy tắc:** mọi biến mà compose **interpolate** (`${...}`) trong
-> `docker/docker-compose.*.yml` đều mang prefix `COMPOSE_`.
-> **Tên biến bên trong container KHÔNG đổi** — app vẫn đọc `NODE_ENV`, `PORT`,
-> `CORE_DB_HOST`, `REDIS_HOST`, … qua `env_file:`.
+Khác biệt này **không cần file env riêng**: `docker-compose.app.yml` override 5 nhóm
+biến trên qua `environment:`. File `.env.development` / `.env.staging` ở repo root luôn
+giữ giá trị cho host, nên `bun dev` không bị ảnh hưởng.
 
-Lý do: Docker Compose resolve `${VAR}` theo thứ tự **shell environment (host) >
-`--env-file`**. Nếu interpolate `${PORT}` / `${NODE_ENV}` / `${CORE_DB_HOST}` thì một
-biến "stray" trong shell (CI runner, `cross-env` leakage, shell profile cũ) sẽ
-**silently override** giá trị trong env file — đúng bug class đã gặp với `NODE_ENV`.
-Prefix `COMPOSE_` loại bỏ hoàn toàn khả năng này vì `COMPOSE_*` không trùng tên với
-bất kỳ app env var nào.
+### Lưu ý khi viết compose mới
 
-Hai lớp biến trong `docker/.env.fresh.*`:
+Nếu cần biến mà container shell tự resolve (ví dụ `$REDIS_PASSWORD` trong `command:`
+của Redis), dùng `$$VAR` để **escape** — compose sẽ không interpolate, biến được
+resolve runtime trong container từ env của container.
 
-| Lớp | Ví dụ | Ai đọc |
-|------|-------|---------|
-| `COMPOSE_*` | `COMPOSE_PORT=3000` | **Chỉ compose** dùng để interpolate (`${COMPOSE_PORT}`) |
-| Tên gốc | `PORT=3000` | **App** đọc trong container (qua `env_file:`) |
+> **Lưu ý về `--env-file`:** Docker Compose resolve `${VAR}` theo thứ tự **shell
+> environment (host) > `--env-file`**. Biến `env_file:` trong service definition thì
+> **KHÔNG** bị shell override — giá trị trong file luôn thắng. Vì vậy các biến quan
+> trọng (secrets, credentials) được truyền qua `env_file:` chứ không qua interpolation.
 
-Vì vậy các biến app đọc (`PORT`, `CORE_DB_*`, `REDIS_*`, `MARKET_TS_*`,
-`CLICKHOUSE_*`, `NODE_ENV`, `SEED_USERS_JSON`, `NPM_CONFIG_UPDATE_NOTIFIER`) được
-giữ **cả hai bản** trong env file — bản không prefix cho app, bản `COMPOSE_` cho
-compose. Các biến compose-only (host port, hostname) chỉ cần bản `COMPOSE_*`.
-
-| Tên gốc (app) | Tên compose |
-|----------------|-------------|
-| `APP_RUNTIME_ENV` | `COMPOSE_APP_RUNTIME_ENV` |
-| `PORT` | `COMPOSE_PORT` |
-| `CORE_DB_HOST` | `COMPOSE_CORE_DB_HOST` |
-| `CORE_DB_NAME` | `COMPOSE_CORE_DB_NAME` |
-| `CORE_DB_USERNAME` | `COMPOSE_CORE_DB_USERNAME` |
-| `CORE_DB_PASSWORD` | `COMPOSE_CORE_DB_PASSWORD` |
-| `REDIS_HOST` | `COMPOSE_REDIS_HOST` |
-| `REDIS_PASSWORD` | `COMPOSE_REDIS_PASSWORD` |
-| `MARKET_TS_HOST` | `COMPOSE_MARKET_TS_HOST` |
-| `MARKET_TS_DB` | `COMPOSE_MARKET_TS_DB` |
-| `MARKET_TS_USERNAME` | `COMPOSE_MARKET_TS_USERNAME` |
-| `MARKET_TS_PASSWORD` | `COMPOSE_MARKET_TS_PASSWORD` |
-| `CLICKHOUSE_DB` | `COMPOSE_CLICKHOUSE_DB` |
-| `CLICKHOUSE_USER` | `COMPOSE_CLICKHOUSE_USER` |
-| `CLICKHOUSE_PASSWORD` | `COMPOSE_CLICKHOUSE_PASSWORD` |
-| `SEED_USERS_JSON` | `COMPOSE_SEED_USERS_JSON` |
-| `NPM_CONFIG_UPDATE_NOTIFIER` | `COMPOSE_NPM_CONFIG_UPDATE_NOTIFIER` |
-| `APP_HOST_PORT` | `COMPOSE_APP_HOST_PORT` |
-| `APP_HOST_PORT_STAGING` | `COMPOSE_APP_HOST_PORT_STAGING` |
-| `APP_HOSTNAME` | `COMPOSE_APP_HOSTNAME` |
-| `BIND_HOST` | `COMPOSE_BIND_HOST` |
-| `POSTGRES_HOST_PORT` | `COMPOSE_POSTGRES_HOST_PORT` |
-| `REDIS_HOST_PORT` | `COMPOSE_REDIS_HOST_PORT` |
-| `KAFKA_EXTERNAL_PORT` | `COMPOSE_KAFKA_EXTERNAL_PORT` |
-| `MARKET_TS_HOST_PORT` | `COMPOSE_MARKET_TS_HOST_PORT` |
-| `CLICKHOUSE_PORT` | `COMPOSE_CLICKHOUSE_PORT` |
-| `CLICKHOUSE_TCP_PORT` | `COMPOSE_CLICKHOUSE_TCP_PORT` |
-| `COMPOSE_PROFILE_ENV` | `COMPOSE_PROFILE_ENV` (đã có prefix) |
-
-> **Lưu ý khi viết compose mới:** nếu cần biến mà container shell tự resolve (ví dụ
-> `$REDIS_PASSWORD` trong `command:` của Redis), dùng `$$VAR` để **escape** — compose
-> sẽ không interpolate, biến được resolve runtime trong container từ env của container.
 
 ## Core — bắt buộc
 
@@ -158,8 +117,46 @@ Nếu `CORE_DB_*` thiếu nhưng `DB_*` có, hệ thống tự fallback sang `DB
 | `CLICKHOUSE_URL` | Như trên | ClickHouse HTTP endpoint | `http://clickhouse:8123` |
 | `CLICKHOUSE_USER` | Như trên | User ClickHouse | `default` |
 | `CLICKHOUSE_PASSWORD` | Như trên | Password ClickHouse | *(secret)* |
-| `CLICKHOUSE_DB` | Như trên | Database ClickHouse | `default` |
+| `CLICKHOUSE_DB` | Như trên | Database ClickHouse chứa bảng audit | `analytics` |
 | `TYPEORM_DEBUG_SQL` | — | Log SQL (bị bỏ qua ở `production`) | `true` |
+
+## ClickHouse
+
+Database `analytics` do `docker/scripts/clickhouse-init.sql` tạo, chứa các bảng:
+`event_audit_log`, `order_stats`, `order_stats_mv` (materialized view), `balance_aggregates`.
+
+`CLICKHOUSE_DB` **không có fallback** trong `ClickHouseAuditConsumerService`: nếu biến này
+unset thì service coi như ClickHouse chưa cấu hình (`isEnabled()` → `false`) thay vì âm thầm
+ghi vào một database sai.
+
+### Cách app chọn database
+
+ClickHouse HTTP interface **không** hỗ trợ query parameter `default_database` — truyền vào sẽ bị
+server từ chối với `Code: 115 ... UNKNOWN_SETTING`. App chọn database qua HTTP header
+`X-ClickHouse-Database: analytics` (kèm Basic auth cho user), và dùng tên bảng đầy đủ
+(`INSERT INTO analytics.event_audit_log FORMAT JSONEachRow`).
+
+### Schema chỉ chạy ở lần init container đầu tiên
+
+`docker/scripts/clickhouse-init.sql` được mount vào `/docker-entrypoint-initdb.d/`, nên **chỉ
+chạy khi volume ClickHouse còn trống**. Nếu volume đã tồn tại và bạn sửa schema, script sẽ
+**không** được chạy lại — cần áp dụng thủ công:
+
+```bash
+# Áp dụng DDL cho database analytics
+docker compose -f docker/docker-compose.infrastructure.yml \
+  --env-file docker/.env.fresh.development --profile clickhouse \
+  exec -T clickhouse clickhouse-client --queries-file docker/scripts/clickhouse-init.sql
+```
+
+Hoặc chạy trực tiếp file migration `src/migrations/clickhouse/1800000001001-CreateEventAuditLog.sql`
+(cùng nội dung DDL, cùng target database `analytics`).
+
+### Định dạng DateTime64
+
+Cột `DateTime64(3, 'UTC')` **không** nhận chuỗi ISO-8601 có đuôi `Z`
+(`2026-11-08T04:23:00.000Z` → `Code: 27. Cannot parse input`). App gửi theo định dạng
+`YYYY-MM-DD HH:mm:ss.SSS` (UTC, không hậu tố timezone).
 
 ## Redis
 
@@ -261,10 +258,9 @@ Nếu `CORE_DB_*` thiếu nhưng `DB_*` có, hệ thống tự fallback sang `DB
 | Biến | Bắt buộc | Mô tả |
 |------|----------|-------|
 | `WALLET_ENCRYPTION_KEY` | Khi dùng ví | AES-256 — 64 hex chars |
-| `SEED_DATA_ENCRYPTION_KEY` | Khi seed file `.enc` | AES-256 — 64 hex chars |
 | `BINANCE_CREDENTIALS_ENCRYPTION_KEY` | Khi lưu Binance credential | AES-256 — 64 hex chars |
 
-> 3 key này **phải khác nhau**. Generate: `openssl rand -hex 32`.
+> 2 key này **phải khác nhau**. Generate: `openssl rand -hex 32`.
 
 ## PayOS (fiat deposit)
 
@@ -332,8 +328,8 @@ Nếu `CORE_DB_*` thiếu nhưng `DB_*` có, hệ thống tự fallback sang `DB
 |------|----------|-------|
 | `SEED_USERS_JSON` | — | Path tới file seed users (absolute hoặc relative cwd) |
 
-Thứ tự nguồn seed: `SEED_USERS_JSON` → `src/seed/data/users.json.enc` (encrypted) →
-`src/seed/data/users.json` → `src/seed/data/users.json.example`.
+Thứ tự nguồn seed: `SEED_USERS_JSON` → `src/seed/data/users.json` →
+`src/seed/data/users.json.example`.
 
 ## Tương thích ngược (legacy)
 

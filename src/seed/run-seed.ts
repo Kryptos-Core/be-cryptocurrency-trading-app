@@ -7,6 +7,7 @@
  */
 
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import * as bcrypt from 'bcryptjs';
 import { DataSource } from 'typeorm';
 import { UserRole } from '@/common/enums';
@@ -17,11 +18,6 @@ import {
   typeormMigrationFilePaths,
 } from '@/config/typeorm-entity-glob-paths';
 import { parseAndValidateSeedUsers } from '@/seed/seed-users-json.util';
-import {
-  isEncryptedSeedPath,
-  resolveSeedUsersJsonPath,
-} from '@/seed/seed-users-path.util';
-import { SeedEncryptionService } from '@/seed/seed-encryption.service';
 
 loadEnvFilesForCli();
 
@@ -35,6 +31,44 @@ function resolveCoreDb() {
     password: process.env.CORE_DB_PASSWORD || process.env.DB_PASSWORD,
     database: process.env.CORE_DB_NAME || process.env.DB_NAME,
   };
+}
+
+/**
+ * Resolve the seed users JSON file.
+ *
+ * Priority:
+ * 1. `SEED_USERS_JSON` env var → must exist (throws if missing)
+ * 2. `src/seed/data/users.json` (committed seed data)
+ * 3. `src/seed/data/users.json.example` (fallback template)
+ */
+function resolveSeedUsersJsonPath(): string {
+  const envPath = process.env.SEED_USERS_JSON;
+  if (envPath) {
+    const resolved = path.resolve(process.cwd(), envPath);
+    if (!fs.existsSync(resolved)) {
+      throw new Error(
+        `SEED_USERS_JSON points to "${resolved}" which does not exist. ` +
+          `Check the file path or unset SEED_USERS_JSON.`,
+      );
+    }
+    return resolved;
+  }
+
+  const local = path.resolve(process.cwd(), 'src', 'seed', 'data', 'users.json');
+  if (fs.existsSync(local)) {
+    return local;
+  }
+
+  const example = path.resolve(process.cwd(), 'src', 'seed', 'data', 'users.json.example');
+  if (fs.existsSync(example)) {
+    console.log('   (src/seed/data/users.json not found — falling back to users.json.example)');
+    return example;
+  }
+
+  throw new Error(
+    'No seed users file found. Place "users.json" in src/seed/data/ ' +
+      '(copy users.json.example) or set SEED_USERS_JSON to an absolute path.',
+  );
 }
 
 async function run() {
@@ -86,16 +120,8 @@ async function run() {
 
     console.log('✅ Cleared.');
 
-    const usersPath = resolveSeedUsersJsonPath({ cwd: process.cwd() });
-    let usersRaw: string;
-    if (isEncryptedSeedPath(usersPath)) {
-      console.log('   (seed file is encrypted — decrypting with SEED_DATA_ENCRYPTION_KEY)');
-      const encryptionService = new SeedEncryptionService();
-      usersRaw = encryptionService.decrypt(fs.readFileSync(usersPath, 'utf8'));
-    } else {
-      usersRaw = fs.readFileSync(usersPath, 'utf8');
-    }
-    const usersData = parseAndValidateSeedUsers(usersRaw);
+    const usersPath = resolveSeedUsersJsonPath();
+    const usersData = parseAndValidateSeedUsers(fs.readFileSync(usersPath, 'utf8'));
     console.log(`📄 Seed users file: ${usersPath}`);
     console.log(`📥 Seeding ${usersData.length} users...`);
     for (const u of usersData) {

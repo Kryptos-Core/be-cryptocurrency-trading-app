@@ -67,15 +67,6 @@ export class OnchainWithdrawalService {
     return this._trxCurrencyId;
   }
 
-  private _currencyIdForAsset(asset: WithdrawalAsset): string {
-    if (asset === WithdrawalAsset.USDT_TRC20) {
-      if (!this._usdtCurrencyId) throw new Error('USDT currency not initialized — call _resolveUsdtCurrencyId() first');
-      return this._usdtCurrencyId;
-    }
-    if (!this._trxCurrencyId) throw new Error('TRX currency not initialized — call _resolveTrxCurrencyId() first');
-    return this._trxCurrencyId;
-  }
-
   constructor(
     @Inject(ONCHAIN_TRANSACTION_REPOSITORY)
     private readonly onchainTxRepo: OnchainTransactionRepositoryPort,
@@ -772,28 +763,6 @@ export class OnchainWithdrawalService {
    */
   async cleanupOrphanConfirming(): Promise<number> {
     return this.onchainTxRepo.markOrphanConfirmingAsFailed();
-  }
-
-  /**
-   * Internal helper to restore frozen balance for a withdrawal tx.
-   * Does NOT catch errors — caller should handle.
-   */
-  private async _unfreezeWithdrawalBalance(
-    txId: string,
-    userId: string,
-    amount: string,
-    asset: WithdrawalAsset,
-  ): Promise<void> {
-    const currencyId = asset === WithdrawalAsset.USDT_TRC20
-      ? await this._resolveUsdtCurrencyId()
-      : await this._resolveTrxCurrencyId();
-    await this._walletsService.applyTransaction(userId, {
-      currencyId,
-      amount,
-      action: WalletTransactionAction.UNFREEZE,
-      refType: WalletReferenceType.WITHDRAW,
-      refId: txId,
-    });
   }
 
   /**

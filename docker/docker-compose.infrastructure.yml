@@ -1,0 +1,168 @@
+# ============================================================
+# Infrastructure (Postgres + Redis always; Kafka / ClickHouse / Timescale
+# qua --profile).
+#
+# Environment is selected with --env-file:
+#   docker compose --env-file docker/.env.fresh.development -f docker-compose.infrastructure.yml up -d
+#   docker compose --env-file docker/.env.fresh.staging     -f docker-compose.infrastructure.yml up -d
+#
+# docker/.env.fresh.development + docker/.env.fresh.staging hold ONLY the values used for
+# compose interpolation (project name, published ports, credentials). The app's
+# own config lives in the repo-root .env.development / .env.staging.
+#
+# Xem docs/DOCKER_SETUP.md để biết chi tiết + lý do từng config.
+# ============================================================
+
+name: ${DOCKER_PROJECT_NAME}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks: [kryptos-core-network]
+    environment:
+      POSTGRES_USER: ${CORE_DB_USERNAME:?required}
+      POSTGRES_PASSWORD: ${CORE_DB_PASSWORD:?required}
+      POSTGRES_DB: ${CORE_DB_NAME:?required}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CORE_DB_USERNAME} -d ${CORE_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks: [kryptos-core-network]
+    # NOTE: escape `$$` de compose KHONG interpolate — bien $REDIS_PASSWORD
+    # duoc container shell (redis-server) resolve runtime, tu env cua container
+    # (khong phai tu shell host).
+    command: >-
+      sh -c 'if [ -z "$$REDIS_PASSWORD" ]; then redis-server --appendonly yes; else redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"; fi'
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a '${REDIS_PASSWORD}' ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # Kafka — KRaft combined mode (broker + controller, single node, RF=1).
+  # Chi tiết: docs/kafka-kraft.md.
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    restart: unless-stopped
+    networks: [kryptos-core-network]
+    profiles: [kafka]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_EXTERNAL:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_EXTERNAL://0.0.0.0:${KAFKA_EXTERNAL_PORT},CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_EXTERNAL://${APP_HOSTNAME}:${KAFKA_EXTERNAL_PORT}
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_DATA_DIRS: /var/lib/kafka/data
+      TZ: UTC
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    ports:
+      - "${BIND_HOST}:${KAFKA_EXTERNAL_PORT}:29092"
+    healthcheck:
+      test: ["CMD-SHELL", "/usr/bin/kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ClickHouse — schema SQL tự chạy lần đầu. Volume reuse không chạy lại init SQL;
+  # áp dụng DDL thủ công bằng:
+  #   docker compose -f docker-compose.infrastructure.yml --env-file .env.fresh.development \
+  #     --profile clickhouse exec -T clickhouse clickhouse-client \
+  #     --queries-file scripts/clickhouse-init.sql
+  # hoặc chạy src/migrations/clickhouse/1800000001001-CreateEventAuditLog.sql (cùng target `analytics`).
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.6-alpine
+    restart: unless-stopped
+    networks: [kryptos-core-network]
+    profiles: [clickhouse]
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+      TZ: UTC
+    ports:
+      - "${BIND_HOST}:${CLICKHOUSE_PORT}:8123"
+      - "${BIND_HOST}:${CLICKHOUSE_TCP_PORT}:9000"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./scripts/clickhouse-init.sql:/docker-entrypoint-initdb.d/clickhouse-init.sql:ro
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--host", "127.0.0.1", "--port", "9000", "--query", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  timescaledb:
+    image: timescale/timescaledb:2.17.2-pg16
+    restart: unless-stopped
+    networks: [kryptos-core-network]
+    profiles: [timescale]
+    environment:
+      POSTGRES_USER: ${MARKET_TS_USERNAME:?required}
+      POSTGRES_PASSWORD: ${MARKET_TS_PASSWORD:?required}
+      POSTGRES_DB: ${MARKET_TS_DB:?required}
+      TIMESCALEDB_TELEMETRY: 'off'
+      TS_TUNE_MEMORY: 512MB
+      TS_TUNE_MAX_CONNS: 100
+      TZ: UTC
+    ports:
+      - "${BIND_HOST}:${MARKET_TS_HOST_PORT}:5432"
+    volumes:
+      - timescaledb-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MARKET_TS_USERNAME} -d ${MARKET_TS_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+networks:
+  kryptos-core-network:
+    name: ${DOCKER_PROJECT_NAME}-network
+
+volumes:
+  postgres-data:
+    name: ${DOCKER_VOLUME_PREFIX}postgres-data
+  redis-data:
+    name: ${DOCKER_VOLUME_PREFIX}redis-data
+  kafka-data:
+    name: ${DOCKER_VOLUME_PREFIX}kafka-data
+  clickhouse-data:
+    name: ${DOCKER_VOLUME_PREFIX}clickhouse-data
+  timescaledb-data:
+    name: ${DOCKER_VOLUME_PREFIX}timescaledb-data

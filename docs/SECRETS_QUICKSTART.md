@@ -31,12 +31,12 @@ Copy từng dòng vào file env tương ứng.
 | `MARKET_TS_PASSWORD` | `openssl rand -base64 32` | 44 chars |
 | `JWT_SECRET` | `openssl rand -base64 64` | 88 chars |
 | `WALLET_ENCRYPTION_KEY` | `openssl rand -hex 32` | 64 hex chars (AES-256) |
-| `SEED_DATA_ENCRYPTION_KEY` | `openssl rand -hex 32` | 64 hex chars |
+| `openssl rand -hex 32` | 64 hex chars |
 | `BINANCE_CREDENTIALS_ENCRYPTION_KEY` | `openssl rand -hex 32` | 64 hex chars |
 | `PAYOS_CHECKSUM_KEY` | `openssl rand -hex 32` | 64 hex chars |
 
 > **QUAN TRỌNG:** 3 encryption keys (`WALLET_ENCRYPTION_KEY`,
-> `SEED_DATA_ENCRYPTION_KEY`, `BINANCE_CREDENTIALS_ENCRYPTION_KEY`) phải KHÁC
+> ``, `BINANCE_CREDENTIALS_ENCRYPTION_KEY`) phải KHÁC
 > NHAU. Nếu trùng, rotate 1 cái sẽ break dữ liệu của cái khác.
 
 ## 3. Third-party API keys (rotate trên dashboard provider)
@@ -66,21 +66,23 @@ cp .env.staging.example .env.staging
 chmod 600 .env.staging
 nano .env.staging
 
-# Docker (compose) — file env RIÊNG, KHÔNG dùng .env.development/.env.staging
+# Docker (compose) — file env RIÊNG cho compose interpolation
 cp docker/.env.fresh.development.example docker/.env.fresh.development       # dev
 cp docker/.env.fresh.staging.example docker/.env.fresh.staging  # staging
 chmod 600 docker/.env.fresh.development docker/.env.fresh.staging
 nano docker/.env.fresh.development      # paste secrets
+
+# App config (dùng chung cho native + container)
+cp .env.development.example .env.development
+cp .env.staging.example .env.staging
+chmod 600 .env.development .env.staging
 ```
 
-> **Docker env file có HAI lớp biến.** Ngoài tên gốc mà app đọc (vd. `CORE_DB_PASSWORD`,
-> `REDIS_PASSWORD`), file `docker/.env.fresh.*` còn có bản `COMPOSE_*` (vd.
-> `COMPOSE_CORE_DB_PASSWORD`, `COMPOSE_REDIS_PASSWORD`) — compose interpolate từ bản này.
-> **Hai bản phải có CÙNG giá trị.** Bản `COMPOSE_*` tồn tại vì shell env của host có
-> precedence cao hơn `--env-file`; nếu không prefix, một biến "stray" trong shell sẽ âm
-> thầm ghi đè secret của bạn. Tên biến bên trong container **không đổi** — app vẫn đọc
-> `CORE_DB_PASSWORD` / `REDIS_PASSWORD` qua `env_file:`. Bảng mapping đầy đủ:
-> [ENV.md](ENV.md).
+> **Hai lớp env file.** `docker/.env.*` chỉ chứa giá trị dùng cho compose interpolation
+> (project name, published ports, credentials của infra). `.env.*` ở repo root là **config
+> của app** — app container nạp file này qua `env_file:`, và app chạy native đọc trực tiếp
+> bằng dotenv. Biến trong container **giữ nguyên tên** (`CORE_DB_PASSWORD`,
+> `REDIS_PASSWORD`, …). Chi tiết: [ENV.md](ENV.md).
 
 ## 5. Verify env khớp schema
 
@@ -98,10 +100,10 @@ file env mà KHÔNG có trong class, `ConfigService.get()` sẽ trả về `unde
 
 ```bash
 # Dev: khởi động Docker stack
-docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.development.yml up -d --build
+docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.app.yml up -d --build
 
 # Staging: sau khi `docker compose up -d --build`
-docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
+docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.app.yml exec app npm run db:migrate:staging
 ```
 
 ## 7. Quy trình rotate

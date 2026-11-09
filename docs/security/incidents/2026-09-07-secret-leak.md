@@ -50,7 +50,7 @@ Trước khi chuyển repo sang private, các blob này có khả năng đã đ�
 | `REDIS_PASSWORD` | `426361bcd24b8f76e66b4a748c155d87` | CRITICAL |
 | `MARKET_TS_PASSWORD` | (chưa trích) | HIGH |
 | `WALLET_ENCRYPTION_KEY` | `ee85d61cb8d9b9e1943c5d3d0397f84b0b1cf5068328057f8b739df3c97a1948` | CRITICAL |
-| `SEED_DATA_ENCRYPTION_KEY` | (chưa trích) | HIGH |
+| (chưa trích) | HIGH |
 | `BINANCE_CREDENTIALS_ENCRYPTION_KEY` | (chưa trích) | CRITICAL |
 | `PAYOS_API_KEY` | `071a27e9...` | HIGH |
 | `PAYOS_CHECKSUM_KEY` | `51fa3cf2...` | HIGH |

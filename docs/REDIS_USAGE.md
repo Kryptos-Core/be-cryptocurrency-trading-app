@@ -9,7 +9,7 @@ Redis dùng cho **cache**, **pub/sub**, **distributed lock** (khớp lệnh theo
 ```env
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
-REDIS_PASSWORD=   # trong docker/docker-compose.infrastructure.development.yml Redis chạy với requirepass nếu set
+REDIS_PASSWORD=   # trong docker/docker-compose.infrastructure.yml Redis chạy với requirepass nếu set
 REDIS_DB=0
 REDIS_TLS=        # bật nếu Redis đi qua TLS termination (prod)
 ```

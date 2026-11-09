@@ -57,7 +57,7 @@ REDIS_DB=0
 - [`docs/REDIS_USAGE.md`](REDIS_USAGE.md) — danh sách key patterns + channels.
 - `src/common/services/redis.service.ts` — singleton 3-client (main/publisher/subscriber).
 - `src/modules/redis/redis.module.ts` — `@Global()` module.
-- `docker/docker-compose.infrastructure.{development,staging}.yml` — Redis 7-alpine container.
+- `docker/docker-compose.infrastructure.yml` — Redis 7-alpine container.
 
 ---
 
@@ -145,7 +145,7 @@ KAFKA_DLQ_TOPIC_ENABLED=true
 - `src/common/kafka/` — consumer scaffolding (chưa active).
 - [`docs/KAFKA_LOCAL_DEV_LIFECYCLE.md`](KAFKA_LOCAL_DEV_LIFECYCLE.md) — spec toàn diện.
 - [`docs/kafka-kraft.md`](kafka-kraft.md) — KRaft combined mode setup.
-- `docker/docker-compose.infrastructure.{development,staging}.yml` — `kafka` service dưới profile `kafka`.
+- `docker/docker-compose.infrastructure.yml` — `kafka` service dưới profile `kafka`.
 
 ---
 
@@ -209,15 +209,24 @@ ANALYTICS_ENABLED=false                    # master switch
 CLICKHOUSE_URL=http://127.0.0.1:8123       # HTTP interface
 CLICKHOUSE_USER=default
 CLICKHOUSE_PASSWORD=
-CLICKHOUSE_DB=default
+CLICKHOUSE_DB=analytics                    # database chứa event_audit_log
 ```
+
+Database `analytics` (cùng `order_stats`, `order_stats_mv`, `balance_aggregates`) được tạo bởi
+`docker/scripts/clickhouse-init.sql`. App chọn database qua HTTP header `X-ClickHouse-Database`
+— ClickHouse **không** hỗ trợ query parameter `default_database` (sẽ lỗi `UNKNOWN_SETTING`).
+
+> **Lưu ý volume:** init SQL chỉ chạy ở lần init container **đầu tiên**. Nếu volume đã tồn
+> tại, script không chạy lại — áp dụng DDL thủ công bằng
+> `clickhouse-client --queries-file docker/scripts/clickhouse-init.sql` hoặc chạy
+> `src/migrations/clickhouse/1800000001001-CreateEventAuditLog.sql` (cùng target `analytics`).
 
 ### Tài liệu liên quan
 
 - `src/common/clickhouse/` — service + module.
 - `src/migrations/clickhouse/1800000001001-CreateEventAuditLog.sql` — DDL (duplicated với docker-init).
 - `docker/scripts/clickhouse-init.sql` — schema init qua volume mount.
-- `docker/docker-compose.infrastructure.{development,staging}.yml` — `clickhouse` service dưới profile `clickhouse`.
+- `docker/docker-compose.infrastructure.yml` — `clickhouse` service dưới profile `clickhouse`.
 
 ---
 
@@ -292,7 +301,7 @@ MARKET_TS_COMPRESSION_ENABLED=false
 - `src/common/timescale/timescale-benchmark.service.ts` — benchmark + hypertable helpers.
 - `src/modules/markets/` — read API + reconciliation.
 - `src/migrations/1800000001006-EnableTimescaleHypertable.sql` — manual SQL.
-- `docker/docker-compose.infrastructure.{development,staging}.yml` — `timescaledb` service dưới profile `timescale`.
+- `docker/docker-compose.infrastructure.yml` — `timescaledb` service dưới profile `timescale`.
 
 ---
 
@@ -305,16 +314,16 @@ Tất cả 4 service đều có script trong `package.json` (cập nhật 2026-0
 npm run docker:infra:up
 
 # Staging — chỉ chạy core (postgres + redis):
-npm run docker:infra:staging:up
+npm run docker:staging:up
 
 # Staging — thêm từng optional:
-npm run docker:infra:staging:up:clickhouse
-npm run docker:infra:staging:up:kafka
-npm run docker:infra:staging:up:timescale
-npm run docker:infra:staging:up:all       # tất cả 3
+npm run docker:infra:up:all
+npm run docker:infra:up:all
+npm run docker:infra:up:all
+npm run docker:infra:up:all       # tất cả 3
 
 # Reset sạch (XÓA DATA):
-npm run docker:infra:staging:down:volumes
+npm run docker:infra:down:volumes
 ```
 
 > Add profile idempotent — chạy lại với profile khác chỉ thêm service mới, không touch service đang chạy. Xem [`docs/DOCKER_SETUP.md`](DOCKER_SETUP.md).

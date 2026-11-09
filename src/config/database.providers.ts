@@ -105,7 +105,7 @@ const analyticsDbProvider: Provider = {
       url: config.get<string>('CLICKHOUSE_URL') ?? 'http://127.0.0.1:8123',
       user: config.get<string>('CLICKHOUSE_USER') ?? 'default',
       password: config.get<string>('CLICKHOUSE_PASSWORD') ?? '',
-      database: config.get<string>('CLICKHOUSE_DB') ?? 'default',
+      database: config.get<string>('CLICKHOUSE_DB') ?? 'analytics',
     };
   },
 };

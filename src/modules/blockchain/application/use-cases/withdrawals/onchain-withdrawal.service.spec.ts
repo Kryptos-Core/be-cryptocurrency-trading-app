@@ -8,6 +8,7 @@ import {
   WalletTransactionAction,
 } from '@/common/enums';
 import { ConflictException } from '@/common/exceptions';
+import { DEFAULT_LOCALE, I18nService } from '@/common/i18n';
 import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
 import { CacheService } from '@/common/services';
 import { SystemConfigService } from '@/modules/system-config/system-config.service';
@@ -99,6 +100,14 @@ function makeMockProviderFactory() {
   };
 }
 
+function makeMockI18nService() {
+  return {
+    currentLocale: jest.fn().mockReturnValue(DEFAULT_LOCALE),
+    translate: jest.fn((key: string) => key),
+    translateError: jest.fn((code: string) => code),
+  };
+}
+
 function makeMockWalletLinkingService() {
   return {
     getLinkedWallet: jest.fn(),
@@ -146,6 +155,7 @@ describe('OnchainWithdrawalService — Fraud Detection', () => {
         { provide: WalletLinkingService, useValue: walletLinkingService },
         { provide: TransactionWalletService, useValue: {} },
         { provide: Logger, useValue: { warn: jest.fn(), error: jest.fn(), log: jest.fn() } },
+        { provide: I18nService, useValue: makeMockI18nService() },
       ],
     }).compile();
 
@@ -426,6 +436,7 @@ describe('OnchainWithdrawalService — Fraud Detection', () => {
           { provide: WalletLinkingService, useValue: walletLinkingService },
           { provide: Logger, useValue: { warn: jest.fn(), error: jest.fn(), log: jest.fn() } },
           { provide: TransactionWalletService, useValue: {} },
+          { provide: I18nService, useValue: makeMockI18nService() },
         ],
       }).compile();
 
@@ -483,6 +494,7 @@ describe('OnchainWithdrawalService — Fraud Detection', () => {
           { provide: WalletLinkingService, useValue: walletLinkingService },
           { provide: Logger, useValue: { warn: jest.fn(), error: jest.fn(), log: jest.fn() } },
           { provide: TransactionWalletService, useValue: {} },
+          { provide: I18nService, useValue: makeMockI18nService() },
         ],
       }).compile();
 
@@ -521,6 +533,7 @@ describe('OnchainWithdrawalService — Fraud Detection', () => {
           { provide: WalletLinkingService, useValue: walletLinkingService },
           { provide: Logger, useValue: { warn: jest.fn(), error: jest.fn(), log: jest.fn() } },
           { provide: TransactionWalletService, useValue: {} },
+          { provide: I18nService, useValue: makeMockI18nService() },
         ],
       }).compile();
       const svc = module.get(OnchainWithdrawalService);
@@ -559,6 +572,7 @@ describe('OnchainWithdrawalService — Fraud Detection', () => {
           { provide: WalletLinkingService, useValue: walletLinkingService },
           { provide: Logger, useValue: { warn: jest.fn(), error: jest.fn(), log: jest.fn() } },
           { provide: TransactionWalletService, useValue: {} },
+          { provide: I18nService, useValue: makeMockI18nService() },
         ],
       }).compile();
 

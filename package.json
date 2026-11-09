@@ -32,31 +32,27 @@
     "db:clean": "cross-env NODE_ENV=development ts-node -r tsconfig-paths/register src/seed/run-db-clean.ts",
     "db:reset": "npm run db:clean && npm run db:migrate && npm run db:seed",
 
-    "seed:encrypt": "ts-node -r tsconfig-paths/register src/seed/encrypt-seed-data.ts encrypt",
-    "seed:decrypt": "ts-node -r tsconfig-paths/register src/seed/encrypt-seed-data.ts decrypt",
-    "seed:encrypt:dry": "ts-node -r tsconfig-paths/register src/seed/encrypt-seed-data.ts dry",
-
     "treasury:e2e": "ts-node -r tsconfig-paths/register scripts/daily-testnet-deposit-withdraw-e2e.ts",
     "treasury:health": "ts-node -r tsconfig-paths/register scripts/daily-treasury-health-check.ts",
     "treasury:daily": "npm run treasury:e2e && npm run treasury:health",
 
-    "docker:infra:up": "docker compose -f docker/docker-compose.infrastructure.development.yml --env-file docker/.env.fresh.development up -d",
-    "docker:infra:down": "docker compose -f docker/docker-compose.infrastructure.development.yml --env-file docker/.env.fresh.development down",
+    "docker:up": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.app.yml up -d",
+    "docker:up:build": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.app.yml up -d --build",
+    "docker:down": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.app.yml down",
+    "docker:down:volumes": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.app.yml down -v",
+    "docker:logs": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.app.yml logs -f",
+    "docker:config": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.app.yml config",
 
-    "docker:infra:staging:up": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging up -d",
-    "docker:infra:staging:down": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging down",
+    "docker:infra:up": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.infrastructure.yml up -d",
+    "docker:infra:down": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.infrastructure.yml down",
+    "docker:infra:up:all": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.infrastructure.yml --profile kafka --profile clickhouse --profile timescale up -d",
+    "docker:infra:down:volumes": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.infrastructure.yml down --volumes",
 
-    "docker:infra:staging:up:clickhouse": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging --profile clickhouse up -d",
-    "docker:infra:staging:up:kafka": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging --profile kafka up -d",
-    "docker:infra:staging:up:timescale": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging --profile timescale up -d",
-    "docker:infra:staging:up:all": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging --profile kafka --profile clickhouse --profile timescale up -d",
-    "docker:infra:staging:down:volumes": "docker compose -f docker/docker-compose.infrastructure.staging.yml --env-file docker/.env.fresh.staging down --volumes",
-
-    "deploy:staging:full": "npm run deploy:staging:up && npm run deploy:staging:migrate",
-    "deploy:staging:up": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh.staging up -d --build",
-    "deploy:staging:down": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh.staging down",
-    "deploy:staging:migrate": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh.staging exec app npm run db:migrate:staging",
-    "deploy:staging:seed": "docker compose -f docker/docker-compose.staging.yml --env-file docker/.env.fresh.staging exec app npm run db:seed:staging"
+    "docker:staging:up": "docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.app.yml up -d",
+    "docker:staging:up:build": "docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.app.yml up -d --build",
+    "docker:staging:down": "docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.app.yml down",
+    "docker:staging:migrate": "docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.app.yml exec app npm run db:migrate:staging",
+    "docker:staging:seed": "docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.app.yml exec app npm run db:seed:staging"
   },
   "engines": {
     "node": ">=24.15.0"
@@ -151,10 +147,29 @@
     "rootDir": "src",
     "testRegex": "\\.spec\\.ts$",
     "transform": {
+      "^.+\\.m?js$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "allowJs": true,
+            "module": "commonjs",
+            "target": "ES2021",
+            "esModuleInterop": true,
+            "allowSyntheticDefaultImports": true
+          }
+        }
+      ],
       "^.+\\.(t|j)s$": "ts-jest"
     },
+    "transformIgnorePatterns": [
+      "/node_modules/(?!@nestjs/terminus)"
+    ],
     "moduleNameMapper": {
-      "^@/(.*)$": "<rootDir>/$1"
+      "^@/(.*)$": "<rootDir>/$1",
+      "^@nestjs/terminus/dist/health-check/health-check\\.schema(\\.js)?$": "<rootDir>/../node_modules/@nestjs/terminus/dist/health-check/health-check.schema.js",
+      "^(.*\\/)?checkPackage\\.util(\\.js)?$": "<rootDir>/test/terminus-check-package.util.shim",
+      "^(.*\\/)?grpc\\.health(\\.js)?$": "<rootDir>/test/terminus-grpc.health.shim",
+      "^(.*\\/)?health-check\\.decorator(\\.js)?$": "<rootDir>/test/terminus-health-check.decorator.shim"
     },
     "testEnvironment": "node",
     "collectCoverageFrom": [

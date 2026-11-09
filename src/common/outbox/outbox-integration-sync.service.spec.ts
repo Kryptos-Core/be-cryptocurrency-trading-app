@@ -7,8 +7,8 @@ import { MarketTickerReadModelSyncApplierService } from '@/common/read-model/mar
 import { OnchainDepositReadModelSyncApplierService } from '@/common/read-model/onchain-deposit-read-model-sync-applier.service';
 import { TradeReadModelSyncApplierService } from '@/common/read-model/trade-read-model-sync-applier.service';
 import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
-import { OnchainDepositOutboxNotificationService } from '@/modules/notifications/onchain-deposit-outbox-notification.service';
 import { OutboxIntegrationSyncService } from './outbox-integration-sync.service';
+import { ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION } from './ports/onchain-deposit-outbox-notification.port';
 import { ProcessedIntegrationEventsService } from './processed-integration-events.service';
 
 describe('OutboxIntegrationSyncService', () => {
@@ -42,7 +42,7 @@ describe('OutboxIntegrationSyncService', () => {
     { provide: TradeReadModelSyncApplierService, useValue: tradeReadModelApplier },
     { provide: MarketTickerReadModelSyncApplierService, useValue: marketTickerReadModelApplier },
     { provide: MarketOhlcvReadModelSyncApplierService, useValue: marketOhlcvReadModelApplier },
-    { provide: OnchainDepositOutboxNotificationService, useValue: onchainDepositNotifications },
+    { provide: ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION, useValue: onchainDepositNotifications },
     { provide: ProcessedIntegrationEventsService, useValue: processedEvents },
   ];
 

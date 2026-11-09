@@ -1,0 +1,250 @@
+[
+  {
+    "reportAt": "2026-11-08T12:36:17.253Z",
+    "actorUserId": "admin-uid",
+    "limit": 1000,
+    "summary": {
+      "checked": 0,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 0
+    },
+    "items": []
+  },
+  {
+    "reportAt": "2026-11-08T12:36:17.593Z",
+    "actorUserId": "admin-uid",
+    "limit": 10,
+    "summary": {
+      "checked": 1,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 1
+    },
+    "items": [
+      {
+        "userId": "uid-1",
+        "currencyId": "cid-1",
+        "status": "FAILED",
+        "error": "Wallet not found for user uid-1 and currency cid-1"
+      }
+    ]
+  },
+  {
+    "reportAt": "2026-11-08T12:58:58.819Z",
+    "actorUserId": "admin-uid",
+    "limit": 1000,
+    "summary": {
+      "checked": 0,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 0
+    },
+    "items": []
+  },
+  {
+    "reportAt": "2026-11-08T12:58:58.879Z",
+    "actorUserId": "admin-uid",
+    "limit": 10,
+    "summary": {
+      "checked": 1,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 1
+    },
+    "items": [
+      {
+        "userId": "uid-1",
+        "currencyId": "cid-1",
+        "status": "FAILED",
+        "error": "Wallet not found for user uid-1 and currency cid-1"
+      }
+    ]
+  },
+  {
+    "reportAt": "2026-11-08T13:05:56.779Z",
+    "actorUserId": "admin-uid",
+    "limit": 1000,
+    "summary": {
+      "checked": 0,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 0
+    },
+    "items": []
+  },
+  {
+    "reportAt": "2026-11-08T13:05:57.439Z",
+    "actorUserId": "admin-uid",
+    "limit": 10,
+    "summary": {
+      "checked": 1,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 1
+    },
+    "items": [
+      {
+        "userId": "uid-1",
+        "currencyId": "cid-1",
+        "status": "FAILED",
+        "error": "Wallet not found for user uid-1 and currency cid-1"
+      }
+    ]
+  },
+  {
+    "reportAt": "2026-11-08T13:41:55.705Z",
+    "actorUserId": "admin-uid",
+    "limit": 1000,
+    "summary": {
+      "checked": 0,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 0
+    },
+    "items": []
+  },
+  {
+    "reportAt": "2026-11-08T13:41:56.761Z",
+    "actorUserId": "admin-uid",
+    "limit": 10,
+    "summary": {
+      "checked": 1,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 1
+    },
+    "items": [
+      {
+        "userId": "uid-1",
+        "currencyId": "cid-1",
+        "status": "FAILED",
+        "error": "Wallet not found for user uid-1 and currency cid-1"
+      }
+    ]
+  },
+  {
+    "reportAt": "2026-11-08T13:54:51.225Z",
+    "actorUserId": "admin-uid",
+    "limit": 1000,
+    "summary": {
+      "checked": 0,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 0
+    },
+    "items": []
+  },
+  {
+    "reportAt": "2026-11-08T13:54:51.376Z",
+    "actorUserId": "admin-uid",
+    "limit": 10,
+    "summary": {
+      "checked": 1,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 1
+    },
+    "items": [
+      {
+        "userId": "uid-1",
+        "currencyId": "cid-1",
+        "status": "FAILED",
+        "error": "Wallet not found for user uid-1 and currency cid-1"
+      }
+    ]
+  },
+  {
+    "reportAt": "2026-11-08T14:17:19.152Z",
+    "actorUserId": "admin-uid",
+    "limit": 1000,
+    "summary": {
+      "checked": 0,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 0
+    },
+    "items": []
+  },
+  {
+    "reportAt": "2026-11-08T14:17:19.229Z",
+    "actorUserId": "admin-uid",
+    "limit": 10,
+    "summary": {
+      "checked": 1,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 1
+    },
+    "items": [
+      {
+        "userId": "uid-1",
+        "currencyId": "cid-1",
+        "status": "FAILED",
+        "error": "Wallet not found for user uid-1 and currency cid-1"
+      }
+    ]
+  },
+  {
+    "reportAt": "2026-11-08T14:24:32.033Z",
+    "actorUserId": "admin-uid",
+    "limit": 1000,
+    "summary": {
+      "checked": 0,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 0
+    },
+    "items": []
+  },
+  {
+    "reportAt": "2026-11-08T14:24:32.086Z",
+    "actorUserId": "admin-uid",
+    "limit": 10,
+    "summary": {
+      "checked": 1,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 1
+    },
+    "items": [
+      {
+        "userId": "uid-1",
+        "currencyId": "cid-1",
+        "status": "FAILED",
+        "error": "Wallet not found for user uid-1 and currency cid-1"
+      }
+    ]
+  },
+  {
+    "reportAt": "2026-11-08T15:12:25.793Z",
+    "actorUserId": "admin-uid",
+    "limit": 1000,
+    "summary": {
+      "checked": 0,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 0
+    },
+    "items": []
+  },
+  {
+    "reportAt": "2026-11-08T15:12:25.858Z",
+    "actorUserId": "admin-uid",
+    "limit": 10,
+    "summary": {
+      "checked": 1,
+      "balanced": 0,
+      "discrepancyDetected": 0,
+      "failed": 1
+    },
+    "items": [
+      {
+        "userId": "uid-1",
+        "currencyId": "cid-1",
+        "status": "FAILED",
+        "error": "Wallet not found for user uid-1 and currency cid-1"
+      }
+    ]
+  }
+]

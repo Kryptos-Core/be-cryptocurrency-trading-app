@@ -1,10 +1,10 @@
 # Hướng dẫn Seed Users vào Production Database (VPS)
 
-> **Last reviewed: 2026-09-07** — verified against `src/seed/`, `src/migrations/*Seed*.ts`, `scripts/gen_hash*.js`. Sau sự cố secret leak 2026-09-07, các helper script tạm thời không commit plaintext password; chỉ seed qua encrypted `users.json.enc` + `SEED_DATA_ENCRYPTION_KEY`.
+> **Last reviewed: 2026-11-08** — verified against `src/seed/`, `src/migrations/*Seed*.ts`. Seed data là **plaintext JSON** (không còn mã hoá); password được hash bcrypt lúc seed.
 
-> **Phạm vi:** Seed dữ liệu người dùng từ file `users.json` (mã hoá AES-256-GCM) vào database PostgreSQL production trên VPS.
+> **Phạm vi:** Seed dữ liệu người dùng từ file `users.json` vào database PostgreSQL production trên VPS.
 >
-> **Bảo mật:** Mật khẩu plaintext không bao giờ được commit; toàn bộ seed file được mã hoá trước khi deploy.
+> **Bảo mật:** File seed chứa **password plaintext**. File trong repo chỉ chứa tài khoản demo (`ChangeMe*`). Khi seed tài khoản thật, dùng `SEED_USERS_JSON` trỏ tới file ngoài repo (nằm trên VPS) và **không** commit file đó.
 
 ---
 
@@ -16,13 +16,13 @@ Developer Machine                          VPS Production
 users.json.example                         ┌─────────────────────────────────────┐
       │                                   │          Docker Stack               │
       ▼                                   │                                     │
-users.json  ── encrypt ──► users.json.enc  │  NestJS (dist/)                    │
+users.json (ngoài repo)                   │  NestJS (dist/)                    │
       │                                   │  PostgreSQL (CORE_DB_*)             │
-SEED_DATA_ENCRYPTION_KEY (trong .env)     │  Redis                             │
-      │                                   │  Kafka                             │
-      ▼                                   │  ...                               │
-Transfer .enc file + key sang VPS          └─────────────────────────────────────┘
-      │
+      │  scp (kênh an toàn)                │  Redis                             │
+      ▼                                   │  Kafka                             │
+/opt/kryptos-core/seeds/users.json        │  ...                               │
+      │                                   └─────────────────────────────────────┘
+      │  SEED_USERS_JSON trỏ tới file này
       ▼
   db:seed:staging
       │
@@ -37,7 +37,7 @@ Transfer .enc file + key sang VPS          └───────────�
 | Biến | Ý nghĩa |
 |------|---------|
 | `<PROJECT_ROOT>` | Thư mục gốc project: `be-cryptocurrency-trading-app` |
-| `<SEED_KEY>` | Giá trị `SEED_DATA_ENCRYPTION_KEY` (64 hex chars) |
+| `<SEED_KEY>` | Giá trị `` (64 hex chars) |
 | `<VPS_USER>` | User SSH trên VPS (ví dụ: `deploy`, `root`) |
 | `<VPS_HOST>` | IP hoặc domain của VPS |
 | `<DB_PASSWORD>` | Password của PostgreSQL user `kryptos_user` |
@@ -162,100 +162,63 @@ Script seed sẽ tự động validate các rule sau khi chạy. Nếu có lỗi
 
 ---
 
-## Bước 2 — Mã hoá seed file (AES-256-GCM)
+## Bước 2 — Chuẩn bị file seed (plaintext, ngoài repo)
 
-### 2.1. Sinh key mã hoá (nếu chưa có)
+> Seed data **không còn được mã hoá**. File chứa password plaintext nên phải nằm
+> **ngoài repo** và được truyền sang VPS qua kênh an toàn.
 
-```bash
-openssl rand -hex 32
-```
-
-Output sẽ là 64 ký tự hex, ví dụ:
-```
-3a7f8b2c1e4d9f0a3b5c7e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2
-```
-
-### 2.2. Thêm key vào `.env.prod`
+### 2.1. Tạo file seed local (KHÔNG trong repo)
 
 ```bash
-# Thêm dòng này vào .env.prod (hoặc .env.development)
-echo "SEED_DATA_ENCRYPTION_KEY=<key-cua-ban>" >> .env.prod
+mkdir -p ~/kryptos-seeds
+cp src/seed/data/users.json.example ~/kryptos-seeds/users.json
+nano ~/kryptos-seeds/users.json   # điền email + password thật
 ```
 
-### 2.3. Mã hoá file seed
+File trong repo (`src/seed/data/users.json`) **chỉ chứa tài khoản demo** (`ChangeMe*`)
+và được commit để fresh clone có thể seed ngay.
+
+### 2.2. Xác nhận file hợp lệ
 
 ```bash
-SEED_DATA_ENCRYPTION_KEY=<key-cua-ban> npm run seed:encrypt
+node -e "const u=require('/path/to/users.json'); console.log(u.length, 'users')"
 ```
 
-Script sẽ:
-1. Đọc `src/seed/data/users.json`
-2. Mã hoá bằng AES-256-GCM
-3. Ghi output ra `src/seed/data/users.json.enc`
-4. Ghi đè `src/seed/data/users.json` bằng dummy content `[]`
-
-### 2.4. Xác nhận các file sau khi mã hoá
-
-```bash
-ls -la src/seed/data/
-```
-
-Kết quả mong đợi:
-
-```
-users.json          ← chỉ chứa [] (an toàn commit)
-users.json.enc      ← ciphertext mã hoá (lưu trữ cẩn thận)
-```
-
-### 2.5. Lưu trữ key an toàn
+### 2.3. Bảo mật
 
 ```
 QUAN TRỌNG:
-- Key này phải được lưu trữ ở nơi an toàn (password manager, secret vault)
-- Key được dùng cả ở local (encrypt) và trên VPS (decrypt + seed)
-- KHÔNG commit key vào git
-- KHÔNG gửi key qua chat/email không mã hoá
+- File seed chứa password PLAINTEXT — KHÔNG commit vào git
+- KHÔNG gửi file qua chat/email không mã hoá
+- Xoá file local sau khi seed xong (xem Bước 6)
 ```
 
-**Khuyến nghị:** Dùng 1Password, HashiCorp Vault, hoặc AWS Secrets Manager để lưu key.
+**Khuyến nghị:** Dùng 1Password, HashiCorp Vault, hoặc AWS Secrets Manager để lưu file.
 
 ---
 
-## Bước 3 — Copy file đã mã hoá lên VPS
+## Bước 3 — Copy file seed lên VPS
 
-### 3.1. Copy `users.json.enc` lên VPS
+### 3.1. Copy `users.json` lên VPS
 
 ```bash
 # Qua scp (secure copy)
-scp src/seed/data/users.json.enc <VPS_USER>@<VPS_HOST>:/tmp/users.json.enc
+scp ~/kryptos-seeds/users.json <VPS_USER>@<VPS_HOST>:/tmp/users.json
 ```
 
-### 3.2. Copy key qua kênh an toàn
+### 3.2. Trỏ `SEED_USERS_JSON` tới file trên VPS
 
-**Cách 1 — Nhập trực tiếp trên VPS (khuyến nghị cho production)**
-
-SSH vào VPS, thêm vào `.env.prod`:
+SSH vào VPS, thêm vào `.env.prod` (hoặc `.env.staging`):
 
 ```bash
 ssh <VPS_USER>@<VPS_HOST>
 # Trên VPS:
 nano /opt/kryptos-core/.env.prod
 # Thêm dòng:
-# SEED_DATA_ENCRYPTION_KEY=<key-cua-ban>
+# SEED_USERS_JSON=/opt/kryptos-core/seeds/users.json
 ```
 
-**Cách 2 — Copy file `.env.prod` đã có key**
-
-```bash
-# Trên local, thêm key vào .env.prod
-echo "SEED_DATA_ENCRYPTION_KEY=<key-cua-ban>" >> .env.prod
-
-# Copy lên VPS (file này nên được truyền qua kênh an toàn)
-scp .env.prod <VPS_USER>@<VPS_HOST>:/tmp/.env.prod.seeded
-ssh <VPS_USER>@<VPS_HOST> "mv /tmp/.env.prod.seeded /opt/kryptos-core/.env.prod"
-```
-
-**Cách 3 — Dùng `sops` (nếu đã cấu hình)**
+**Cách 2 — Dùng `sops` (nếu đã cấu hình)**
 
 ```bash
 # Encrypt .env.prod với sops trước khi gửi
@@ -269,8 +232,10 @@ sops -d /tmp/.env.prod.enc > /opt/kryptos-core/.env.prod
 
 ```bash
 ssh <VPS_USER>@<VPS_HOST>
-sudo mv /tmp/users.json.enc /opt/kryptos-core/src/seed/data/users.json.enc
-sudo chown deploy:deploy /opt/kryptos-core/src/seed/data/users.json.enc
+sudo mkdir -p /opt/kryptos-core/seeds
+sudo mv /tmp/users.json /opt/kryptos-core/seeds/users.json
+sudo chown deploy:deploy /opt/kryptos-core/seeds/users.json
+chmod 600 /opt/kryptos-core/seeds/users.json
 ```
 
 ---
@@ -287,7 +252,7 @@ cd /opt/kryptos-core
 docker exec -it kryptos-core-app-1 node -r tsconfig-paths/register dist/seed/run-seed.js
 ```
 
-> **Lưu ý:** Container phải được build với seed scripts trong `dist/`. Đảm bảo `docker/Dockerfile.staging` đã copy `src/seed/` vào image.
+> **Lưu ý:** Container phải được build với seed scripts trong `dist/`. Đảm bảo `docker/Dockerfile` đã copy `src/seed/` vào image.
 
 ### 4.2. Cách B — Chạy từ source trên VPS
 
@@ -302,7 +267,7 @@ git pull origin main
 npm run build
 
 # Chạy seed với production env
-NODE_ENV=production SEED_DATA_ENCRYPTION_KEY=<key> npm run db:seed:staging
+NODE_ENV=production npm run db:seed:staging
 ```
 
 ### 4.3. Cách C — Dùng Docker Compose override (nếu có)
@@ -334,7 +299,7 @@ docker exec -it kryptos-core-app-1 sh -c "pg_isready -h postgres -U kryptos_user
 ```bash
 # Đảm bảo env vars đúng
 export NODE_ENV=production
-export SEED_DATA_ENCRYPTION_KEY=<key-cua-ban>
+export SEED_USERS_JSON=/opt/kryptos-core/seeds/users.json
 
 # Chạy seed
 npm run db:seed:staging
@@ -345,8 +310,7 @@ npm run db:seed:staging
 ```
 🗑️  Clearing user-related data (wallet_ledger, wallets, orders, trades, deposits, withdrawals, users, plus optional legacy tables)...
 ✅ Cleared.
-   (seed file is encrypted — decrypting with SEED_DATA_ENCRYPTION_KEY)
-📄 Seed users file: /opt/kryptos-core/src/seed/data/users.json.enc
+📄 Seed users file: /opt/kryptos-core/seeds/users.json
 📥 Seeding 4 users...
 ✅ Users seeded.
 
@@ -439,51 +403,39 @@ sudo rm /opt/kryptos-core/src/seed/data/users.json
 
 ```bash
 # Xoá các file tạm nếu có
-rm -f /tmp/users.json.enc
+rm -f /tmp/users.json
 rm -f /tmp/.env.prod.seeded
 ```
 
-### 6.3. Xoá users.json.example khỏi git (nếu muốn)
+### 6.3. Xoá file seed chứa password thật trên VPS (nếu không cần re-seed)
 
 ```bash
-# users.json.example vẫn nên giữ trong repo như template
-# Nhưng users.json plaintext KHÔNG BAO GIỜ được commit
-git rm --cached src/seed/data/users.json  # Nếu đã add vào git
+sudo rm -f /opt/kryptos-core/seeds/users.json
 ```
 
-### 6.4. Cập nhật `.gitignore`
-
-```bash
-# Thêm vào .gitignore nếu chưa có
-echo "src/seed/data/users.json" >> .gitignore
-echo "src/seed/data/users.json.enc" >> .gitignore
-```
-
-> **Lưu ý:** `users.json.enc` có thể commit nếu team cần, nhưng `SEED_DATA_ENCRYPTION_KEY` phải luôn ở ngoài git.
+> **Lưu ý:** File `src/seed/data/users.json` trong repo chỉ chứa tài khoản demo —
+> được commit bình thường. File seed chứa tài khoản thật phải nằm **ngoài repo**
+> (ví dụ `/opt/kryptos-core/seeds/users.json`) và không bao giờ được commit.
 
 ---
 
 ## Troubleshooting
 
-### Lỗi: `SEED_DATA_ENCRYPTION_KEY env var is required`
-
-```bash
-# Kiểm tra key đã được set
-echo $SEED_DATA_ENCRYPTION_KEY
-
-# Set key
-export SEED_DATA_ENCRYPTION_KEY=<key-cua-ban>
-npm run db:seed:staging
-```
-
-### Lỗi: `users.json.enc not found`
+### Lỗi: `SEED_USERS_JSON points to "..." which does not exist`
 
 ```bash
 # Kiểm tra file tồn tại
-ls -la /opt/kryptos-core/src/seed/data/
+ls -la /opt/kryptos-core/seeds/
 
 # Copy lại nếu thiếu
-scp src/seed/data/users.json.enc <VPS_USER>@<VPS_HOST>:/opt/kryptos-core/src/seed/data/
+scp ~/kryptos-seeds/users.json <VPS_USER>@<VPS_HOST>:/opt/kryptos-core/seeds/
+```
+
+### Lỗi: `No seed users file found`
+
+```bash
+# Copy users.json.example từ repo
+cp src/seed/data/users.json.example src/seed/data/users.json
 ```
 
 ### Lỗi: `ECONNREFUSED` kết nối PostgreSQL
@@ -503,11 +455,7 @@ docker compose restart postgres
 
 ```bash
 # Kiểm tra file JSON hợp lệ
-# Trên local:
-node -e "JSON.parse(require('fs').readFileSync('src/seed/data/users.json.enc','utf8'))"
-
-# Nếu dùng encrypted file, giải mã trước để kiểm tra
-SEED_DATA_ENCRYPTION_KEY=<key> npm run seed:decrypt
+node -e "JSON.parse(require('fs').readFileSync('/opt/kryptos-core/seeds/users.json','utf8'))"
 ```
 
 ### Lỗi: `Seed users[0] unknown "role" XXX`
@@ -535,7 +483,7 @@ docker exec -it kryptos-core-db-1 psql -U kryptos_user -d kryptos_core_platform 
 ```bash
 # Build lại image với seed scripts (staging compose)
 docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.staging.yml up -d --build app
+  -f docker/docker-compose.app.yml up -d --build app
 ```
 
 ---
@@ -568,24 +516,23 @@ docker logs kryptos-core-app-1 --since 5m | grep -E "(seed|Successfully|Cleared)
 # ⚠️ CẢNH BÁO: Xoá toàn bộ dữ liệu liên quan đến users
 # CHỈ chạy trong môi trường development hoặc khi thật sự cần reset
 
-NODE_ENV=production SEED_DATA_ENCRYPTION_KEY=<key> npm run db:seed:staging
+NODE_ENV=production npm run db:seed:staging
 ```
 
-### Giải mã để xem nội dung (debugging)
+### Xem nội dung file seed (debugging)
 
 ```bash
-SEED_DATA_ENCRYPTION_KEY=<key> npm run seed:decrypt
+cat /opt/kryptos-core/seeds/users.json
 ```
 
 ---
 
 ## Security Checklist
 
-- [ ] `users.json.enc` đã được copy lên VPS
-- [ ] `SEED_DATA_ENCRYPTION_KEY` đã được set trong `.env.prod` trên VPS (không phải trong code)
-- [ ] `users.json` plaintext đã bị ghi đè bằng `[]` hoặc xoá
-- [ ] Không có `users.json` plaintext trong git history
+- [ ] File seed chứa tài khoản thật đã được copy lên VPS (`/opt/kryptos-core/seeds/users.json`, mode 600)
+- [ ] `SEED_USERS_JSON` đã được set trong `.env.prod` trên VPS (không phải trong code)
+- [ ] File seed chứa tài khoản thật **KHÔNG** nằm trong repo / git history
 - [ ] Password trong file seed là mạnh (ít nhất 12 ký tự, có uppercase + lowercase + number + special)
 - [ ] Không có user nào có role `ADMIN` với password yếu
 - [ ] Sau khi seed thành công, đổi password của tất cả users (đặc biệt là ADMIN) ngay lập tức qua API hoặc trực tiếp trong DB
-- [ ] `users.json.enc` được backup cùng với `.env.prod` trong secret management system
+- [ ] File seed đã được backup cùng với `.env.prod` trong secret management system

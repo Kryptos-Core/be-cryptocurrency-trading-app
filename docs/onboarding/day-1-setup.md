@@ -1,6 +1,6 @@
 # Onboarding NestJS Backend — Ngày 1
 
-> Last reviewed: 2026-11-07 — verified against `package.json`, `docker/docker-compose.development.yml`, `docker/docker-compose.infrastructure.development.yml`, `src/modules/`, `src/health/`, `src/ai-assistant/`, `src/treasury-e2e-config/`, `src/system-config/`, `src/blockchain/deposit-watcher/`.
+> Last reviewed: 2026-11-07 — verified against `package.json`, `docker/docker-compose.app.yml`, `docker/docker-compose.infrastructure.yml`, `src/modules/`, `src/health/`, `src/ai-assistant/`, `src/treasury-e2e-config/`, `src/system-config/`, `src/blockchain/deposit-watcher/`.
 
 > **Bổ sung 2026-09-07:** Sau khi các module `ai-assistant`, `treasury-e2e-config`, `system-config`, `blockchain/deposit-watcher` được onboard, xem thêm [bounded-contexts.md](../bounded-contexts.md) cho overview 27 modules.
 
@@ -22,14 +22,14 @@ cd be-cryptocurrency-trading-app
 
 # Tạo .env từ template development
 cp .env.development.example .env.development
-# Điền CORE_DB_*, REDIS_*, JWT_SECRET, REOWN_PROJECT_ID, SEED_DATA_ENCRYPTION_KEY, … — hỏi Tech Lead.
+# Điền CORE_DB_*, REDIS_*, JWT_SECRET, REOWN_PROJECT_ID, , … — hỏi Tech Lead.
 
 # Khởi động infrastructure (PostgreSQL + Redis)
 npm run docker:infra:up
 
 # Kiểm tra containers
 docker compose --env-file docker/.env.fresh.development \
-  -f docker/docker-compose.infrastructure.development.yml ps
+  -f docker/docker-compose.infrastructure.yml ps
 
 # Cài dependencies
 npm install
@@ -52,7 +52,7 @@ npm run dev
 > kể từ 2026-09-06; toàn bộ khớp lệnh, ticker và public WebSocket chạy trong
 > service `app` NestJS.)
 
-> Script dev là `npm run dev` (Nest start --watch). Không còn `start:dev` / `migration:run` — xem `package.json` để biết đầy đủ (`db:migrate`, `db:seed:development`, `db:clean`, `db:reset`, `seed:encrypt`, …).
+> Script dev là `npm run dev` (Nest start --watch). Không còn `start:dev` / `migration:run` — xem `package.json` để biết đầy đủ (`db:migrate`, `db:seed:development`, `db:clean`, `db:reset`, `docker:up`, …).
 
 ## 3. Verify Setup
 

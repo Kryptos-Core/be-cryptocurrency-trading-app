@@ -153,7 +153,7 @@ redis-cli CONFIG REWRITE
 redis-cli -a "<new-password>" PING
 ```
 
-### 5. WALLET_ENCRYPTION_KEY + SEED_DATA_ENCRYPTION_KEY + BINANCE_CREDENTIALS_ENCRYPTION_KEY
+### 5. WALLET_ENCRYPTION_KEY +  + BINANCE_CREDENTIALS_ENCRYPTION_KEY
 
 **⚠️ Rotate encryption keys yêu cầu RE-ENCRYPT toàn bộ data đã lưu. Kế hoạch cẩn thận.**
 
@@ -242,7 +242,7 @@ export class ReencryptJob {
 | Postgres password | TBD | +90 days | TBD |
 | Redis password | TBD | +90 days | TBD |
 | WALLET_ENCRYPTION_KEY | TBD | +180 days | TBD |
-| SEED_DATA_ENCRYPTION_KEY | TBD | +180 days | TBD |
+|  | TBD | +180 days | TBD |
 | BINANCE_CREDENTIALS_ENCRYPTION_KEY | TBD | +180 days | TBD |
 | PayOS keys | TBD | +180 days | TBD |
 | Cloudinary secret | TBD | +180 days | TBD |

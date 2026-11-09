@@ -1,11 +1,11 @@
 # Migration Checklist
 
-> Last reviewed: 2026-11-07 — verified against `docker/docker-compose.staging.yml`, `docker/docker-compose.infrastructure.staging.yml`, `docker/.env.fresh.staging.example`, `package.json`.
+> Last reviewed: 2026-11-07 — verified against `docker/docker-compose.app.yml`, `docker/docker-compose.infrastructure.yml`, `docker/.env.fresh.staging.example`, `package.json`.
 
 Checklist cực ngắn để bring up **staging** stack trên server mới theo trạng thái final đã harden.
 
 > **Lưu ý:** repo **không** có `docker-compose.prod.yml` / `.env.prod`. Môi trường
-> production-like hiện tại là **staging** (`docker/docker-compose.staging.yml` +
+> production-like hiện tại là **staging** (`docker/docker-compose.app.yml` +
 > `docker/.env.fresh.staging`). Chi tiết OS-level setup: [`DEPLOY-VPS-DEV.md`](DEPLOY-VPS-DEV.md).
 
 ## 0) Secret hygiene (BẮT BUỘC sau sự cố 2026-09-07)
@@ -32,13 +32,13 @@ nano docker/.env.fresh.staging   # paste secrets — xem docs/SECRETS_QUICKSTART
 ```
 
 Đảm bảo ít nhất các biến sau có giá trị thật:
-- `BIND_HOST=127.0.0.1` (và bản compose `COMPOSE_BIND_HOST=127.0.0.1`)
-- `APP_HOSTNAME=<domain>` (và bản compose `COMPOSE_APP_HOSTNAME=<domain>`)
-- `CORE_DB_*` (host, port, username, password, name) — app đọc tên gốc qua `env_file:`,
-  compose đọc bản `COMPOSE_CORE_DB_*`
-- `REDIS_PASSWORD` (và `COMPOSE_REDIS_PASSWORD`)
+- `BIND_HOST=127.0.0.1` (trong `docker/.env.fresh.staging`)
+- `APP_HOSTNAME=<domain>` (trong `docker/.env.fresh.staging`)
+- `CORE_DB_*` (host, port, username, password, name) — trong `.env.staging` (app đọc qua
+  `env_file:`) và trong `docker/.env.fresh.staging` (compose dùng để khởi tạo Postgres)
+- `REDIS_PASSWORD` (cả 2 file)
 - `JWT_SECRET`
-- `WALLET_ENCRYPTION_KEY`, `SEED_DATA_ENCRYPTION_KEY`, `BINANCE_CREDENTIALS_ENCRYPTION_KEY` (3 key khác nhau)
+- `WALLET_ENCRYPTION_KEY`, `BINANCE_CREDENTIALS_ENCRYPTION_KEY` (2 key khác nhau)
 - `REOWN_PROJECT_ID`
 - `USE_SECRET_MANAGER=true` + `GOOGLE_CLOUD_PROJECT=<GCP project>` (nếu dùng Secret Manager)
 - toàn bộ DB/app secrets production khác (rotate mới hoàn toàn, không reuse từ dev)
@@ -48,34 +48,34 @@ nano docker/.env.fresh.staging   # paste secrets — xem docs/SECRETS_QUICKSTART
 ```bash
 # Core (PostgreSQL + Redis)
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.infrastructure.staging.yml up -d
+  -f docker/docker-compose.infrastructure.yml up -d
 
 # Optional profiles
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.infrastructure.staging.yml --profile kafka up -d
+  -f docker/docker-compose.infrastructure.yml --profile kafka up -d
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.infrastructure.staging.yml --profile clickhouse up -d
+  -f docker/docker-compose.infrastructure.yml --profile clickhouse up -d
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.infrastructure.staging.yml --profile timescale up -d
+  -f docker/docker-compose.infrastructure.yml --profile timescale up -d
 ```
 
 Verify:
 
 ```bash
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.infrastructure.staging.yml ps
+  -f docker/docker-compose.infrastructure.yml ps
 ```
 
 ## 4) Chạy migrations
 
-Staging chạy `NODE_ENV=production` (runtime mode từ `COMPOSE_APP_RUNTIME_ENV`) → **KHÔNG auto-migrate**. Phải chạy thủ công:
+Staging chạy `NODE_ENV=production` (runtime mode từ `NODE_ENV`) → **KHÔNG auto-migrate**. Phải chạy thủ công:
 
 ```bash
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.staging.yml up -d --build
+  -f docker/docker-compose.app.yml up -d --build
 
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.staging.yml exec app npm run db:migrate:staging
+  -f docker/docker-compose.app.yml exec app npm run db:migrate:staging
 ```
 
 ## TypeORM `ALTER TYPE ... ADD VALUE`
@@ -92,7 +92,7 @@ Ví dụ với TimescaleDB + ClickHouse:
 
 ```bash
 sudo docker compose --env-file docker/.env.fresh.staging \
-  -f docker/docker-compose.infrastructure.staging.yml \
+  -f docker/docker-compose.infrastructure.yml \
   up -d --force-recreate timescaledb clickhouse
 ```
 

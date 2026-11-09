@@ -7,6 +7,7 @@ import {
   unwrapCanonicalIntegrationEventPayload,
 } from '@/common/integration-events/canonical-integration-event-envelope';
 import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import { CircuitBreaker } from '@/common/outbox/circuit-breaker';
 
 /**
  * ClickHouse Audit Event
@@ -24,6 +25,20 @@ export interface ClickHouseAuditEvent {
   partition_key: string | null;
   payload: string; // JSON string
   ingested_at: Date;
+}
+
+/**
+ * Format a Date for a ClickHouse `DateTime64(3, 'UTC')` column.
+ *
+ * ClickHouse's JSONEachRow parser rejects the trailing `Z` of an ISO-8601
+ * timestamp ("2026-11-08T04:23:00.000Z") with:
+ *   Code: 27. DB::Exception: Cannot parse input: expected '"' before: 'Z',...
+ *
+ * The value must be sent as `YYYY-MM-DD HH:mm:ss.SSS` (UTC, no timezone
+ * suffix) so the server can bind it to the DateTime64 column.
+ */
+function toClickHouseDateTime(value: Date): string {
+  return value.toISOString().replace('T', ' ').replace('Z', '');
 }
 
 /**
@@ -66,6 +81,7 @@ export class ClickHouseAuditConsumerService {
   private readonly logger = new Logger(ClickHouseAuditConsumerService.name);
   private enabled: boolean;
   private clickhouseConfig: ClickHouseConfig | null = null;
+  private readonly circuitBreaker: CircuitBreaker;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -73,6 +89,15 @@ export class ClickHouseAuditConsumerService {
     private readonly metricsService: MetricsService,
   ) {
     this.enabled = this.configService.get<string>('ANALYTICS_ENABLED') === 'true';
+    this.circuitBreaker = new CircuitBreaker(
+      'clickhouse-audit',
+      {
+        failureThreshold: 3,
+        openDurationMs: 30_000,
+        halfOpenMaxAttempts: 1,
+      },
+      this.logger,
+    );
     this.initializeClickHouseConfig();
   }
 
@@ -80,18 +105,25 @@ export class ClickHouseAuditConsumerService {
     const url = this.configService.get<string>('CLICKHOUSE_URL');
     const user = this.configService.get<string>('CLICKHOUSE_USER');
     const password = this.configService.get<string>('CLICKHOUSE_PASSWORD');
+    const database = this.configService.get<string>('CLICKHOUSE_DB');
 
-    if (url && user) {
+    // CLICKHOUSE_DB has no default on purpose: the audit tables live in the
+    // `analytics` database created by docker/scripts/clickhouse-init.sql.
+    // Falling back to another database name would silently write to a
+    // non-existent schema and fail with UNKNOWN_TABLE.
+    if (url && user && database) {
       this.clickhouseConfig = {
         url,
         user,
-        password: password ?? 'default',
-        database: this.configService.get<string>('CLICKHOUSE_DB') ?? 'default',
+        password: password ?? '',
+        database,
         timeout: 30000,
       };
       this.logger.log(`ClickHouse configured: ${url}/${this.clickhouseConfig.database}`);
     } else {
-      this.logger.warn('ClickHouse not configured - analytics disabled');
+      this.logger.warn(
+        'ClickHouse not configured - analytics disabled (requires CLICKHOUSE_URL, CLICKHOUSE_USER and CLICKHOUSE_DB)',
+      );
     }
   }
 
@@ -195,7 +227,9 @@ export class ClickHouseAuditConsumerService {
     };
   }
 
-  private async insertToClickHouse(events: ClickHouseAuditEvent[]): Promise<{ processed: number; failed: number }> {
+  private async insertToClickHouse(
+    events: ClickHouseAuditEvent[],
+  ): Promise<{ processed: number; failed: number }> {
     if (!this.clickhouseConfig || events.length === 0) {
       return { processed: 0, failed: 0 };
     }
@@ -209,13 +243,13 @@ export class ClickHouseAuditConsumerService {
           event_type: e.event_type,
           aggregate_type: e.aggregate_type,
           aggregate_id: e.aggregate_id,
-          occurred_at: e.occurred_at.toISOString(),
+          occurred_at: toClickHouseDateTime(e.occurred_at),
           producer: e.producer,
           schema_version: e.schema_version,
           correlation_id: e.correlation_id,
           partition_key: e.partition_key,
           payload: e.payload,
-          ingested_at: e.ingested_at.toISOString(),
+          ingested_at: toClickHouseDateTime(e.ingested_at),
         }),
       )
       .join('\n');
@@ -224,18 +258,49 @@ export class ClickHouseAuditConsumerService {
 
     try {
       await this.queryClickHouse(query, body);
+      this.circuitBreaker.recordSuccess();
       this.metricsService.incrementClickHouseAuditProcessed(events.length);
       return { processed: events.length, failed: 0 };
     } catch (error) {
-      this.logger.error(
-        `ClickHouse insert failed: ${error instanceof Error ? error.message : String(error)}`,
-        error instanceof Error ? error.stack : undefined,
-      );
+      const message = error instanceof Error ? error.message : String(error);
+      // The scheduler polls every 10s. When ClickHouse is down or
+      // misconfigured, logging the full stack on every cycle floods the log
+      // (100 failed events per tick). Only the FIRST failure of a streak is
+      // logged as an error; the following ones are downgraded to a warning
+      // until a successful insert resets the streak.
+      const isFirstFailure = this.circuitBreaker.getMetrics().failures === 0;
+      this.circuitBreaker.recordFailure();
+
+      if (isFirstFailure) {
+        this.logger.error(
+          `ClickHouse insert failed: ${message}`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      } else {
+        this.logger.warn(
+          `ClickHouse insert failed (failure #${this.circuitBreaker.getMetrics().failures}, error suppressed): ${message}`,
+        );
+      }
+
       this.metricsService.incrementClickHouseAuditFailed(events.length);
       return { processed: 0, failed: events.length };
     }
   }
 
+  /**
+   * Execute a ClickHouse query over the HTTP interface.
+   *
+   * The database is selected via the `X-ClickHouse-Database` header. ClickHouse's
+   * HTTP interface has NO `default_database` query parameter — passing one makes
+   * the server reject the request with:
+   *   Code: 115. DB::Exception: Setting default_database is neither a builtin
+   *   setting nor started with the prefix 'SQL_' ... (UNKNOWN_SETTING)
+   *
+   * Two request shapes are used:
+   * - SELECT (no body): the query goes into the `query` URL parameter.
+   * - INSERT ... FORMAT JSONEachRow (body present): the query goes into the
+   *   `query` URL parameter and the JSONEachRow payload goes into the body.
+   */
   private async queryClickHouse(query: string, body?: string): Promise<unknown> {
     if (!this.clickhouseConfig) {
       throw new Error('ClickHouse not configured');
@@ -244,18 +309,18 @@ export class ClickHouseAuditConsumerService {
     const { url, user, password, database } = this.clickhouseConfig;
     const auth = Buffer.from(`${user}:${password}`).toString('base64');
 
-    // When body is provided (INSERT FORMAT JSONEachRow), send query as URL param
-    // and body as POST body. Otherwise send query in body (SELECT queries).
-    const endpoint = body
-      ? `${url}/?default_database=${database}&query=${encodeURIComponent(query)}`
-      : `${url}/?default_database=${database}`;
+    const endpoint = `${url}/?query=${encodeURIComponent(query)}`;
 
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain',
         Authorization: `Basic ${auth}`,
+        'X-ClickHouse-Database': database,
       },
+      // When no payload is supplied the query itself is the body; for
+      // FORMAT JSONEachRow inserts the body holds the rows and the query
+      // travels in the URL parameter.
       body: body ?? query,
     });
 
@@ -264,6 +329,15 @@ export class ClickHouseAuditConsumerService {
       throw new Error(`ClickHouse query failed: ${response.status} ${text}`);
     }
 
-    return response.json();
+    // ClickHouse returns an EMPTY body for INSERT ... FORMAT JSONEachRow
+    // (and for DDL/ALTER). Calling response.json() on it throws
+    // "Unexpected end of JSON input" and would make every insert fail even
+    // though the server accepted the rows.
+    const text = await response.text();
+    if (text.trim() === '') {
+      return null;
+    }
+
+    return JSON.parse(text);
   }
 }

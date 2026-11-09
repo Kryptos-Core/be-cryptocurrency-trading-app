@@ -32,11 +32,11 @@ cp docker/.env.fresh.development.example docker/.env.fresh.development
 # Staging (VPS riêng): cp docker/.env.fresh.staging.example docker/.env.fresh.staging
 # Paste secrets theo docs/SECRETS_QUICKSTART.md
 npm run docker:infra:up          # PostgreSQL + Redis
-npm run deploy:staging:up        # (staging) full stack + build
+npm run docker:staging:up        # (staging) full stack + build
 
 # Dev local — chạy app ở host (không Docker), app listen ở port 3000
 docker compose --env-file docker/.env.fresh.development \
-  -f docker/docker-compose.infrastructure.development.yml up -d
+  -f docker/docker-compose.infrastructure.yml up -d
 npm install && npm run db:migrate && npm run db:seed:development && npm run dev
 ```
 
@@ -54,26 +54,23 @@ Có hai lớp env:
 
 | File | Dùng khi nào |
 |------|--------------|
-| `docker/.env.fresh.development` | **Docker compose dev** (`docker-compose.development.yml` + `docker-compose.infrastructure.development.yml`). Copy từ `docker/.env.fresh.development.example`. |
-| `docker/.env.fresh.staging` | **Docker compose staging** (`docker-compose.staging.yml` + `docker-compose.infrastructure.staging.yml`). Copy từ `docker/.env.fresh.staging.example`. |
+| `docker/.env.fresh.development` | **Docker compose dev** (`docker-compose.app.yml` + `docker-compose.infrastructure.yml`). Copy từ `docker/.env.fresh.development.example`. |
+| `docker/.env.fresh.staging` | **Docker compose staging** (`docker-compose.app.yml` + `docker-compose.infrastructure.yml`). Copy từ `docker/.env.fresh.staging.example`. |
 | `.env.development` | Chạy app **trực tiếp ở host** (`npm run dev`). Copy từ `.env.development.example`. |
 | `.env.staging` | Chạy app **trực tiếp ở host** với `NODE_ENV=staging` (PM2 trên VPS). Copy từ `.env.staging.example`. |
 
 **Không commit file chứa secret.** Generate secrets theo **[docs/SECRETS_QUICKSTART.md](docs/SECRETS_QUICKSTART.md)**.
 Danh sách đầy đủ biến env: **[docs/ENV.md](docs/ENV.md)**.
 
-> **Docker — profile selector vs runtime mode:** trong `docker/.env.fresh.*`,
-> `COMPOSE_PROFILE_ENV` chọn file env cho compose, còn `COMPOSE_APP_RUNTIME_ENV`
-> (`development` / `production`) set runtime mode của container. Compose **không**
-> interpolate `NODE_ENV` từ shell (shell env có precedence cao hơn `--env-file` → dễ làm
-> sai profile). Chi tiết: **[docs/ENV.md](docs/ENV.md)**.
+> **Docker — hai lớp env file:** `docker/.env.fresh.development` / `docker/.env.fresh.staging` chỉ chứa
+> giá trị dùng cho compose interpolation (project name, published ports, credentials của infra).
+> `.env.development` / `.env.staging` ở repo root là config của app — app container nạp
+> file này qua `env_file:`. Chi tiết: **[docs/ENV.md](docs/ENV.md)**.
 >
-> **Mọi biến compose interpolate đều có prefix `COMPOSE_`** (vd. `${COMPOSE_PORT}`,
-> `${COMPOSE_CORE_DB_HOST}`) — vì shell env của host có precedence cao hơn `--env-file`,
-> nên một biến "stray" trong shell sẽ âm thầm ghi đè giá trị trong env file. **Tên biến
-> bên trong container không đổi** (`PORT`, `NODE_ENV`, `CORE_DB_HOST`, …) vì app đọc
-> đúng tên đó qua `env_file:`. Bảng mapping đầy đủ 28 biến:
-> **[docs/ENV.md](docs/ENV.md)**.
+> **Hostname host vs container:** app chạy native trên host dùng `127.0.0.1` + host port
+> (`CORE_DB_HOST=127.0.0.1`, `CORE_DB_PORT=15432`); app trong container dùng service name
+> (`CORE_DB_HOST=postgres`, `CORE_DB_PORT=5432`). `docker-compose.app.yml` override các
+> biến này qua `environment:` — **không cần file env riêng cho app**.
 
 ### 3. Cài đặt, migration, seed, chạy
 
@@ -105,16 +102,13 @@ npm run dev                   # nest start --watch với NODE_ENV=development
 | `npm run db:seed:development` / `db:seed:staging` | Seed users |
 | `npm run db:clean` | Truncate dữ liệu |
 | `npm run db:reset` | `db:clean` → `db:migrate` → `db:seed` |
-| `npm run seed:encrypt` / `seed:decrypt` / `seed:encrypt:dry` | AES-256-GCM cho `users.json.enc` |
 | `npm run treasury:e2e` / `treasury:health` / `treasury:daily` | Treasury runbook (E2E + health check) |
+| `npm run docker:up` / `docker:up:build` / `docker:down` / `docker:logs` / `docker:config` | Full stack compose (dev) |
 | `npm run docker:infra:up` / `docker:infra:down` | Infrastructure compose (dev) |
-| `npm run docker:infra:staging:up` / `:down` | Infrastructure compose (staging) |
-| `npm run docker:infra:staging:up:kafka\|clickhouse\|timescale` | Bật profile tuỳ chọn |
-| `npm run docker:infra:staging:up:all` | Bật cả 3 profile |
-| `npm run deploy:staging:up` / `:down` | App container (staging) |
-| `npm run deploy:staging:migrate` | Chạy migration trong container staging |
-| `npm run deploy:staging:seed` | Chạy seed trong container staging |
-| `npm run deploy:staging:full` | `deploy:staging:up` → `deploy:staging:migrate` |
+| `npm run docker:infra:up:all` | Bật cả 3 profile (kafka, clickhouse, timescale) |
+| `npm run docker:staging:up` / `docker:staging:up:build` / `docker:staging:down` | Full stack compose (staging) |
+| `npm run docker:staging:migrate` | Chạy migration trong container staging |
+| `npm run docker:staging:seed` | Chạy seed trong container staging |
 
 > **Lưu ý:** repo hiện **không** có script `test`, `test:cov`, `format`,
 > `db:migrate:revert`, `db:migrate:show`, `db:seed` (dùng `db:seed:development`),

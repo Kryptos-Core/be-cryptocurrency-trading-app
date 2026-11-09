@@ -223,11 +223,19 @@ timescaledb:
 Khi Kafka gặp lỗi `NodeExistsException` (thường do crash không clean), chạy:
 
 ```bash
-# Bash
-bash docker/scripts/cleanup-kafka-volumes.sh
+# Backup volume Kafka trước (tuỳ chọn)
+docker run --rm \
+  -v kryptos-core-dev_kryptos-core-dev-kafka-data:/src:ro \
+  -v "$(pwd):/dst" \
+  alpine tar czf "/dst/kafka-volume-backup-$(date +%Y%m%d%H%M%S).tar.gz" -C /src .
+
+# Xóa volume + dựng lại
+npm run docker:infra:down:volumes
+npm run docker:infra:up:all
 ```
 
-Script sẽ xóa các Kafka volumes và Zookeeper data để bootstrap lại từ đầu.
+> Script `docker/scripts/cleanup-kafka-volumes.sh` đã bị gỡ bỏ (2026-11-08) khi đơn giản hoá `docker/`.
+> Xem [`docs/KAFKA_LOCAL_DEV_LIFECYCLE.md`](../KAFKA_LOCAL_DEV_LIFECYCLE.md#42b-reset-kafka-sau-khi-crash) để reset riêng Kafka.
 
 **ClickHouse Init SQL**
 

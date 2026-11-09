@@ -1,6 +1,6 @@
 # Tài liệu — be-cryptocurrency-trading-app
 
-> Last reviewed: 2026-11-07 — verified against `package.json`, `docker/.env.fresh.development.example`, `docker/.env.fresh.staging.example`, `.env.development.example`, `src/modules/`, `src/migrations/`, `src/common/`, `docker/docker-compose.infrastructure.development.yml`, `docker/docker-compose.infrastructure.staging.yml`, `docker/docker-compose.development.yml`, `docker/docker-compose.staging.yml`.
+> Last reviewed: 2026-11-07 — verified against `package.json`, `docker/.env.fresh.development.example`, `docker/.env.fresh.staging.example`, `.env.development.example`, `src/modules/`, `src/migrations/`, `src/common/`, `docker/docker-compose.infrastructure.yml`, `docker/docker-compose.infrastructure.yml`, `docker/docker-compose.app.yml`, `docker/docker-compose.app.yml`.
 >
 > Phạm vi: repo NestJS backend (`be-cryptocurrency-trading-app`). Team BE dùng repo này làm workspace độc lập (xem `.claude/AGENTS.md`); FE Flutter (`fe-cryptocurrency-trading-app`) là repo riêng.
 
@@ -50,7 +50,7 @@
 |------|---------|
 | [`docs/DEPLOY-VPS-DEV.md`](DEPLOY-VPS-DEV.md) | Hướng dẫn deploy lên VPS Ubuntu 24.04 + Cloudflare Tunnel (`maxnoah.io.vn`). |
 | [`docs/MIGRATION_CHECKLIST.md`](MIGRATION_CHECKLIST.md) | Bring-up checklist trên server mới (Postgres + Kafka KRaft + ClickHouse + TimescaleDB). |
-| [`docs/SEED-USERS-PROD.md`](SEED-USERS-PROD.md) | Seed users từ `users.json.enc` lên production DB (AES-256-GCM). |
+| [`docs/SEED-USERS-PROD.md`](SEED-USERS-PROD.md) | Seed users lên production DB (file JSON plaintext, hash bcrypt lúc seed). |
 | [`docs/TREASURY_DAILY_RUNBOOK.md`](TREASURY_DAILY_RUNBOOK.md) | Runbook treasury: `treasury:daily` script + Windows Task Scheduler; E2E config DB-first. |
 | [`docs/TREASURY_E2E_CONFIG_DB_UI_PLAN.md`](TREASURY_E2E_CONFIG_DB_UI_PLAN.md) | Treasury E2E config — done for core rollout; deviates + remaining hardening. |
 | [`docs/archive/2026-07-28-PRODUCTION_SETUP.md`](archive/2026-07-28-PRODUCTION_SETUP.md) | VPS cũ (chiasegpu.vn) + Cloudflare Tunnel — **historical reference**. |
@@ -164,8 +164,8 @@ npm run lint:uow                 # dataSource.transaction guard
 npm run lint:all                 # lint + boundaries + depcruise + eda-ddd
 npm run audit:config             # audit runtime settings (system_configs whitelist)
 npm run treasury:daily           # treasury E2E + health
-npm run deploy:staging:up        # staging app container (build + up)
-npm run deploy:staging:migrate   # staging migration trong container
+npm run docker:staging:up        # staging app container (build + up)
+npm run docker:staging:migrate   # staging migration trong container
 ```
 <!-- /AUTO-GENERATED:scripts -->
 

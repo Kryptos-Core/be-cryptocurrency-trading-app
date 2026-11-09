@@ -20,13 +20,8 @@
  */
 
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
-import {
-  Injectable,
-  Logger,
-  Module,
-  OnModuleInit,
-} from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { Injectable, Logger, Module, type OnModuleInit } from '@nestjs/common';
+import { ConfigModule, type ConfigService } from '@nestjs/config';
 
 /** Map of env-var name → GCP Secret Manager resource path suffix */
 const SECRET_NAMES = {
@@ -43,7 +38,6 @@ const SECRET_NAMES = {
 
   // Encryption keys (32 bytes hex / 64 chars)
   WALLET_ENCRYPTION_KEY: 'wallet-encryption-key',
-  SEED_DATA_ENCRYPTION_KEY: 'seed-data-encryption-key',
   BINANCE_CREDENTIALS_ENCRYPTION_KEY: 'binance-credentials-encryption-key',
 
   // Payment processor
@@ -166,9 +160,7 @@ export class SecretManagerService implements OnModuleInit {
    * Get many secrets in parallel — used at bootstrap to populate ConfigService.
    */
   async getMany<K extends SecretName>(names: readonly K[]): Promise<Record<K, string>> {
-    const entries = await Promise.all(
-      names.map(async (n) => [n, await this.get(n)] as const),
-    );
+    const entries = await Promise.all(names.map(async (n) => [n, await this.get(n)] as const));
     return Object.fromEntries(entries) as Record<K, string>;
   }
 

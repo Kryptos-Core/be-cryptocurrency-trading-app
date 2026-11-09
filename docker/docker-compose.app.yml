@@ -1,0 +1,70 @@
+# ============================================================
+# App service (NestJS). Includes the infrastructure compose file.
+#
+# Environment is selected with --env-file:
+#   docker compose --env-file docker/.env.fresh.development -f docker-compose.app.yml up -d
+#   docker compose --env-file docker/.env.fresh.staging     -f docker-compose.app.yml up -d
+#
+# The app's own configuration comes from the repo-root env file
+# (.env.development / .env.staging) via `env_file:`. The `environment:` block
+# below overrides ONLY the host-specific values, because inside the compose
+# network the services are reachable by service name (postgres, redis, ...)
+# instead of 127.0.0.1.
+#
+# Xem docs/DOCKER_SETUP.md để biết chi tiết + smoke test commands.
+# ============================================================
+
+name: ${DOCKER_PROJECT_NAME}
+
+include:
+  - ./docker-compose.infrastructure.yml
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    env_file:
+      # Repo-root env file — app đọc đúng tên biến gốc (NODE_ENV, PORT,
+      # CORE_DB_*, REDIS_*, ...). KHÔNG hardcode filename ở đây — dev và staging
+      # dùng file env khác nhau.
+      - ../${DOCKER_ENV_FILE}
+    environment:
+      # Runtime mode của app container (NODE_ENV trong container).
+      # development: bật Swagger UI (/api/docs) + auto-migration khi boot.
+      # production: không Swagger UI, không auto-migration.
+      NODE_ENV: "${NODE_ENV}"
+      PORT: "${PORT}"
+      # Hostnames + ports inside the compose network — KHÔNG dùng 127.0.0.1
+      # và KHÔNG dùng host-published port (file env ở repo root dùng cho app
+      # chạy native trên host).
+      CORE_DB_HOST: postgres
+      CORE_DB_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MARKET_TS_HOST: timescaledb
+      MARKET_TS_PORT: 5432
+      CLICKHOUSE_URL: http://clickhouse:8123
+      # Seed data mount path inside container (xem `volumes:` bên dưới).
+      SEED_USERS_JSON: /app/seed/users.json
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT}:${PORT}"
+    volumes:
+      # Seed data (plaintext JSON) mounted read-only. File MUST exist on host
+      # at src/seed/data/users.json before `up`.
+      - ../src/seed/data/users.json:/app/seed/users.json:ro
+      - ../firebase-service-account.json:/app/firebase-service-account.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/v1/health/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    networks:
+      - kryptos-core-network

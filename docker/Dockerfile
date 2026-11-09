@@ -1,9 +1,12 @@
 # ============================================================
-# Multi-stage build cho staging (production-like).
-# Stage 1: build TypeScript -> dist/
-# Stage 2: lean runtime (chỉ prod deps + dist + non-root user)
+# Single Dockerfile cho cả development và staging.
 #
-# NODE_ENV truyền runtime qua docker-compose.staging.yml (mặc định production).
+# Multi-stage build:
+#   stage 1: build TypeScript -> dist/ (cài đủ dev deps)
+#   stage 2: lean runtime (chỉ prod deps + dist + non-root user)
+#
+# NODE_ENV runtime truyền qua compose `environment:` (development bật Swagger UI
+# + auto-migration; production thì không).
 # KHÔNG bake secrets vào image — tất cả qua env_file.
 # ============================================================
 
@@ -40,7 +43,7 @@ RUN npm ci --omit=dev --legacy-peer-deps && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 
 # Non-root user (uid 1001) cho security baseline
-RUN mkdir -p logs && \
+RUN mkdir -p logs seed && \
     addgroup -g 1001 nodejs && \
     adduser -S -u 1001 -G nodejs nestjs && \
     chown -R nestjs:nodejs /app

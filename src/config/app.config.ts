@@ -465,7 +465,7 @@ export function createAppConfig(env: EnvironmentVariables): AppConfig {
       env.CLICKHOUSE_URL || 'http://127.0.0.1:8123',
       env.CLICKHOUSE_USER || 'default',
       env.CLICKHOUSE_PASSWORD || '',
-      env.CLICKHOUSE_DB || 'default',
+      env.CLICKHOUSE_DB || 'analytics',
     )
     .setFeatureFlags({
       marketReadSource: env.MARKET_READ_SOURCE || 'postgres',

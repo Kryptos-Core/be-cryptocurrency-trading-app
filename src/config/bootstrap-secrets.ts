@@ -15,8 +15,8 @@
  *   }
  */
 
-import { Logger } from '@nestjs/common';
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
+import { Logger } from '@nestjs/common';
 import { DEFAULT_SECRET_MANAGER_PROJECT_ID, toSecretResourceId } from './secret-manager.module';
 
 const logger = new Logger('BootstrapSecrets');
@@ -30,7 +30,6 @@ const REQUIRED_SECRETS = [
   'JWT_SECRET',
   // Encryption (must be 64 hex chars)
   'WALLET_ENCRYPTION_KEY',
-  'SEED_DATA_ENCRYPTION_KEY',
   'BINANCE_CREDENTIALS_ENCRYPTION_KEY',
   // Payments / CDN
   'PAYOS_API_KEY',
@@ -52,8 +51,7 @@ const REQUIRED_SECRETS = [
  * preferable to discovering missing secrets at runtime.
  */
 export async function bootstrapSecrets(): Promise<number> {
-  const projectId =
-    process.env.GOOGLE_CLOUD_PROJECT?.trim() || DEFAULT_SECRET_MANAGER_PROJECT_ID;
+  const projectId = process.env.GOOGLE_CLOUD_PROJECT?.trim() || DEFAULT_SECRET_MANAGER_PROJECT_ID;
   const enabled = String(process.env.USE_SECRET_MANAGER ?? '').toLowerCase() === 'true';
 
   if (!enabled) {
