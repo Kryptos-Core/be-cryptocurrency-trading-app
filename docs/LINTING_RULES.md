@@ -113,7 +113,7 @@ forbidden: [
 
 Sau khi exclude, mở ticket refactor và xóa pathNot khi xong. Danh sách các
 allowlist đang chờ xử lý được track trong
-[`.dependency-cruiser-allowlist.md`](../.dependency-cruiser-allowlist.md).
+[`docs/dependency-cruiser-allowlist.md`](./dependency-cruiser-allowlist.md).
 
 ### 3.3. Cách xem đồ thị
 

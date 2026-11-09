@@ -1,41 +1,57 @@
+# ============================================================
+# .dockerignore — build context của `docker compose` (context: ..)
+#
+# Vị trí BẮT BUỘC: root của app (thư mục chứa package.json).
+# Docker chỉ đọc .dockerignore ở root của build context, KHÔNG đọc
+# trong docker/ (dockerfile: docker/Dockerfile).
+#
+# Xem docs/DOCKER_SETUP.md
+# ============================================================
+
+# ── Dependencies & build output ───────────────────────────
 node_modules
 dist
-.git
-.gitignore
-*.md
-.env*
-!.env.prod.example
-!.env.development.example
-!.env.staging.example
-!docker/.env.development.example
-!docker/.env.staging.example
-# File env chứa secrets thật — KHÔNG được đưa vào build context
-.env.development
-.env.staging
-**/.env.development
-**/.env.staging
 coverage
 .nyc_output
-.DS_Store
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.vscode
-.idea
-*.swp
-*.swo
-*~
+
+# ── VCS & CI ──────────────────────────────────────────────
+.git
+.gitignore
+.github
+.circleci
+
+# ── Docs (không cần trong image) ──────────────────────────
+*.md
+docs
+docs/
+
+# ── Secrets — TUYỆT ĐỐI không đưa vào build context ────────
+# File env chứa secrets thật
+.env*
+**/.env*
+# Service account / private key (mount từ host lúc runtime, không bake vào image)
+firebase-service-account*.json
+**/firebase-service-account*.json
+*.pem
+*.key
+*.p12
+*.keystore
+
+# ── Docker & compose ──────────────────────────────────────
 .dockerignore
-docker-compose*.yml
-docker-compose*.yaml
 Dockerfile*
 .docker
-.circleci
-.github
+docker-compose*.yml
+docker-compose*.yaml
+
+# ── Test files (build runtime không cần) ──────────────────
 *.spec.ts
 *.test.ts
+test
+tests
 jest.config.*
+
+# ── Tooling configs ───────────────────────────────────────
 tslint.json
 .eslintrc*
 .eslintignore
@@ -43,13 +59,22 @@ tslint.json
 .prettierignore
 biome.json
 .editorconfig
-test
-tests
-docs
-docs/
+.vscode
+.idea
+
+# ── Misc ──────────────────────────────────────────────────
+.DS_Store
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.swp
+*.swo
+*~
 .arch-builder
 .arch-builder*
-# Build configs — được include vào Docker context
+
+# ── Build configs — BẮT BUỘC phải có trong context ─────────
 !tsconfig.json
 !tsconfig.build.json
 !nest-cli.json
