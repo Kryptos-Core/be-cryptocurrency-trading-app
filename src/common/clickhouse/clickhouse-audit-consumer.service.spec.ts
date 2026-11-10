@@ -525,6 +525,57 @@ describe('ClickHouseAuditConsumerService', () => {
 
       expect(service['circuitBreaker'].getState()).toBe(CircuitBreakerState.CLOSED);
     });
+
+    it('surfaces error.cause so network failures are diagnosable', async () => {
+      const ds = buildDataSource();
+      service = await createService(ds);
+      const errorSpy = jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
+      // Node's fetch() rejects with a generic TypeError("fetch failed"); the
+      // actionable detail (ECONNREFUSED, ETIMEDOUT, ...) is only in `cause`.
+      fetchMock.mockRejectedValue(
+        Object.assign(new TypeError('fetch failed'), {
+          cause: new Error('connect ECONNREFUSED 127.0.0.1:8123'),
+        }),
+      );
+
+      const row = makeRow();
+      await service['insertToClickHouse']([service['transformToAuditEvent'](row)]);
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy.mock.calls[0][0]).toContain('fetch failed');
+      expect(errorSpy.mock.calls[0][0]).toContain('connect ECONNREFUSED 127.0.0.1:8123');
+    });
+
+    it('includes the cause in the suppressed warning as well', async () => {
+      const ds = buildDataSource();
+      service = await createService(ds);
+      jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
+      const warnSpy = jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
+      fetchMock.mockRejectedValue(
+        Object.assign(new TypeError('fetch failed'), {
+          cause: new Error('connect ECONNREFUSED 127.0.0.1:8123'),
+        }),
+      );
+
+      const row = makeRow();
+      await service['insertToClickHouse']([service['transformToAuditEvent'](row)]);
+      await service['insertToClickHouse']([service['transformToAuditEvent'](row)]);
+
+      expect(warnSpy.mock.calls[0][0]).toContain('failure #2');
+      expect(warnSpy.mock.calls[0][0]).toContain('connect ECONNREFUSED 127.0.0.1:8123');
+    });
+
+    it('omits the cause segment when the error carries no cause', async () => {
+      const ds = buildDataSource();
+      service = await createService(ds);
+      const errorSpy = jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
+      fetchMock.mockRejectedValue(new Error('boom'));
+
+      const row = makeRow();
+      await service['insertToClickHouse']([service['transformToAuditEvent'](row)]);
+
+      expect(errorSpy.mock.calls[0][0]).toBe('ClickHouse insert failed: boom');
+    });
   });
 
   describe('queryClickHouse', () => {

@@ -263,6 +263,19 @@ export class ClickHouseAuditConsumerService {
       return { processed: events.length, failed: 0 };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      // Node's fetch() wraps low-level socket errors in a generic TypeError
+      // whose message is just "fetch failed". The real reason (ECONNREFUSED,
+      // ETIMEDOUT, DNS failure, ...) lives in `error.cause`, so it has to be
+      // surfaced explicitly — otherwise the log gives no clue why the
+      // connection to ClickHouse failed.
+      //
+      // `Error.cause` is only typed from ES2022 onwards and this project
+      // targets ES2021, so the property is read through a local type guard
+      // instead of widening the global lib for a single call site.
+      const cause =
+        error instanceof Error && 'cause' in error && error.cause
+          ? String(error.cause)
+          : '';
       // The scheduler polls every 10s. When ClickHouse is down or
       // misconfigured, logging the full stack on every cycle floods the log
       // (100 failed events per tick). Only the FIRST failure of a streak is
@@ -273,12 +286,12 @@ export class ClickHouseAuditConsumerService {
 
       if (isFirstFailure) {
         this.logger.error(
-          `ClickHouse insert failed: ${message}`,
+          `ClickHouse insert failed: ${message}${cause ? ` (cause: ${cause})` : ''}`,
           error instanceof Error ? error.stack : undefined,
         );
       } else {
         this.logger.warn(
-          `ClickHouse insert failed (failure #${this.circuitBreaker.getMetrics().failures}, error suppressed): ${message}`,
+          `ClickHouse insert failed (failure #${this.circuitBreaker.getMetrics().failures}, error suppressed): ${message}${cause ? ` (cause: ${cause})` : ''}`,
         );
       }
 
