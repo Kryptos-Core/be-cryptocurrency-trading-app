@@ -6,6 +6,12 @@ export interface MarketPairReadModelSyncPayload {
   baseCurrencyId: string;
   quoteCurrencyId: string;
   isActive: boolean;
+  priceScale: number;
+  amountScale: number;
+  minOrderAmount: string;
+  makerFeeRate: string;
+  takerFeeRate: string;
+  createdAt: string;
 }
 
 /**

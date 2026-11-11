@@ -17,6 +17,12 @@ export class MarketPairReadModelSyncApplierService {
         base_currency_id: payload.baseCurrencyId,
         quote_currency_id: payload.quoteCurrencyId,
         is_active: payload.isActive,
+        price_scale: payload.priceScale,
+        amount_scale: payload.amountScale,
+        min_order_amount: payload.minOrderAmount,
+        maker_fee_rate: payload.makerFeeRate,
+        taker_fee_rate: payload.takerFeeRate,
+        created_at: new Date(payload.createdAt),
       },
       { conflictPaths: ['pair_id'] },
     );

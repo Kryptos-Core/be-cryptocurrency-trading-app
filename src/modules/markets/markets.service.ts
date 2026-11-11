@@ -361,6 +361,12 @@ export class MarketsService implements OnModuleInit {
           baseCurrencyId: row.base_currency_id,
           quoteCurrencyId: row.quote_currency_id,
           isActive: row.is_active,
+          priceScale: row.price_scale,
+          amountScale: row.amount_scale,
+          minOrderAmount: row.min_order_amount,
+          makerFeeRate: row.maker_fee_rate,
+          takerFeeRate: row.taker_fee_rate,
+          createdAt: new Date(row.created_at).toISOString(),
         },
         dedupeKey,
       });
@@ -486,6 +492,12 @@ export class MarketsService implements OnModuleInit {
           baseCurrencyId: result.base_currency_id,
           quoteCurrencyId: result.quote_currency_id,
           isActive: result.is_active,
+          priceScale: result.price_scale,
+          amountScale: result.amount_scale,
+          minOrderAmount: result.min_order_amount,
+          makerFeeRate: result.maker_fee_rate,
+          takerFeeRate: result.taker_fee_rate,
+          createdAt: new Date(result.created_at).toISOString(),
         },
       });
       return result;

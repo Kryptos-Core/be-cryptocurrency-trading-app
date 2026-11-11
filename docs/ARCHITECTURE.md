@@ -29,6 +29,8 @@ Tài liệu này mô tả **những gì đã có trong mã nguồn** (outbox rel
 
 Migration tạo bảng: `src/migrations/1800000001004-CreateIntegrationOutboxAndReadMarketPairs.ts`.
 
+**Cột giá của projection:** `read_market_pairs` ban đầu chỉ có identity + `is_active`, nên read-model path phải hardcode `price_scale`/`amount_scale`/fee rate và dùng `updated_at` cho `created_at` — lệch so với bảng ghi `market_pairs`. Migration `src/migrations/1800000001021-AddReadMarketPairsPricingColumns.ts` bổ sung `price_scale`, `amount_scale`, `min_order_amount`, `maker_fee_rate`, `taker_fee_rate`, `created_at` (backfill từ `market_pairs`). Payload outbox `MarketPair.Created@v1` / `MarketPair.Updated@v1` giờ mang theo các trường này, và `MarketPairReadModelSyncApplierService` upsert xuống projection — nhờ đó `MarketReadModelRepository.findPairsPaginated` trả payload giống hệt nguồn ghi.
+
 ### Outbox relay (semantics)
 
 - Cron `@Cron(EVERY_10_SECONDS)` ở `OutboxRelayEnqueueScheduler` → enqueue job `flush` vào Bull queue `OUTBOX_RELAY_QUEUE` → `OutboxRelayProcessor.handleFlush` gọi `flushOnce()`.

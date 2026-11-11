@@ -66,6 +66,7 @@ import { CreateUserSecurityChangeRequestsPostgres1800000001017 } from '../migrat
 import { CreateAdminWalletAdjustmentsPostgres1800000001018 } from '../migrations/1800000001018-CreateAdminWalletAdjustmentsPostgres';
 import { CreateAiAssistantTables1800000001019 } from '../migrations/1800000001019-CreateAiAssistantTables';
 import { AddOutboxDlqRetryCounter1800000001020 } from '../migrations/1800000001020-AddOutboxDlqRetryCounter';
+import { AddReadMarketPairsPricingColumns1800000001021 } from '../migrations/1800000001021-AddReadMarketPairsPricingColumns';
 import { DepositMatchRequest } from '../modules/blockchain/entities/deposit-match-request.entity';
 import { LinkedWallet } from '../modules/blockchain/entities/linked-wallet.entity';
 import { OnchainTransaction } from '../modules/blockchain/entities/onchain-transaction.entity';
@@ -99,6 +100,7 @@ const ALL_MIGRATIONS = [
   CreateAdminWalletAdjustmentsPostgres1800000001018,
   CreateAiAssistantTables1800000001019,
   AddOutboxDlqRetryCounter1800000001020,
+  AddReadMarketPairsPricingColumns1800000001021,
 ];
 
 const ALL_ENTITIES = [
