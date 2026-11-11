@@ -82,6 +82,15 @@ module.exports = {
       from: { path: '^src/modules/[^/]+/domain/' },
       to: { path: '^typeorm$|^typeorm/.*' },
     },
+    {
+      name: 'no-domain-import-drizzle',
+      severity: 'error',
+      comment:
+        'Domain layer MUST NOT depend on drizzle-orm. ' +
+        'Repositories live in the infrastructure layer and implement domain/ports interfaces.',
+      from: { path: '^src/modules/[^/]+/domain/' },
+      to: { path: '^drizzle-orm$|^drizzle-orm/.*' },
+    },
 
     // ====================================================================
     // Application layer

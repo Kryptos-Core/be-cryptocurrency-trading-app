@@ -1,18 +1,19 @@
 import { BullModule, type BullRootModuleOptions } from '@nestjs/bull';
 import { Injectable, type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { JwtService } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { APP_GUARD } from '@nestjs/core';import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { ApplicationBusModule } from './common/application-bus/application-bus.module';
 import { BullBoardModule } from './common/bull-board/bull-board.module';
 import { ClickHouseModule } from './common/clickhouse/clickhouse.module';
+import { I18nModule } from './common/i18n';
 import { KafkaModule } from './common/kafka/kafka.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
-import { I18nModule } from './common/i18n';
 import { OutboxModule } from './common/outbox/outbox.module';
 import { UnitOfWorkModule } from './common/unit-of-work/unit-of-work.module';
 import appConfig from './config/app.config';
@@ -21,12 +22,12 @@ import { validateEnvironment } from './config/env.validation';
 import { nestEnvFilePaths } from './config/load-env-files';
 import { getBullRedisConfig } from './config/redis.config';
 import { getTypeOrmConfig } from './config/typeorm.config';
+import { DatabaseModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
-import { AuthModule } from './modules/auth/auth.module';
 import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module';
-import { BinanceRestModule } from './modules/binance-rest/binance-rest.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { BinanceProxyModule } from './modules/binance-proxy/binance-proxy.module';
-import { UserBinanceCredentialsModule } from './modules/user-binance-credentials/user-binance-credentials.module';
+import { BinanceRestModule } from './modules/binance-rest/binance-rest.module';
 import { BlockchainModule } from './modules/blockchain/blockchain.module';
 import { BlockchainDepositWatcherModule } from './modules/blockchain/deposit-watcher/blockchain-deposit-watcher.module';
 import { CurrenciesModule } from './modules/currencies/currencies.module';
@@ -47,6 +48,7 @@ import { SystemConfigModule } from './modules/system-config/system-config.module
 import { TradingModule } from './modules/trading/trading.module';
 import { TreasuryModule } from './modules/treasury/treasury.module';
 import { TreasuryE2EConfigModule } from './modules/treasury-e2e-config/treasury-e2e-config.module';
+import { UserBinanceCredentialsModule } from './modules/user-binance-credentials/user-binance-credentials.module';
 import { UsersModule } from './modules/users/users.module';
 import { WalletsModule } from './modules/wallets/wallets.module';
 import { TelemetryModule } from './telemetry';
@@ -109,7 +111,8 @@ class BullBoardAuthMiddleware {
       inject: [ConfigService],
       useFactory: getTypeOrmConfig,
     }),
-    DatabaseProvidersModule, // TimescaleDB read store provider (MARKET_TS_DB) — opt-in via MARKET_TS_ENABLED
+    DatabaseProvidersModule, // TimescaleDB read store provider (MARKET_TS_DB)
+    DatabaseModule, // Drizzle ORM handles (CORE_DB / MARKET_TS_DB) — opt-in via MARKET_TS_ENABLED
     I18nModule, // Global i18n service for email templates
     BullModule.forRootAsync({
       imports: [ConfigModule],

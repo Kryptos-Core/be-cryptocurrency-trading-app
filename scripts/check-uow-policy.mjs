@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
- * Flags direct `this.dataSource.transaction(` usage outside approved paths.
+ * Flags direct transaction-orchestration calls outside approved paths.
  * Goal: route new writes through `UnitOfWork` (see src/common/unit-of-work).
+ *
+ * Detects both the legacy TypeORM call (`this.dataSource.transaction(`) and
+ * the Drizzle call (`this.db.transaction(`).
  *
  * Run: node scripts/check-uow-policy.mjs
  *
@@ -32,7 +35,10 @@ const allowlist = new Set(
 );
 
 const violations = [];
-const re = /\bthis\.dataSource\.transaction\s*\(/g;
+const patterns = [
+  { re: /\bthis\.dataSource\.transaction\s*\(/g, label: 'this.dataSource.transaction(' },
+  { re: /\bthis\.db\.transaction\s*\(/g, label: 'this.db.transaction(' },
+];
 
 function walk(dir) {
   for (const name of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -42,8 +48,9 @@ function walk(dir) {
       const rel = path.relative(srcRoot, full).replaceAll('\\', '/');
       if (rel.endsWith('.spec.ts')) continue;
       const text = fs.readFileSync(full, 'utf8');
-      if (!re.test(text)) continue;
-      re.lastIndex = 0;
+      const hit = patterns.find(({ re }) => re.test(text));
+      if (!hit) continue;
+      hit.re.lastIndex = 0;
       let ok = false;
       for (const raw of allowlist) {
         const prefix = raw.replace(/\/+$/, '');
@@ -52,7 +59,7 @@ function walk(dir) {
           break;
         }
       }
-      if (!ok) violations.push(`${rel}: uses this.dataSource.transaction(`);
+      if (!ok) violations.push(`${rel}: uses ${hit.label}`);
     }
   }
 }

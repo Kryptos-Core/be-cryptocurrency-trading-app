@@ -109,6 +109,8 @@
                       "@nestjs/event-emitter",
                       "typeorm",
                       "typeorm/*",
+                      "drizzle-orm",
+                      "drizzle-orm/*",
                       "rxjs",
                       "reflect-metadata"
                     ],
