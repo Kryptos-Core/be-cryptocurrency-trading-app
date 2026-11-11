@@ -361,11 +361,11 @@ export class EnvironmentVariables {
   MARKET_READ_MODEL_ALERT_CRITICAL_MAX_LAG_SECONDS?: string = '900';
 
   /**
-   * When true/1/yes/on: log SQL queries via TypeORM. Ignored when NODE_ENV=production.
+   * When true/1/yes/on: log SQL queries. Ignored when NODE_ENV=production.
    */
   @IsString()
   @IsOptional()
-  TYPEORM_DEBUG_SQL?: string;
+  DB_DEBUG_SQL?: string;
 
   /**
    * When true/1/yes: GET /markets list uses read_market_pairs projection when filters are simple.
@@ -993,7 +993,7 @@ export function validateEnvironment(config: Record<string, unknown>): Environmen
     'KAFKA_CONSUMER_GROUP_PREFIX',
     'MARKET_READ_MODEL_ALERT_MAX_LAG_SECONDS',
     'MARKET_READ_MODEL_ALERT_CRITICAL_MAX_LAG_SECONDS',
-    'TYPEORM_DEBUG_SQL',
+    'DB_DEBUG_SQL',
     'MM_DEFAULT_SPREAD_BPS',
     'MM_DEFAULT_SPREAD_ALERT_THRESHOLD_BPS',
     'MM_DEFAULT_ORDER_AMOUNT',

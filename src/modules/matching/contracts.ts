@@ -1,7 +1,7 @@
 /**
  * Domain contracts for the matching context.
  *
- * Pure TypeScript shapes — the domain layer MUST NOT depend on TypeORM entities
+ * Pure TypeScript shapes — the domain layer MUST NOT depend on ORM entities
  * (`@/entities/trade-audit-log.entity`). Infrastructure maps
  * entity → record at the repository boundary.
  */

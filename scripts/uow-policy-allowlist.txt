@@ -1,6 +1,6 @@
-# Paths relative to src/ — approved this.dataSource.transaction( callers
+# Paths relative to src/ — approved this.db.transaction( callers
 #
-# Policy: direct `this.dataSource.transaction(...)` belongs to the infrastructure /
+# Policy: direct `this.db.transaction(...)` belongs to the infrastructure /
 # persistence layer (repositories, outbox relay, read-model appliers).
 # Application and domain layers must go through `UnitOfWork` (src/common/unit-of-work)
 # or a repository method that owns the transaction.
@@ -14,8 +14,6 @@ common/outbox/projection-consumer-runner.service.ts
 common/clickhouse/clickhouse-audit-consumer.service.ts
 # common/read-model/              — read-model applier writes projection rows atomically
 common/read-model/market-pair-read-model.handler.ts
-# common/repositories/             — BaseRepository.transaction helper
-common/repositories/base.repository.ts
 # module persistence adapters
 modules/auth/infrastructure/persistence/auth-repository.impl.ts
 modules/deposits/repositories/fiat-deposit.repository.ts

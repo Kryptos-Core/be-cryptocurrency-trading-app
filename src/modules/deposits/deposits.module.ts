@@ -20,7 +20,7 @@ import { FiatDepositRepository } from './repositories/fiat-deposit.repository';
  * Layer structure:
  * domain/ — ports (FiatDepositRepositoryPort)
  * application/ — use-cases + queries (orchestration, no ORM imports)
- * repositories/ — TypeORM implementation (TODO: move to infrastructure/persistence/)
+ * repositories/ — Drizzle implementation
  * presentation/ — controllers + DTOs
  *
  * Note: DepositsService encapsulates PayOS SDK logic; use-cases delegate to it

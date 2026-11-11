@@ -1,10 +1,10 @@
 /**
  * Pure domain record types for the orders bounded context.
  *
- * These replace the TypeORM `Order` entity inside `domain/ports/*` and the
+ * These replace the legacy ORM entity inside `domain/ports/*` and the
  * application layer so the domain stays framework-free (see
- * `.dependency-cruiser.cjs` rules `no-domain-import-typeorm-entities` and
- * `no-typeorm-entity-import-in-application-or-controllers`).
+ * `.dependency-cruiser.cjs` rules `no-domain-import-drizzle` and
+ * `no-domain-import-infrastructure`).
  */
 
 export type OrderSide = 'BUY' | 'SELL';

@@ -1,7 +1,7 @@
 /**
  * Domain contracts for the exchange-rate context.
  *
- * Pure TypeScript shapes — the domain layer MUST NOT depend on TypeORM entities
+ * Pure TypeScript shapes — the domain layer MUST NOT depend on ORM entities
  * (`@/entities/exchange-rate-audit-log.entity`). Infrastructure maps
  * entity → record at the repository boundary.
  */

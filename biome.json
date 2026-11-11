@@ -96,19 +96,14 @@
                 "patterns": [
                   {
                     "group": [
-                      "@/entities",
-                      "@/entities/*",
                       "@/modules/*/infrastructure",
                       "@/modules/*/infrastructure/*",
                       "@nestjs/common",
                       "@nestjs/core",
                       "@nestjs/platform-*",
-                      "@nestjs/typeorm",
                       "@nestjs/config",
                       "@nestjs/cqrs",
                       "@nestjs/event-emitter",
-                      "typeorm",
-                      "typeorm/*",
                       "drizzle-orm",
                       "drizzle-orm/*",
                       "rxjs",

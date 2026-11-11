@@ -1,14 +1,13 @@
 import { Controller, Get, Inject, Optional } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { HealthIndicatorResult } from '@nestjs/terminus';
-import { HealthCheck, HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus';
-import { InjectDataSource } from '@nestjs/typeorm';
+import { HealthCheck, HealthCheckService } from '@nestjs/terminus';
 import { SkipThrottle } from '@nestjs/throttler';
-import type { DataSource } from 'typeorm';
+import { sql } from 'drizzle-orm';
 import { Public } from '@/common/decorators';
 import { OutboxAdminService } from '@/common/outbox/outbox-admin.service';
 import { RedisService } from '@/common/services/redis.service';
-import { ANALYTICS_DB, MARKET_TS_DB } from '@/config';
+import { ANALYTICS_DB, CORE_DB, MARKET_TS_DB, type CoreDb } from '@/db/db.provider';
 import { MarketReadModelReconciliationService } from '@/modules/markets/market-read-model-reconciliation.service';
 
 @ApiTags('health')
@@ -17,10 +16,9 @@ import { MarketReadModelReconciliationService } from '@/modules/markets/market-r
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
-    private readonly db: TypeOrmHealthIndicator,
-    @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(CORE_DB) private readonly db: CoreDb,
     private readonly redisService: RedisService,
-    @Optional() @Inject(MARKET_TS_DB) private readonly marketTsDb: DataSource | null = null,
+    @Optional() @Inject(MARKET_TS_DB) private readonly marketTsDb: CoreDb | null = null,
     @Optional()
     @Inject(ANALYTICS_DB)
     private readonly analyticsDb: Record<string, unknown> | null = null,
@@ -51,7 +49,10 @@ export class HealthController {
   @ApiResponse({ status: 503, description: 'One or more dependencies unhealthy' })
   readiness() {
     const checks: Array<() => Promise<HealthIndicatorResult>> = [
-      async () => this.db.pingCheck('database', { connection: this.dataSource }),
+      async () => {
+        await this.db.execute(sql`select 1`);
+        return { database: { status: 'up' as const } };
+      },
       async () => {
         const pong = await this.redisService.getClient().ping();
         if (pong !== 'PONG') {
@@ -71,8 +72,12 @@ export class HealthController {
       },
     ];
 
-    if (this.marketTsDb) {
-      checks.push(async () => this.db.pingCheck('market_ts_db', { connection: this.marketTsDb }));
+    const marketTsDb = this.marketTsDb;
+    if (marketTsDb) {
+      checks.push(async () => {
+        await marketTsDb.execute(sql`select 1`);
+        return { market_ts_db: { status: 'up' as const } };
+      });
     }
 
     const marketReadModelReconciliationService = this.marketReadModelReconciliationService;

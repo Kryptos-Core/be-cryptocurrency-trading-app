@@ -56,7 +56,7 @@ export class ApplyTransactionUseCase {
     const currencyId = String(dto.currencyId);
 
     try {
-      // Resolve symbol BEFORE transaction — uses raw dataSource.query, no transaction needed.
+      // Resolve symbol BEFORE transaction — uses raw SQL, no transaction needed.
       const symbol = await this.currencyLookup.getSymbol(currencyId);
 
       let result: WalletBalanceDto;

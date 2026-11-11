@@ -1,7 +1,7 @@
 /**
  * Domain contracts for the deposits context.
  *
- * Pure TypeScript shapes — the domain layer MUST NOT depend on TypeORM entities
+ * Pure TypeScript shapes — the domain layer MUST NOT depend on ORM entities
  * (`@/entities/fiat-deposit.entity`) nor on `EntityManager`. Infrastructure maps
  * entity → record at the repository boundary.
  */

@@ -3,8 +3,7 @@
  * Flags direct transaction-orchestration calls outside approved paths.
  * Goal: route new writes through `UnitOfWork` (see src/common/unit-of-work).
  *
- * Detects both the legacy TypeORM call (`this.dataSource.transaction(`) and
- * the Drizzle call (`this.db.transaction(`).
+ * Detects the Drizzle call (`this.db.transaction(`).
  *
  * Run: node scripts/check-uow-policy.mjs
  *
@@ -35,10 +34,7 @@ const allowlist = new Set(
 );
 
 const violations = [];
-const patterns = [
-  { re: /\bthis\.dataSource\.transaction\s*\(/g, label: 'this.dataSource.transaction(' },
-  { re: /\bthis\.db\.transaction\s*\(/g, label: 'this.db.transaction(' },
-];
+const patterns = [{ re: /\bthis\.db\.transaction\s*\(/g, label: 'this.db.transaction(' }];
 
 function walk(dir) {
   for (const name of fs.readdirSync(dir, { withFileTypes: true })) {

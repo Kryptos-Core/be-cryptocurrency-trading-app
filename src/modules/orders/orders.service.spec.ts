@@ -1,5 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import type { Order } from '@/entities/order.entity';
+import type { OrderRecord } from '@/modules/orders/contracts';
 import { FindAllOrdersAdminQuery } from '@/modules/orders/application/queries/find-all-orders-admin.query';
 import { FindOneOrderQuery } from '@/modules/orders/application/queries/find-one-order.query';
 import { FindOrdersByUserQuery } from '@/modules/orders/application/queries/find-orders-by-user.query';
@@ -38,7 +38,7 @@ describe('OrdersService', () => {
     idempotency_key: 'key-1',
     created_at: new Date(),
     updated_at: new Date(),
-  } as unknown as Order;
+  } as unknown as OrderRecord;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -86,7 +86,7 @@ describe('OrdersService', () => {
 
   describe('cancel', () => {
     it('delegates to CancelOrderUseCase with a CancelOrderCommand', async () => {
-      const cancelled = { ...mockOrder, status: 'CANCELLED' } as Order;
+      const cancelled = { ...mockOrder, status: 'CANCELLED' } as OrderRecord;
       cancelOrderUseCase.execute.mockResolvedValue(cancelled);
 
       const result = await service.cancel({ userId: 'u1', orderId: 'o1' });
@@ -157,7 +157,7 @@ describe('OrdersService', () => {
     it('cancels each open order', async () => {
       listOpenOrdersForPairQuery.execute.mockResolvedValue([
         mockOrder,
-        { ...mockOrder, order_id: 'o2' } as Order,
+        { ...mockOrder, order_id: 'o2' } as OrderRecord,
       ]);
       cancelOrderUseCase.execute.mockImplementation(
         async ({ orderId }) =>
@@ -165,7 +165,7 @@ describe('OrdersService', () => {
             ...mockOrder,
             order_id: orderId,
             status: 'CANCELLED',
-          }) as Order,
+          }) as OrderRecord,
       );
 
       const result = await service.cancelOpenOrdersForPair('u1', 'p1');

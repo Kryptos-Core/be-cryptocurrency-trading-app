@@ -35,10 +35,10 @@ function nodeEnvForEnvFile(): string {
 }
 
 /**
- * Load exactly `.env.${envFileSuffix}` for TypeORM CLI / seed scripts.
+ * Load exactly `.env.${envFileSuffix}` for DB CLI / seed scripts.
  *
  * - `npm run migration:*`, `db:seed`, `db:clean` set `NODE_ENV=development` → `.env.development`.
- * - Staging DB: `cross-env NODE_ENV=staging npm run typeorm -- migration:run -d src/config/data-source.ts`
+ * - Staging DB: `cross-env NODE_ENV=staging npm run db:migrate:drizzle`
  * - Production (after file rename): `NODE_ENV=production` → `.env.prod`.
  */
 export function loadEnvFilesForCli(cwd: string = process.cwd()): void {

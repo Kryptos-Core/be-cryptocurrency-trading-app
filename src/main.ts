@@ -4,7 +4,6 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
-import { enablePostgresQuestionMarkAdapter } from './common/database/pg-placeholder-adapter';
 import { AllExceptionsFilter } from './common/filters';
 import { I18nService, buildValidationPipeOptions } from './common/i18n';
 import { Reflector } from '@nestjs/core';
@@ -50,7 +49,6 @@ function setupProcessErrorHandlers(): void {
 
 async function bootstrap() {
   setupProcessErrorHandlers();
-  enablePostgresQuestionMarkAdapter();
 
   // Populate process.env from GCP Secret Manager BEFORE NestFactory.create so
   // ConfigModule.forRoot({ validate }) sees the resolved values.

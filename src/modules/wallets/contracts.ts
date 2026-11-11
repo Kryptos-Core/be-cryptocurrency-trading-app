@@ -1,9 +1,9 @@
 /**
  * Pure domain record types for the wallets bounded context.
  *
- * These replace TypeORM entity types inside `domain/ports/*` so the domain
+ * These replace ORM entity types inside `domain/ports/*` so the domain
  * layer stays framework-free (see `.dependency-cruiser.cjs` rule
- * `no-domain-import-typeorm-entities`). Entity <-> record mapping lives in
+ * `no-domain-import-drizzle`). Entity <-> record mapping lives in
  * the infrastructure persistence adapters.
  */
 

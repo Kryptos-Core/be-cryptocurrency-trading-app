@@ -3,7 +3,7 @@ import type { ConfigCategory, ConfigDataType } from './domain/config.enums';
 /**
  * Domain contracts for the system-config context.
  *
- * Pure TypeScript shapes — the domain layer MUST NOT depend on TypeORM entities
+ * Pure TypeScript shapes — the domain layer MUST NOT depend on ORM entities
  * (`@/entities/system-config.entity`) nor on `QueryRunner`. Infrastructure maps
  * entity → record at the repository boundary.
  */

@@ -2,7 +2,7 @@
  * dependency-cruiser config for the kryptos-core trading backend.
  *
  * Enforces DDD/EDA layered architecture:
- *   - Domain layer MUST NOT depend on infrastructure, NestJS, or TypeORM.
+ *   - Domain layer MUST NOT depend on infrastructure, NestJS, or Drizzle.
  *   - Application layer MUST NOT depend on another context's application layer.
  *   - Common infrastructure MUST NOT depend on bounded-context modules.
  *   - Presentation layer (controllers) MUST NOT import across contexts.
@@ -21,15 +21,6 @@ module.exports = {
     // ====================================================================
     // Domain layer purity
     // ====================================================================
-    {
-      name: 'no-domain-import-typeorm-entities',
-      severity: 'error',
-      comment:
-        'Domain layer MUST NOT import TypeORM entities from src/entities/. ' +
-        'Define a pure-TS domain entity instead.',
-      from: { path: '^src/modules/[^/]+/domain/' },
-      to: { path: '^src/entities(/|$)' },
-    },
     {
       name: 'no-domain-import-other-domain',
       severity: 'error',
@@ -55,7 +46,7 @@ module.exports = {
       name: 'no-domain-import-infrastructure',
       severity: 'error',
       comment:
-        'Domain layer MUST NOT depend on infrastructure layer (TypeORM, Redis, Kafka).',
+        'Domain layer MUST NOT depend on infrastructure layer (Drizzle, Redis, Kafka).',
       from: { path: '^src/modules/[^/]+/domain/' },
       to: { path: '^src/modules/[^/]+/infrastructure/' },
     },
@@ -72,15 +63,8 @@ module.exports = {
       comment: 'Domain layer MUST NOT depend on NestJS framework.',
       from: { path: '^src/modules/[^/]+/domain/' },
       to: {
-        path: '@nestjs/(common|core|platform-.*|typeorm|config|cqrs|event-emitter|websockets|bull|schedule|jwt|passport|swagger|terminus|throttler|microservices|testing)',
+        path: '@nestjs/(common|core|platform-.*|config|cqrs|event-emitter|websockets|bull|schedule|jwt|passport|swagger|terminus|throttler|microservices|testing)',
       },
-    },
-    {
-      name: 'no-domain-import-typeorm',
-      severity: 'error',
-      comment: 'Domain layer MUST NOT depend on typeorm package.',
-      from: { path: '^src/modules/[^/]+/domain/' },
-      to: { path: '^typeorm$|^typeorm/.*' },
     },
     {
       name: 'no-domain-import-drizzle',
@@ -144,21 +128,6 @@ module.exports = {
         pathNot: '^src/common/(bull-board|outbox)/',
       },
       to: { path: '^src/modules/' },
-    },
-
-    // ====================================================================
-    // TypeORM entities must not bleed into other places
-    // ====================================================================
-    {
-      name: 'no-typeorm-entity-import-in-application-or-controllers',
-      severity: 'warn',
-      comment:
-        'Application services and controllers should depend on domain ' +
-        'models, not TypeORM entities. Domain port should expose domain types.',
-      from: {
-        path: '^src/modules/[^/]+/(application|controllers)/',
-      },
-      to: { path: '^src/entities/[^/]+\\.entity\\.ts$' },
     },
   ],
 

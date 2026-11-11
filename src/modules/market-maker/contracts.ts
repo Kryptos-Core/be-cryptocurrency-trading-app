@@ -1,7 +1,7 @@
 /**
  * Domain contracts for the market-maker context.
  *
- * Pure TypeScript shapes — the domain layer MUST NOT depend on TypeORM entities
+ * Pure TypeScript shapes — the domain layer MUST NOT depend on ORM entities
  * (`@/entities/market-maker-config.entity`). Infrastructure maps
  * entity → record at the repository boundary.
  */

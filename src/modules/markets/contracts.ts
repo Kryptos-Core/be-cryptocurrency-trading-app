@@ -3,8 +3,7 @@
  *
  * These records replace the legacy ORM entities inside `domain/ports/*` so the
  * domain stays framework-free (see `.dependency-cruiser.cjs` rules
- * `no-domain-import-typeorm-entities` and
- * `no-typeorm-entity-import-in-application-or-controllers`).
+ * `no-domain-import-drizzle` and `no-domain-import-infrastructure`).
  */
 
 export type MarketPairStatus = 'ACTIVE' | 'INACTIVE';

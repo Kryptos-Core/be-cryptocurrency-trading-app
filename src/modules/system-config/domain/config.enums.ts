@@ -2,8 +2,8 @@
  * Domain enums for the system-config context.
  *
  * These live in the domain layer so application services, use-cases and ports
- * can reference them without importing the TypeORM entity
- * (`@/entities/system-config.entity`), which would violate domain purity.
+ * can reference them without importing the persistence entity, which would
+ * violate domain purity.
  */
 
 export enum ConfigCategory {

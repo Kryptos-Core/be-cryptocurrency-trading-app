@@ -1,7 +1,7 @@
 /**
  * Minimal currency projection required to build synthetic zero-balance wallet
  * rows. Declared structurally so the wallets domain stays free of any
- * dependency on the currencies context or on TypeORM entities.
+ * Dependency on the currencies context or on any ORM entity.
  */
 export type SyntheticWalletSourceCurrency = {
   currency_id: string;

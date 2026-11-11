@@ -1,5 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import type { Order } from '../../entities/order.entity';
+import type { OrderRecord } from '@/modules/orders/contracts';
 import { FindMyOrdersQuery } from './application/queries/find-my-orders.query';
 import { ReconcileMatchingForPairUseCase } from './application/use-cases/reconcile-matching-for-pair.use-case';
 import { OrdersController } from './orders.controller';
@@ -29,7 +29,7 @@ describe('OrdersController', () => {
     idempotency_key: 'key-1',
     created_at: new Date(),
     updated_at: new Date(),
-  } as unknown as Order;
+  } as unknown as OrderRecord;
 
   beforeEach(async () => {
     const mockService = {
@@ -133,7 +133,7 @@ describe('OrdersController', () => {
   describe('cancel', () => {
     it('calls service.cancel with userId, orderId, and optional idempotencyKey', async () => {
       const cancelled = { ...mockOrder, status: 'CANCELLED' };
-      ordersService.cancel.mockResolvedValue(cancelled as Order);
+      ordersService.cancel.mockResolvedValue(cancelled as OrderRecord);
       const result = await controller.cancel('u1', 'o1', {});
       expect(ordersService.cancel).toHaveBeenCalledWith({
         userId: 'u1',

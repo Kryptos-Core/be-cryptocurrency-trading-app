@@ -69,7 +69,6 @@
     "@nestjs/swagger": "^11.0.0",
     "@nestjs/terminus": "^12.0.0",
     "@nestjs/throttler": "^6.5.0",
-    "@nestjs/typeorm": "^11.0.0",
     "@nestjs/websockets": "^11.0.0",
     "@opentelemetry/api": "^1.9.1",
     "@payos/node": "^2.0.5",
@@ -106,7 +105,6 @@
     "socket.io": "^4.8.3",
     "tronweb": "^6.2.2",
     "tweetnacl": "^1.0.3",
-    "typeorm": "^0.3.17",
     "uuidv7": "^1.1.0",
     "ws": "^8.18.0"
   },

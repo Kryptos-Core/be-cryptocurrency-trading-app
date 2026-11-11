@@ -25,8 +25,7 @@ export interface AppendIntegrationOutboxInput {
 /**
  * Minimal executor shape for raw-SQL outbox writes.
  *
- * Repositories that still run on a TypeORM `EntityManager` expose
- * `query(sql, params)`; the Drizzle adapter exposes the same signature.
+ * The Drizzle adapter exposes the same `query(sql, params)` signature.
  */
 export interface OutboxSqlExecutor {
   query: (statement: string, params?: unknown[]) => Promise<unknown>;

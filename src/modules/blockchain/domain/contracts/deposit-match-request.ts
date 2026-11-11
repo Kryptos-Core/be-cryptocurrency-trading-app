@@ -1,7 +1,7 @@
 /**
  * Domain contract for deposit match requests.
  *
- * Replaces the former TypeORM entity so the domain layer stays free of any
+ * Replaces the former ORM entity so the domain layer stays free of any
  * ORM dependency (and so `src/modules/blockchain/entities/` can be deleted).
  */
 export type DepositMatchRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';

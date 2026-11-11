@@ -6,7 +6,6 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { JwtService } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import type { NextFunction, Request, Response } from 'express';
 import { ApplicationBusModule } from './common/application-bus/application-bus.module';
 import { BullBoardModule } from './common/bull-board/bull-board.module';
@@ -17,11 +16,9 @@ import { CorrelationIdMiddleware } from './common/middleware/correlation-id.midd
 import { OutboxModule } from './common/outbox/outbox.module';
 import { UnitOfWorkModule } from './common/unit-of-work/unit-of-work.module';
 import appConfig from './config/app.config';
-import { DatabaseProvidersModule } from './config/database.module';
 import { validateEnvironment } from './config/env.validation';
 import { nestEnvFilePaths } from './config/load-env-files';
 import { getBullRedisConfig } from './config/redis.config';
-import { getTypeOrmConfig } from './config/typeorm.config';
 import { DatabaseModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
 import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module';
@@ -106,12 +103,6 @@ class BullBoardAuthMiddleware {
       },
       load: [appConfig], // Load app config namespace
     }),
-    TypeOrmModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: getTypeOrmConfig,
-    }),
-    DatabaseProvidersModule, // TimescaleDB read store provider (MARKET_TS_DB)
     DatabaseModule, // Drizzle ORM handles (CORE_DB / MARKET_TS_DB) — opt-in via MARKET_TS_ENABLED
     I18nModule, // Global i18n service for email templates
     BullModule.forRootAsync({
