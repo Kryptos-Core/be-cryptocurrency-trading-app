@@ -1,8 +1,6 @@
 import { BullModule } from '@nestjs/bull';
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { OutboxModule } from '@/common/outbox/outbox.module';
-import { TradeAuditLog } from '@/entities/trade-audit-log.entity';
 import { ExchangeRateModule } from '@/modules/exchange-rate/exchange-rate.module';
 import { ORDER_MATCHING_GATEWAY } from '@/modules/orders/domain/ports/order-matching-gateway.port';
 import { SystemConfigModule } from '@/modules/system-config/system-config.module';
@@ -36,7 +34,6 @@ import { CircuitBreakerService, MatchingService, TradingPriceValidatorService } 
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([TradeAuditLog]),
     forwardRef(() => OutboxModule),
     BullModule.registerQueue({ name: MATCHING_QUEUE }),
     SystemConfigModule,

@@ -7,16 +7,18 @@ describe('MatchingRepository', () => {
       append: jest.fn().mockResolvedValue(undefined),
     } as unknown as OutboxAppender;
 
-    const manager = {
-      query: jest.fn().mockResolvedValue(undefined),
+    // Drizzle transaction handle: raw SQL goes through `execute(sql)` and
+    // returns a result object with a `rows` array.
+    const tx = {
+      execute: jest.fn().mockResolvedValue({ rows: [] }),
     };
 
-    const dataSource = {
-      transaction: jest.fn(async (work) => work(manager)),
-      query: jest.fn(),
+    const db = {
+      transaction: jest.fn(async (work: (tx: unknown) => Promise<unknown>) => work(tx)),
+      execute: jest.fn().mockResolvedValue({ rows: [] }),
     } as any;
 
-    const repo = new MatchingRepository(dataSource, outboxAppender);
+    const repo = new MatchingRepository(db, outboxAppender);
 
     (repo as any).findOrderForUpdate = jest
       .fn()
@@ -85,7 +87,7 @@ describe('MatchingRepository', () => {
     expect(result.error_code).toBeNull();
     expect(result.trade_id).toBeTruthy();
     expect(outboxAppender.append).toHaveBeenCalledWith(
-      manager,
+      tx,
       expect.objectContaining({
         aggregateType: 'trade',
         aggregateId: result.trade_id,

@@ -1,7 +1,5 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { OutboxModule } from '@/common/outbox/outbox.module';
-import { Order } from '@/entities/order.entity';
 import { MarketsModule } from '@/modules/markets/markets.module';
 import { MatchingModule } from '@/modules/matching/matching.module';
 import { FindAllOrdersAdminQuery } from '@/modules/orders/application/queries/find-all-orders-admin.query';
@@ -26,7 +24,6 @@ import { OrdersService } from './orders.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Order]),
     forwardRef(() => OutboxModule),
     forwardRef(() => MarketsModule),
     forwardRef(() => WalletsModule),
