@@ -1,6 +1,4 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { ExchangeRateAuditLog } from '@/entities/exchange-rate-audit-log.entity';
 import { CurrenciesModule } from '@/modules/currencies/currencies.module';
 import { DepositsModule } from '@/modules/deposits/deposits.module';
 import { PaymentConfigModule } from '@/modules/payment-config/payment-config.module';
@@ -17,7 +15,6 @@ import { FiatRateProvider } from './providers/fiat-rate.provider';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ExchangeRateAuditLog]),
     forwardRef(() => CurrenciesModule),
     DepositsModule,
     PaymentConfigModule,

@@ -1,8 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { WalletEncryptionService } from '@/common/services';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
-import { TreasuryE2EConfig } from '@/entities/treasury-e2e-config.entity';
+import { OutboxModule } from '@/common/outbox/outbox.module';
 import { AuthModule } from '@/modules/auth/auth.module';
 import { BlockchainModule } from '@/modules/blockchain/blockchain.module';
 import { UsersModule } from '@/modules/users/users.module';
@@ -24,7 +22,7 @@ import { TreasuryE2EConfigService } from './treasury-e2e-config.service';
     forwardRef(() => AuthModule),
     forwardRef(() => UsersModule),
     forwardRef(() => BlockchainModule),
-    TypeOrmModule.forFeature([TreasuryE2EConfig, IntegrationOutbox]),
+    OutboxModule,
   ],
   controllers: [TreasuryE2EConfigController],
   providers: [

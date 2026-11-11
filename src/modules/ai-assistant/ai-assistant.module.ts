@@ -1,10 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtModule, type JwtModuleOptions } from '@nestjs/jwt';
-import { AiConversation } from '@/entities/ai-conversation.entity';
-import { AiConversationDocChunk } from '@/entities/ai-conversation-doc-chunk.entity';
-import { AiMessage } from '@/entities/ai-message.entity';
 import { MarketsModule } from '@/modules/markets/markets.module';
 import { OrdersModule } from '@/modules/orders/orders.module';
 import { WalletsModule } from '@/modules/wallets/wallets.module';
@@ -14,8 +10,8 @@ import {
   CONVERSATION_REPOSITORY,
   DOC_CHUNK_REPOSITORY,
 } from './domain/ports';
-import { TypeOrmAiConversationRepository } from './infrastructure/repositories/conversation.repository';
-import { TypeOrmAiDocChunkRepository } from './infrastructure/repositories/embedding.repository';
+import { DrizzleAiConversationRepository } from './infrastructure/repositories/conversation.repository';
+import { DrizzleAiDocChunkRepository } from './infrastructure/repositories/embedding.repository';
 import { VilaoLlmClient } from './infrastructure/llm/vilao-llm.client';
 import { VilaoEmbeddingClient } from './infrastructure/llm/vilao-embedding.client';
 import { MarketContextTool } from './infrastructure/tools/market-context.tool';
@@ -32,7 +28,6 @@ import { SeedAiHelpDocsUseCase } from './application/use-cases/seed-ai-help-docs
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AiConversation, AiMessage, AiConversationDocChunk]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -56,11 +51,11 @@ import { SeedAiHelpDocsUseCase } from './application/use-cases/seed-ai-help-docs
     UserContextTool,
     {
       provide: CONVERSATION_REPOSITORY,
-      useClass: TypeOrmAiConversationRepository,
+      useClass: DrizzleAiConversationRepository,
     },
     {
       provide: DOC_CHUNK_REPOSITORY,
-      useClass: TypeOrmAiDocChunkRepository,
+      useClass: DrizzleAiDocChunkRepository,
     },
     AiQuotaService,
     RagRetrievalService,

@@ -1,6 +1,4 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { MarketMakerConfig } from '@/entities/market-maker-config.entity';
 import { MarketsModule } from '@/modules/markets/markets.module';
 import { OrdersModule } from '@/modules/orders/orders.module';
 import { SystemConfigModule } from '@/modules/system-config/system-config.module';
@@ -19,7 +17,6 @@ import { MmOrderStrategyService } from './services/mm-order-strategy.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([MarketMakerConfig]),
     forwardRef(() => MarketsModule),
     OrdersModule,
     SystemConfigModule,

@@ -1,8 +1,5 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { WalletEncryptionService } from '@/common/services';
-import { AppSetting } from '@/entities/app-setting.entity';
-import { CurrencyNetwork } from '@/entities/currency-network.entity';
 import { SystemConfigModule } from '@/modules/system-config/system-config.module';
 import { TreasuryModule } from '@/modules/treasury/treasury.module';
 import {
@@ -27,11 +24,7 @@ import { ManagedWalletsService } from './managed-wallets.service';
 import { ManagedWalletsDataRepository } from './repositories/managed-wallets-data.repository';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([AppSetting, CurrencyNetwork]),
-    TreasuryModule,
-    SystemConfigModule,
-  ],
+  imports: [TreasuryModule, SystemConfigModule],
   controllers: [ManagedWalletsController, DepositMethodsController],
   providers: [
     ManagedWalletsDataRepository,

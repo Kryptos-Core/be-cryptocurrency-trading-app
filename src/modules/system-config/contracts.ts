@@ -29,8 +29,8 @@ export type SystemConfigInput = Partial<
 
 /**
  * Minimal table-introspection contract needed by the system-config bootstrap.
- * Implemented over TypeORM's `QueryRunner` in the infrastructure layer so the
- * domain stays free of any ORM dependency.
+ * Implemented over a direct `information_schema` query in the infrastructure
+ * layer so the domain stays free of any ORM dependency.
  */
 export interface SchemaInspector {
   connect(): Promise<void>;

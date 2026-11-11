@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsNotEmpty, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
-import type { NotificationType } from '@/entities/notification.entity';
+import type { NotificationType } from '../contracts';
 
 export class CreateNotificationDto {
   @ApiProperty({ example: 'System Maintenance', maxLength: 255 })

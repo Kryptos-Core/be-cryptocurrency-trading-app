@@ -1,7 +1,5 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { RedisModule } from '@/modules/redis/redis.module';
-import { SystemConfig } from '@/entities/system-config.entity';
 import { GetAllConfigsQuery, GetRuntimeSettingsQuery } from './application/queries';
 import { UpdateConfigsBulkUseCase, UpdateConfigUseCase } from './application/use-cases';
 import { SYSTEM_CONFIG_REPOSITORY } from './domain/ports';
@@ -10,7 +8,7 @@ import { SystemConfigController } from './system-config.controller';
 import { SystemConfigService } from './system-config.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([SystemConfig]), RedisModule],
+  imports: [RedisModule],
   controllers: [SystemConfigController],
   providers: [
     // Infrastructure

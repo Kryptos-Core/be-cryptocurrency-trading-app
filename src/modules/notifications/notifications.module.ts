@@ -1,8 +1,5 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { FcmService } from '@/common/services/fcm.service';
-import { Notification } from '@/entities/notification.entity';
-import { UserNotification } from '@/entities/user-notification.entity';
 import { AuthModule } from '@/modules/auth/auth.module';
 import { GetNotificationsQuery } from './application/queries/get-notifications.query';
 import { BroadcastNotificationUseCase } from './application/use-cases/broadcast-notification.use-case';
@@ -22,10 +19,7 @@ import {
 } from './strategies/notification.strategy';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Notification, UserNotification]),
-    forwardRef(() => AuthModule),
-  ],
+  imports: [forwardRef(() => AuthModule)],
   controllers: [NotificationsController],
   providers: [
     NotificationRepository,

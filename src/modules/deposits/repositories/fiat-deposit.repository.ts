@@ -1,16 +1,17 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import type { EntityManager } from 'typeorm';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, count, desc, eq } from 'drizzle-orm';
 import type { TransactionContext } from '@/common/types/transaction-context';
-import { FiatDeposit } from '@/entities/fiat-deposit.entity';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { fiatDeposits } from '@/db/schema/deposits';
+import { resolveExecutor } from '@/db/transaction-context';
 import type { FiatDepositRecord, FiatDepositStatus } from '../contracts';
 import type { FiatDepositRepositoryPort } from '../domain/ports';
 
-type DepositRow = Record<string, unknown>;
+type FiatDepositRow = typeof fiatDeposits.$inferSelect;
 
 @Injectable()
 export class FiatDepositRepository implements FiatDepositRepositoryPort {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(@Inject(CORE_DB) private readonly db: CoreDb) {}
 
   async createDeposit(
     depositId: string,
@@ -20,18 +21,21 @@ export class FiatDepositRepository implements FiatDepositRepositoryPort {
     checkoutUrl: string,
     ctx?: TransactionContext,
   ): Promise<FiatDepositRecord> {
-    const rows = await this.queryer(ctx).query(
-      `INSERT INTO fiat_deposits (
-         deposit_id, user_id, amount, status, order_code, checkout_url, created_at, updated_at
-       ) VALUES (
-         $1, $2, $3, 'PENDING', $4, $5, NOW(), NOW()
-       )
-       RETURNING deposit_id, user_id, amount, status, order_code, checkout_url, created_at, updated_at`,
-      [depositId, userId, amount, orderCode, checkoutUrl],
-    );
-    const row = rows?.[0];
+    const exec = resolveExecutor(this.db, ctx);
+    const rows = await exec
+      .insert(fiatDeposits)
+      .values({
+        deposit_id: depositId,
+        user_id: userId,
+        amount,
+        status: 'PENDING',
+        order_code: orderCode,
+        checkout_url: checkoutUrl,
+      })
+      .returning();
+    const row = rows[0];
     if (!row) throw new Error('Failed to create fiat deposit');
-    return this.mapRow(row);
+    return this.mapRowToRecord(row);
   }
 
   async updateStatus(
@@ -39,39 +43,33 @@ export class FiatDepositRepository implements FiatDepositRepositoryPort {
     status: FiatDepositStatus,
     ctx?: TransactionContext,
   ): Promise<FiatDepositRecord> {
-    const rows = await this.queryer(ctx).query(
-      `UPDATE fiat_deposits
-       SET status = $2,
-           updated_at = NOW()
-       WHERE order_code = $1
-       RETURNING deposit_id, user_id, amount, status, order_code, checkout_url, created_at, updated_at`,
-      [orderCode, status],
-    );
-    const row = rows?.[0];
+    const exec = resolveExecutor(this.db, ctx);
+    const rows = await exec
+      .update(fiatDeposits)
+      .set({ status, updated_at: new Date() })
+      .where(eq(fiatDeposits.order_code, orderCode))
+      .returning();
+    const row = rows[0];
     if (!row) throw new Error('Failed to update fiat deposit status or not found');
-    return this.mapRow(row);
+    return this.mapRowToRecord(row);
   }
 
   async findByOrderCode(orderCode: number): Promise<FiatDepositRecord | null> {
-    const rows = await this.dataSource.query(
-      `SELECT deposit_id, user_id, amount, status, order_code, checkout_url, created_at, updated_at
-       FROM fiat_deposits
-       WHERE order_code = $1
-       LIMIT 1`,
-      [orderCode],
-    );
-    return rows?.[0] ? this.mapRow(rows[0]) : null;
+    const rows = await this.db
+      .select()
+      .from(fiatDeposits)
+      .where(eq(fiatDeposits.order_code, orderCode))
+      .limit(1);
+    return rows[0] ? this.mapRowToRecord(rows[0]) : null;
   }
 
   async findByUser(userId: string): Promise<FiatDepositRecord[]> {
-    const rows = await this.dataSource.query(
-      `SELECT deposit_id, user_id, amount, status, order_code, checkout_url, created_at, updated_at
-       FROM fiat_deposits
-       WHERE user_id = $1
-       ORDER BY created_at DESC`,
-      [userId],
-    );
-    return (rows ?? []).map((row: DepositRow) => this.mapRow(row));
+    const rows = await this.db
+      .select()
+      .from(fiatDeposits)
+      .where(eq(fiatDeposits.user_id, userId))
+      .orderBy(desc(fiatDeposits.created_at));
+    return rows.map((row) => this.mapRowToRecord(row));
   }
 
   async findAllForAdmin(params: {
@@ -80,49 +78,48 @@ export class FiatDepositRepository implements FiatDepositRepositoryPort {
     skip: number;
     limit: number;
   }): Promise<{ items: FiatDepositRecord[]; total: number }> {
-    const repo = this.dataSource.getRepository(FiatDeposit);
-    const qb = repo.createQueryBuilder('d').orderBy('d.created_at', 'DESC');
+    const filters = [];
+    if (params.userId) filters.push(eq(fiatDeposits.user_id, params.userId));
+    if (params.status) filters.push(eq(fiatDeposits.status, params.status));
 
-    if (params.userId) qb.andWhere('d.user_id = :userId', { userId: params.userId });
-    if (params.status) qb.andWhere('d.status = :status', { status: params.status });
+    const where = filters.length > 0 ? and(...filters) : undefined;
 
-    const [items, total] = await qb.skip(params.skip).take(params.limit).getManyAndCount();
-    return { items: items.map((item) => this.mapEntityToRecord(item)), total };
-  }
+    const rows = await this.db
+      .select()
+      .from(fiatDeposits)
+      .where(where)
+      .orderBy(desc(fiatDeposits.created_at))
+      .limit(params.limit)
+      .offset(params.skip);
 
-  async transaction<R>(fn: (ctx: TransactionContext) => Promise<R>): Promise<R> {
-    return this.dataSource.transaction((manager: EntityManager) =>
-      fn(manager as unknown as TransactionContext),
-    );
-  }
+    const [totalRow] = await this.db
+      .select({ cnt: count() })
+      .from(fiatDeposits)
+      .where(where);
 
-  private queryer(ctx?: TransactionContext): DataSource | EntityManager {
-    return (ctx as EntityManager | undefined) ?? this.dataSource;
-  }
-
-  private mapRow(row: DepositRow): FiatDepositRecord {
     return {
-      deposit_id: String(row.deposit_id ?? ''),
-      user_id: String(row.user_id ?? ''),
-      amount: String(row.amount ?? '0'),
-      status: row.status as FiatDepositStatus,
-      order_code: Number(row.order_code ?? 0),
-      checkout_url: row.checkout_url != null ? String(row.checkout_url) : null,
-      created_at: row.created_at as Date,
-      updated_at: row.updated_at as Date,
+      items: rows.map((row) => this.mapRowToRecord(row)),
+      total: totalRow?.cnt ?? 0,
     };
   }
 
-  private mapEntityToRecord(entity: FiatDeposit): FiatDepositRecord {
+  async transaction<R>(fn: (ctx: TransactionContext) => Promise<R>): Promise<R> {
+    return this.db.transaction(async (tx) => {
+      const ctx: TransactionContext = tx as unknown as TransactionContext;
+      return await fn(ctx);
+    });
+  }
+
+  private mapRowToRecord(row: FiatDepositRow): FiatDepositRecord {
     return {
-      deposit_id: entity.deposit_id,
-      user_id: entity.user_id,
-      amount: entity.amount,
-      status: entity.status,
-      order_code: entity.order_code,
-      checkout_url: entity.checkout_url ?? null,
-      created_at: entity.created_at,
-      updated_at: entity.updated_at,
+      deposit_id: row.deposit_id,
+      user_id: row.user_id,
+      amount: row.amount,
+      status: row.status as FiatDepositStatus,
+      order_code: row.order_code,
+      checkout_url: row.checkout_url ?? null,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
     };
   }
 }

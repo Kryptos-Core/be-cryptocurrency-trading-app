@@ -1,10 +1,9 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { uuidv7 } from 'uuidv7';
 import { UserRole } from '@/common/enums';
+import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
 import { WalletEncryptionService } from '@/common/services';
-import { newUuid } from '@/common/utils/uuid.util';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
 import type { TreasuryE2EConfigRecord } from './contracts';
 import type { TokenIssuerPort } from '@/modules/auth/domain/ports/token-issuer.port';
 import { TOKEN_ISSUER } from '@/modules/auth/domain/ports/token-issuer.port';
@@ -57,7 +56,8 @@ export class TreasuryE2EConfigService {
     private readonly usersService: UsersService,
     @Inject(TOKEN_ISSUER)
     private readonly tokenIssuer: TokenIssuerPort,
-    private readonly dataSource: DataSource,
+    @Inject(CORE_DB) private readonly db: CoreDb,
+    private readonly outboxAppender: OutboxAppender,
     private readonly encryptionService: WalletEncryptionService,
   ) {}
 
@@ -511,12 +511,10 @@ export class TreasuryE2EConfigService {
     config: TreasuryE2EConfigRecord,
     actorUserId: string,
   ) {
-    const repo = this.dataSource.getRepository(IntegrationOutbox);
-    const row = repo.create({
-      id: newUuid(),
-      aggregate_type: 'treasury_e2e_config',
-      aggregate_id: config.treasury_e2e_config_id,
-      event_type: `treasury.e2e_config.${action}`,
+    await this.outboxAppender.append(this.db, {
+      aggregateType: 'treasury_e2e_config',
+      aggregateId: config.treasury_e2e_config_id,
+      eventType: `treasury.e2e_config.${action}`,
       payload: {
         actorUserId,
         environment: config.environment,
@@ -525,22 +523,11 @@ export class TreasuryE2EConfigService {
         status: config.status,
         updatedAt: config.updated_at,
       },
-      dedupe_key: `treasury-e2e-config:${action}:${config.treasury_e2e_config_id}:${config.config_version}`,
-      schema_version: 1,
-      correlation_id: null,
-      causation_id: null,
-      partition_key: config.environment,
-      kafka_topic: 'ops.audit.treasury-config',
-      published_at: null,
-      kafka_partition: null,
-      kafka_offset: null,
-      kafka_published_at: null,
-      publish_attempts: 0,
-      last_publish_error: null,
-      next_retry_at: null,
-      dead_lettered_at: null,
+      dedupeKey: `treasury-e2e-config:${action}:${config.treasury_e2e_config_id}:${config.config_version}`,
+      schemaVersion: 1,
+      partitionKey: config.environment,
+      kafkaTopic: 'ops.audit.treasury-config',
     });
-    await repo.save(row);
   }
 
   private encryptSecrets(payload: TreasuryE2ESecretPayload): string | null {

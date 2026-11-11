@@ -1,8 +1,6 @@
 import { BullModule } from '@nestjs/bull';
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { WalletEncryptionService } from '@/common/services';
-import { PaymentMethodConfig } from '@/entities/payment-method-config.entity';
 import { GetPaymentConfigsQuery } from './application/queries/get-payment-configs.query';
 import { ActivatePaymentConfigUseCase } from './application/use-cases/activate-payment-config.use-case';
 import { CreatePaymentConfigUseCase } from './application/use-cases/create-payment-config.use-case';
@@ -17,7 +15,6 @@ import { PaymentConfigRepository } from './repositories/payment-config.repositor
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([PaymentMethodConfig]),
     BullModule.registerQueue({
       name: PAYMENT_CONFIG_QUEUE,
       defaultJobOptions: {

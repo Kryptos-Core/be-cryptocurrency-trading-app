@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsArray, IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
-import { BinancePermission } from '@/entities/user-binance-credentials.entity';
+import { BinancePermission } from '../contracts';
 
 export class SaveBinanceCredentialsDto {
   @ApiProperty({

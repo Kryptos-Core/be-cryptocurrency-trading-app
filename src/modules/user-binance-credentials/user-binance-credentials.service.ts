@@ -86,7 +86,7 @@ export class UserBinanceCredentialsService {
     return entities.map((e) => ({
       id: e.id,
       label: e.label,
-      permissions: e.permissions as string[] as BinanceCredentialsSummaryDto['permissions'],
+      permissions: e.permissions as BinanceCredentialsSummaryDto['permissions'],
       testnet: e.testnet,
       is_active: e.is_active,
       last_used_at: e.last_used_at?.toISOString() ?? null,
@@ -157,7 +157,7 @@ export class UserBinanceCredentialsService {
     return {
       ...raw,
       testnet: entity.testnet,
-      permissions: entity.permissions as unknown as string[],
+      permissions: entity.permissions,
     };
   }
 }
