@@ -191,7 +191,7 @@ Runbook: [`TREASURY_DAILY_RUNBOOK.md`](TREASURY_DAILY_RUNBOOK.md). Plan + deviat
 
 | Biến | Mô tả |
 |---|---|
-| `CLICKHOUSE_DB` / `CLICKHOUSE_USER` / `CLICKHOUSE_PASSWORD` / `CLICKHOUSE_PORT` / `CLICKHOUSE_TCP_PORT` | ClickHouse (audit/analytics). `CLICKHOUSE_DB=analytics` — database do `docker/scripts/clickhouse-init.sql` tạo; app chọn database qua header `X-ClickHouse-Database`. Migration scripts: `src/migrations/clickhouse/`. |
+| `CLICKHOUSE_DB` / `CLICKHOUSE_USER` / `CLICKHOUSE_PASSWORD` / `CLICKHOUSE_PORT` / `CLICKHOUSE_TCP_PORT` | ClickHouse (audit/analytics). `CLICKHOUSE_DB=analytics` — database do `docker/scripts/clickhouse-init.sql` tạo; app chọn database qua header `X-ClickHouse-Database`. Migration scripts: `src/db/manual-sql/clickhouse/`. |
 
 ### Giao dịch và Sàn giao dịch (Trading và Exchange)
 

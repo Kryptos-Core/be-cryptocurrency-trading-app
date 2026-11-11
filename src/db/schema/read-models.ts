@@ -5,6 +5,7 @@ import {
   integer,
   numeric,
   pgTable,
+  primaryKey,
   smallint,
   uniqueIndex,
   varchar,
@@ -89,9 +90,9 @@ export const readMarketTrades = pgTable(
 export const readMarketOhlcv = pgTable(
   'read_market_ohlcv',
   {
-    pair_id: char('pair_id', { length: 36 }).primaryKey(),
-    interval_sec: integer('interval_sec').primaryKey(),
-    open_time: timestamp6('open_time').primaryKey(),
+    pair_id: char('pair_id', { length: 36 }).notNull(),
+    interval_sec: integer('interval_sec').notNull(),
+    open_time: timestamp6('open_time').notNull(),
     open: numeric3618('open').notNull(),
     high: numeric3618('high').notNull(),
     low: numeric3618('low').notNull(),
@@ -103,6 +104,12 @@ export const readMarketOhlcv = pgTable(
     last_outbox_id: char('last_outbox_id', { length: 36 }),
   },
   (table) => ({
+    // Composite primary key — a per-column `.primaryKey()` would emit one
+    // PRIMARY KEY clause per column, which is invalid SQL.
+    pk_read_market_ohlcv: primaryKey({
+      name: 'pk_read_market_ohlcv',
+      columns: [table.pair_id, table.interval_sec, table.open_time],
+    }),
     idx_read_market_ohlcv_pair_interval_time: index('idx_read_market_ohlcv_pair_interval_time').on(
       table.pair_id,
       table.interval_sec,

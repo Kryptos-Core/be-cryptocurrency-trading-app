@@ -149,7 +149,7 @@ docker compose -f docker/docker-compose.infrastructure.yml \
   exec -T clickhouse clickhouse-client --queries-file docker/scripts/clickhouse-init.sql
 ```
 
-Hoặc chạy trực tiếp file migration `src/migrations/clickhouse/1800000001001-CreateEventAuditLog.sql`
+Hoặc chạy trực tiếp file migration `src/db/manual-sql/clickhouse/create-event-audit-log.sql`
 (cùng nội dung DDL, cùng target database `analytics`).
 
 ### Định dạng DateTime64

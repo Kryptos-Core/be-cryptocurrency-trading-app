@@ -1,5 +1,5 @@
 {
-  "id": "372ac428-1723-40d8-8ad8-d20b44fd9e14",
+  "id": "67a8cadf-d452-47df-8134-346974134530",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -219,6 +219,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "idx_ai_conv_user_last_msg": {
+          "name": "idx_ai_conv_user_last_msg",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_message_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -305,7 +326,7 @@
         },
         "parent_message_id": {
           "name": "parent_message_id",
-          "type": "varchar(36)",
+          "type": "char(36)",
           "primaryKey": false,
           "notNull": false
         },
@@ -336,6 +357,27 @@
         "idx_ai_msg_created": {
           "name": "idx_ai_msg_created",
           "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_ai_msg_conv_created": {
+          "name": "idx_ai_msg_conv_created",
+          "columns": [
+            {
+              "expression": "conversation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "created_at",
               "isExpression": false,
@@ -2432,7 +2474,7 @@
         },
         "data": {
           "name": "data",
-          "type": "jsonb",
+          "type": "json",
           "primaryKey": false,
           "notNull": false
         },
@@ -3403,22 +3445,22 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "char(36)",
+          "type": "uuid",
           "primaryKey": true,
           "notNull": true,
-          "default": "gen_random_uuid()::text"
+          "default": "gen_random_uuid()"
         },
         "consumer_name": {
           "name": "consumer_name",
           "type": "varchar(128)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "event_id": {
           "name": "event_id",
           "type": "char(36)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "event_type": {
           "name": "event_type",
@@ -3431,8 +3473,7 @@
           "name": "processed_at",
           "type": "timestamp (6)",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": false
         }
       },
       "indexes": {
@@ -3472,19 +3513,19 @@
         "pair_id": {
           "name": "pair_id",
           "type": "char(36)",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true
         },
         "interval_sec": {
           "name": "interval_sec",
           "type": "integer",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true
         },
         "open_time": {
           "name": "open_time",
           "type": "timestamp (6)",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true
         },
         "open": {
@@ -3575,7 +3616,16 @@
         }
       },
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "pk_read_market_ohlcv": {
+          "name": "pk_read_market_ohlcv",
+          "columns": [
+            "pair_id",
+            "interval_sec",
+            "open_time"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -4595,6 +4645,12 @@
           "type": "timestamp (6)",
           "primaryKey": false,
           "notNull": false
+        },
+        "last_health_check_at": {
+          "name": "last_health_check_at",
+          "type": "timestamp (6)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -5083,9 +5139,10 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "char(36)",
+          "type": "uuid",
           "primaryKey": true,
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
         "user_id": {
           "name": "user_id",
@@ -5109,21 +5166,21 @@
           "name": "permissions",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "default": "'SPOT'"
         },
         "testnet": {
           "name": "testnet",
           "type": "boolean",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "default": false
         },
         "is_active": {
           "name": "is_active",
           "type": "boolean",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "default": true
         },
         "last_used_at": {
@@ -5136,14 +5193,14 @@
           "name": "created_at",
           "type": "timestamp (6)",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "default": "now()"
         },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp (6)",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "default": "now()"
         }
       },

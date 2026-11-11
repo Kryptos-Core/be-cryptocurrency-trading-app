@@ -100,7 +100,7 @@ services:
   #   docker compose -f docker-compose.infrastructure.yml --env-file .env.fresh.development \
   #     --profile clickhouse exec -T clickhouse clickhouse-client \
   #     --queries-file scripts/clickhouse-init.sql
-  # hoặc chạy src/migrations/clickhouse/1800000001001-CreateEventAuditLog.sql (cùng target `analytics`).
+  # hoặc chạy src/db/manual-sql/clickhouse/create-event-audit-log.sql (cùng target `analytics`).
   clickhouse:
     image: clickhouse/clickhouse-server:24.6-alpine
     restart: unless-stopped

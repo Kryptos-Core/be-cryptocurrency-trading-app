@@ -27,6 +27,10 @@ export const aiConversations = pgTable(
   (table) => ({
     idx_ai_conv_user: index('idx_ai_conv_user').on(table.user_id),
     idx_ai_conv_last_msg: index('idx_ai_conv_last_msg').on(table.last_message_at),
+    idx_ai_conv_user_last_msg: index('idx_ai_conv_user_last_msg').on(
+      table.user_id,
+      table.last_message_at.desc(),
+    ),
   }),
 );
 
@@ -44,12 +48,16 @@ export const aiMessages = pgTable(
     tokens_out: integer('tokens_out').notNull().default(0),
     tool_calls: jsonb('tool_calls'),
     context_refs: jsonb('context_refs'),
-    parent_message_id: varchar('parent_message_id', { length: 36 }),
+    parent_message_id: char('parent_message_id', { length: 36 }),
     created_at: timestamp3('created_at').notNull().defaultNow(),
   },
   (table) => ({
     idx_ai_msg_conv: index('idx_ai_msg_conv').on(table.conversation_id),
     idx_ai_msg_created: index('idx_ai_msg_created').on(table.created_at),
+    idx_ai_msg_conv_created: index('idx_ai_msg_conv_created').on(
+      table.conversation_id,
+      table.created_at,
+    ),
   }),
 );
 

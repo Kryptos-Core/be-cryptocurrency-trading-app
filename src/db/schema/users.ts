@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   char,
@@ -7,6 +8,7 @@ import {
   smallint,
   text,
   uniqueIndex,
+  uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
 import { bytea } from './bytea';
@@ -65,18 +67,18 @@ export const userSecurityChangeRequests = pgTable(
 export const userBinanceCredentials = pgTable(
   'user_binance_credentials',
   {
-    id: char('id', { length: 36 }).primaryKey(),
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
     user_id: char('user_id', { length: 36 })
       .notNull()
       .references(() => users.user_id, { onDelete: 'cascade' }),
     credentials_encrypted: text('credentials_encrypted').notNull(),
     label: varchar('label', { length: 100 }),
-    permissions: text('permissions').notNull().default('SPOT'),
-    testnet: boolean('testnet').notNull().default(false),
-    is_active: boolean('is_active').notNull().default(true),
+    permissions: text('permissions').default('SPOT'),
+    testnet: boolean('testnet').default(false),
+    is_active: boolean('is_active').default(true),
     last_used_at: timestamp6('last_used_at'),
-    created_at: timestamp6('created_at').notNull().defaultNow(),
-    updated_at: timestamp6('updated_at').notNull().defaultNow(),
+    created_at: timestamp6('created_at').defaultNow(),
+    updated_at: timestamp6('updated_at').defaultNow(),
   },
   (table) => ({
     uk_ubc_user_label: uniqueIndex('uk_ubc_user_label').on(table.user_id, table.label),

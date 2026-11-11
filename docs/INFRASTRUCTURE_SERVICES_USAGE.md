@@ -219,12 +219,12 @@ Database `analytics` (cùng `order_stats`, `order_stats_mv`, `balance_aggregates
 > **Lưu ý volume:** init SQL chỉ chạy ở lần init container **đầu tiên**. Nếu volume đã tồn
 > tại, script không chạy lại — áp dụng DDL thủ công bằng
 > `clickhouse-client --queries-file docker/scripts/clickhouse-init.sql` hoặc chạy
-> `src/migrations/clickhouse/1800000001001-CreateEventAuditLog.sql` (cùng target `analytics`).
+> `src/db/manual-sql/clickhouse/create-event-audit-log.sql` (cùng target `analytics`).
 
 ### Tài liệu liên quan
 
 - `src/common/clickhouse/` — service + module.
-- `src/migrations/clickhouse/1800000001001-CreateEventAuditLog.sql` — DDL (duplicated với docker-init).
+- `src/db/manual-sql/clickhouse/create-event-audit-log.sql` — DDL (duplicated với docker-init).
 - `docker/scripts/clickhouse-init.sql` — schema init qua volume mount.
 - `docker/docker-compose.infrastructure.yml` — `clickhouse` service dưới profile `clickhouse`.
 

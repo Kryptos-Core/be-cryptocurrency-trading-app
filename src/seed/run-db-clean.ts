@@ -1,18 +1,15 @@
 /**
  * Delete all rows from every BASE TABLE in the configured PostgreSQL schema.
- * Includes `migrations` — TypeORM migration history is cleared; run `npm run migration:run` after if needed.
+ * Includes `__drizzle_migrations` — migration history is cleared; run
+ * `npm run db:migrate` after if needed.
  *
  * Usage: npm run db:clean
  *
  * Safety: blocked when NODE_ENV=production unless ALLOW_DB_CLEAN=true
  */
 
-import { DataSource } from 'typeorm';
+import { Pool } from 'pg';
 import { loadEnvFilesForCli } from '@/config/load-env-files';
-import {
-  typeormEntityGlobPaths,
-  typeormMigrationFilePaths,
-} from '@/config/typeorm-entity-glob-paths';
 
 loadEnvFilesForCli();
 
@@ -33,55 +30,58 @@ async function run() {
     process.exit(1);
   }
 
-  const dataSource = new DataSource({
-    type: 'postgres',
+  const pool = new Pool({
     host: process.env.CORE_DB_HOST || process.env.DB_HOST || 'localhost',
     port: parseInt(process.env.CORE_DB_PORT || process.env.DB_PORT || '5432', 10),
-    username: process.env.CORE_DB_USERNAME || process.env.DB_USERNAME,
+    user: process.env.CORE_DB_USERNAME || process.env.DB_USERNAME,
     password: process.env.CORE_DB_PASSWORD || process.env.DB_PASSWORD,
     database,
-    entities: typeormEntityGlobPaths(__dirname),
-    migrations: typeormMigrationFilePaths(__dirname),
-    synchronize: false,
-    logging: false,
+    max: 1,
+    statement_timeout: 60_000,
   });
 
-  await dataSource.initialize();
-  const q = dataSource.createQueryRunner();
-
   try {
-    const rows = (await q.query(
+    const rows = (await pool.query(
       `SELECT table_name AS name
        FROM information_schema.tables
        WHERE table_schema = 'public'
          AND table_type = 'BASE TABLE'
        ORDER BY table_name`,
-    )) as Array<{ name: string }>;
+    )) as { rows: Array<{ name: string }> };
 
-    const toTruncate = rows.map((r) => r.name);
+    const toTruncate = rows.rows.map((r) => r.name);
 
     if (toTruncate.length === 0) {
       console.log('No tables to truncate (empty schema?).');
-      return;
+    } else {
+      console.log(`🗑️  Clearing all ${toTruncate.length} table(s) in "${database}"...`);
+
+      for (const table of toTruncate) {
+        const escapedTable = table.replace(/"/g, '""');
+        await pool.query(`TRUNCATE TABLE "${escapedTable}" RESTART IDENTITY CASCADE`);
+      }
+
+      console.log('✅ All table data cleared (including migration history).');
     }
 
-    console.log(`🗑️  Clearing all ${toTruncate.length} table(s) in "${database}"...`);
-
-    for (const table of toTruncate) {
-      const escapedTable = table.replace(/"/g, '""');
-      await q.query(`TRUNCATE TABLE "${escapedTable}" RESTART IDENTITY CASCADE`);
+    // Drizzle keeps its migration bookkeeping in the `drizzle` schema, outside
+    // `public`. Clearing it makes the next `db:migrate` re-apply the baseline.
+    const migrationTable = await pool.query(
+      `SELECT to_regclass('drizzle.__drizzle_migrations') AS table_name`,
+    );
+    if (migrationTable.rows[0]?.table_name) {
+      await pool.query(`TRUNCATE TABLE drizzle.__drizzle_migrations RESTART IDENTITY`);
+      console.log('✅ Drizzle migration history cleared.');
     }
 
-    console.log('✅ All table data cleared (including migrations).');
     console.log(
-      '   Run npm run migration:run if you need migration rows back, then npm run db:seed if you use seed data.',
+      '   Run npm run db:migrate if you need the schema back, then npm run db:seed if you use seed data.',
     );
   } catch (err) {
     console.error('db:clean failed:', err);
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
-    await q.release();
-    await dataSource.destroy();
+    await pool.end();
   }
 }
 

@@ -66,7 +66,7 @@ CREATE TABLE "ai_messages" (
 	"tokens_out" integer DEFAULT 0 NOT NULL,
 	"tool_calls" jsonb,
 	"context_refs" jsonb,
-	"parent_message_id" varchar(36),
+	"parent_message_id" char(36),
 	"created_at" timestamp (3) DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -275,7 +275,7 @@ CREATE TABLE "notifications" (
 	"body" text NOT NULL,
 	"type" "notifications_type_enum" DEFAULT 'system' NOT NULL,
 	"created_by" char(36) NOT NULL,
-	"data" jsonb,
+	"data" json,
 	"created_at" timestamp (3) DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -360,17 +360,17 @@ CREATE TABLE "integration_outbox" (
 );
 --> statement-breakpoint
 CREATE TABLE "processed_integration_events" (
-	"id" char(36) PRIMARY KEY DEFAULT gen_random_uuid()::text NOT NULL,
-	"consumer_name" varchar(128) NOT NULL,
-	"event_id" char(36) NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"consumer_name" varchar(128),
+	"event_id" char(36),
 	"event_type" varchar(128) DEFAULT '' NOT NULL,
-	"processed_at" timestamp (6) DEFAULT now() NOT NULL
+	"processed_at" timestamp (6)
 );
 --> statement-breakpoint
 CREATE TABLE "read_market_ohlcv" (
-	"pair_id" char(36) PRIMARY KEY NOT NULL,
-	"interval_sec" integer PRIMARY KEY NOT NULL,
-	"open_time" timestamp (6) PRIMARY KEY NOT NULL,
+	"pair_id" char(36) NOT NULL,
+	"interval_sec" integer NOT NULL,
+	"open_time" timestamp (6) NOT NULL,
 	"open" numeric(36, 18) NOT NULL,
 	"high" numeric(36, 18) NOT NULL,
 	"low" numeric(36, 18) NOT NULL,
@@ -379,7 +379,8 @@ CREATE TABLE "read_market_ohlcv" (
 	"quote_volume" numeric(36, 18) DEFAULT '0' NOT NULL,
 	"trades_count" integer DEFAULT 0 NOT NULL,
 	"last_trade_id" char(36),
-	"last_outbox_id" char(36)
+	"last_outbox_id" char(36),
+	CONSTRAINT "pk_read_market_ohlcv" PRIMARY KEY("pair_id","interval_sec","open_time")
 );
 --> statement-breakpoint
 CREATE TABLE "read_market_pairs" (
@@ -507,7 +508,8 @@ CREATE TABLE "treasury_e2e_configs" (
 	"created_at" timestamp (6) DEFAULT now() NOT NULL,
 	"updated_at" timestamp (6) DEFAULT now() NOT NULL,
 	"activated_at" timestamp (6),
-	"archived_at" timestamp (6)
+	"archived_at" timestamp (6),
+	"last_health_check_at" timestamp (6)
 );
 --> statement-breakpoint
 CREATE TABLE "treasury_main_wallets" (
@@ -555,16 +557,16 @@ CREATE TABLE "app_settings" (
 );
 --> statement-breakpoint
 CREATE TABLE "user_binance_credentials" (
-	"id" char(36) PRIMARY KEY NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" char(36) NOT NULL,
 	"credentials_encrypted" text NOT NULL,
 	"label" varchar(100),
-	"permissions" text DEFAULT 'SPOT' NOT NULL,
-	"testnet" boolean DEFAULT false NOT NULL,
-	"is_active" boolean DEFAULT true NOT NULL,
+	"permissions" text DEFAULT 'SPOT',
+	"testnet" boolean DEFAULT false,
+	"is_active" boolean DEFAULT true,
 	"last_used_at" timestamp (6),
-	"created_at" timestamp (6) DEFAULT now() NOT NULL,
-	"updated_at" timestamp (6) DEFAULT now() NOT NULL
+	"created_at" timestamp (6) DEFAULT now(),
+	"updated_at" timestamp (6) DEFAULT now()
 );
 --> statement-breakpoint
 CREATE TABLE "user_security_change_requests" (
@@ -663,8 +665,10 @@ CREATE INDEX "idx_ai_doc_source" ON "ai_conversation_doc_chunks" USING btree ("s
 CREATE INDEX "idx_ai_doc_source_id" ON "ai_conversation_doc_chunks" USING btree ("source","source_id");--> statement-breakpoint
 CREATE INDEX "idx_ai_conv_user" ON "ai_conversations" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "idx_ai_conv_last_msg" ON "ai_conversations" USING btree ("last_message_at");--> statement-breakpoint
+CREATE INDEX "idx_ai_conv_user_last_msg" ON "ai_conversations" USING btree ("user_id","last_message_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "idx_ai_msg_conv" ON "ai_messages" USING btree ("conversation_id");--> statement-breakpoint
 CREATE INDEX "idx_ai_msg_created" ON "ai_messages" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX "idx_ai_msg_conv_created" ON "ai_messages" USING btree ("conversation_id","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "uk_deposit_match_tx" ON "deposit_match_requests" USING btree ("tx_id");--> statement-breakpoint
 CREATE INDEX "idx_deposit_match_proposer_date" ON "deposit_match_requests" USING btree ("proposer_id","proposed_at");--> statement-breakpoint
 CREATE INDEX "idx_deposit_match_approver_date" ON "deposit_match_requests" USING btree ("approver_id","resolved_at");--> statement-breakpoint

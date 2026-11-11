@@ -1,7 +1,7 @@
 import {
   char,
   index,
-  jsonb,
+  json,
   pgTable,
   smallint,
   text,
@@ -22,7 +22,7 @@ export const notifications = pgTable(
     created_by: char('created_by', { length: 36 })
       .notNull()
       .references(() => users.user_id, { onDelete: 'cascade' }),
-    data: jsonb('data'),
+    data: json('data'),
     created_at: timestamp3('created_at').notNull().defaultNow(),
   },
   (table) => ({

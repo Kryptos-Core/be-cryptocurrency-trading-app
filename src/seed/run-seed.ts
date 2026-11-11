@@ -1,7 +1,7 @@
 /**
  * Seed script: clear user-related data + users, then seed users only.
  * Real currencies and market pairs are bootstrapped automatically from Binance by backend startup.
- * Uses CORE_DB_* (with DB_* fallback) and PostgreSQL DataSource.
+ * Uses CORE_DB_* (with DB_* fallback) and the PostgreSQL driver pool.
  *
  * Usage: npm run db:seed   or   npm run db:reset
  */
@@ -9,14 +9,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as bcrypt from 'bcryptjs';
-import { DataSource } from 'typeorm';
+import { Pool } from 'pg';
 import { UserRole } from '@/common/enums';
 import { newUuid } from '@/common/utils/uuid.util';
 import { loadEnvFilesForCli } from '@/config/load-env-files';
-import {
-  typeormEntityGlobPaths,
-  typeormMigrationFilePaths,
-} from '@/config/typeorm-entity-glob-paths';
 import { parseAndValidateSeedUsers } from '@/seed/seed-users-json.util';
 
 loadEnvFilesForCli();
@@ -74,28 +70,22 @@ function resolveSeedUsersJsonPath(): string {
 async function run() {
   const coreDb = resolveCoreDb();
 
-  const dataSource = new DataSource({
-    type: 'postgres',
+  const pool = new Pool({
     host: coreDb.host,
     port: coreDb.port,
-    username: coreDb.username,
+    user: coreDb.username,
     password: coreDb.password,
     database: coreDb.database,
-    entities: typeormEntityGlobPaths(__dirname),
-    migrations: typeormMigrationFilePaths(__dirname),
-    synchronize: false,
-    logging: false,
+    max: 1,
+    statement_timeout: 60_000,
   });
 
-  await dataSource.initialize();
-  const q = dataSource.createQueryRunner();
-
   const truncateIfExists = async (tableName: string): Promise<void> => {
-    const rows = (await q.query(`SELECT to_regclass($1) AS table_name`, [tableName])) as Array<{
-      table_name: string | null;
-    }>;
+    const { rows } = (await pool.query(`SELECT to_regclass($1) AS table_name`, [tableName])) as {
+      rows: Array<{ table_name: string | null }>;
+    };
     if (rows[0]?.table_name) {
-      await q.query(`TRUNCATE TABLE "${tableName}" RESTART IDENTITY CASCADE`);
+      await pool.query(`TRUNCATE TABLE "${tableName}" RESTART IDENTITY CASCADE`);
     }
   };
 
@@ -128,7 +118,7 @@ async function run() {
       const userId = newUuid();
       const passwordHash = await bcrypt.hash(u.password, SALT_ROUNDS);
 
-      await q.query(
+      await pool.query(
         `INSERT INTO users (user_id, email, password_hash, first_name, last_name, status, role)
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [
@@ -157,10 +147,9 @@ async function run() {
     }
   } catch (err) {
     console.error('Seed failed:', err);
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
-    await q.release();
-    await dataSource.destroy();
+    await pool.end();
   }
 }
 

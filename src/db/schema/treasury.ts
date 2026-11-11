@@ -190,6 +190,7 @@ export const treasuryE2eConfigs = pgTable(
     updated_at: timestamp6('updated_at').notNull().defaultNow(),
     activated_at: timestamp6('activated_at'),
     archived_at: timestamp6('archived_at'),
+    last_health_check_at: timestamp6('last_health_check_at'),
   },
   (table) => ({
     idx_treasury_e2e_env_status: index('idx_treasury_e2e_env_status').on(

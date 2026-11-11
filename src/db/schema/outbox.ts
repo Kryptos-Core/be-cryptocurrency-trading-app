@@ -8,6 +8,7 @@ import {
   pgTable,
   text,
   uniqueIndex,
+  uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
 import { timestamp6 } from './column-helpers';
@@ -61,11 +62,11 @@ export const integrationOutbox = pgTable(
 export const processedIntegrationEvents = pgTable(
   'processed_integration_events',
   {
-    id: char('id', { length: 36 }).primaryKey().default(sql`gen_random_uuid()::text`),
-    consumer_name: varchar('consumer_name', { length: 128 }).notNull(),
-    event_id: char('event_id', { length: 36 }).notNull(),
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    consumer_name: varchar('consumer_name', { length: 128 }),
+    event_id: char('event_id', { length: 36 }),
     event_type: varchar('event_type', { length: 128 }).notNull().default(''),
-    processed_at: timestamp6('processed_at').notNull().defaultNow(),
+    processed_at: timestamp6('processed_at'),
   },
   (table) => ({
     idx_processed_integration_events_consumer_event: uniqueIndex(
