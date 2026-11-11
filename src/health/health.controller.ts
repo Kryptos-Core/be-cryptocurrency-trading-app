@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 import { Public } from '@/common/decorators';
 import { OutboxAdminService } from '@/common/outbox/outbox-admin.service';
 import { RedisService } from '@/common/services/redis.service';
-import { ANALYTICS_DB, CORE_DB, MARKET_TS_DB, type CoreDb } from '@/db/db.provider';
+import { ANALYTICS_DB, CORE_DB, type CoreDb, MARKET_TS_DB } from '@/db/db.provider';
 import { MarketReadModelReconciliationService } from '@/modules/markets/market-read-model-reconciliation.service';
 
 @ApiTags('health')

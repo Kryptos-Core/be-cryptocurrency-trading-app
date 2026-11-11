@@ -16,11 +16,7 @@ import { MarketMakerConfigRepository } from './repositories';
 import { MmOrderStrategyService } from './services/mm-order-strategy.service';
 
 @Module({
-  imports: [
-    forwardRef(() => MarketsModule),
-    OrdersModule,
-    SystemConfigModule,
-  ],
+  imports: [forwardRef(() => MarketsModule), OrdersModule, SystemConfigModule],
   controllers: [MarketMakerController],
   providers: [
     MarketMakerConfigRepository,

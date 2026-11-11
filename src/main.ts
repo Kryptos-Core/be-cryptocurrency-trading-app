@@ -1,20 +1,19 @@
 import { Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
+import { NestFactory, Reflector } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters';
-import { I18nService, buildValidationPipeOptions } from './common/i18n';
-import { Reflector } from '@nestjs/core';
+import { buildValidationPipeOptions, I18nService } from './common/i18n';
 import {
   EtagInterceptor,
   LoggingInterceptor,
   ResponseInterceptor,
   TelemetryContextInterceptor,
 } from './common/interceptors';
-import { setupSwagger } from './config/swagger.config';
 import { bootstrapSecrets } from './config/bootstrap-secrets';
+import { setupSwagger } from './config/swagger.config';
 
 const logger = new Logger('Bootstrap');
 

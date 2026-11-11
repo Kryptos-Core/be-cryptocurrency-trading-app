@@ -27,7 +27,11 @@ import { FiatDepositRepository } from './repositories/fiat-deposit.repository';
  * until Phase 4.2 fully decomposes the service into atomic use-cases.
  */
 @Module({
-  imports: [forwardRef(() => WalletsModule), forwardRef(() => CurrenciesModule), PaymentConfigModule],
+  imports: [
+    forwardRef(() => WalletsModule),
+    forwardRef(() => CurrenciesModule),
+    PaymentConfigModule,
+  ],
   controllers: [DepositsController, PayosRedirectController],
   providers: [
     FiatDepositRepository,

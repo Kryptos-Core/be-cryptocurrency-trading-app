@@ -3,9 +3,9 @@ import { and, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { newUuid } from '@/common/utils/uuid.util';
 import { CORE_DB, type CoreDb } from '@/db/db.provider';
 import { onchainTransactions } from '@/db/schema/blockchain';
+import type { ChainDbValue } from '@/db/schema/chain-values';
 import { currencyNetworks } from '@/db/schema/currencies';
 import { appSettings } from '@/db/schema/users';
-import type { ChainDbValue } from '@/db/schema/chain-values';
 import type {
   BlockchainOnchainTransactionRecord,
   BlockchainOnchainTransactionWriteInput,
@@ -106,9 +106,7 @@ export class ManagedWalletsDataRepository {
     const rows = await this.db
       .select({
         network_code: currencyNetworks.network_code,
-        deposit_enabled: max(
-          sql`CASE WHEN ${currencyNetworks.deposit_enabled} THEN 1 ELSE 0 END`,
-        ),
+        deposit_enabled: max(sql`CASE WHEN ${currencyNetworks.deposit_enabled} THEN 1 ELSE 0 END`),
         min_confirmations: max(currencyNetworks.min_confirmations),
       })
       .from(currencyNetworks)

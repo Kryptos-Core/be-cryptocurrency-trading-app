@@ -15,10 +15,24 @@ export class CreateNotificationDto {
   body!: string;
 
   @ApiProperty({
-    enum: ['system', 'alert', 'promo', 'withdrawal_request', 'withdrawal_approved', 'withdrawal_rejected'],
+    enum: [
+      'system',
+      'alert',
+      'promo',
+      'withdrawal_request',
+      'withdrawal_approved',
+      'withdrawal_rejected',
+    ],
     default: 'system',
   })
-  @IsEnum(['system', 'alert', 'promo', 'withdrawal_request', 'withdrawal_approved', 'withdrawal_rejected'])
+  @IsEnum([
+    'system',
+    'alert',
+    'promo',
+    'withdrawal_request',
+    'withdrawal_approved',
+    'withdrawal_rejected',
+  ])
   @IsOptional()
   type?: NotificationType = 'system';
 

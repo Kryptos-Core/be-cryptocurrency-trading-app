@@ -3,10 +3,7 @@ import { desc } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { CORE_DB, type CoreDb } from '@/db/db.provider';
 import { exchangeRateAuditLogs } from '@/db/schema/config';
-import type {
-  ExchangeRateAuditInput,
-  ExchangeRateAuditRecord,
-} from '../../contracts';
+import type { ExchangeRateAuditInput, ExchangeRateAuditRecord } from '../../contracts';
 import type { ExchangeRateAuditRepositoryPort } from '../../domain/ports/exchange-rate-audit-repository.port';
 
 type AuditRow = typeof exchangeRateAuditLogs.$inferSelect;

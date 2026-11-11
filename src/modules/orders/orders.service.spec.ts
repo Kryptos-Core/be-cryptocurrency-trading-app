@@ -1,5 +1,4 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import type { OrderRecord } from '@/modules/orders/contracts';
 import { FindAllOrdersAdminQuery } from '@/modules/orders/application/queries/find-all-orders-admin.query';
 import { FindOneOrderQuery } from '@/modules/orders/application/queries/find-one-order.query';
 import { FindOrdersByUserQuery } from '@/modules/orders/application/queries/find-orders-by-user.query';
@@ -9,6 +8,7 @@ import { CancelOrderUseCase } from '@/modules/orders/application/use-cases/cance
 import { CreateOrderUseCase } from '@/modules/orders/application/use-cases/create-order.use-case';
 import { CancelOrderCommand } from '@/modules/orders/commands/cancel-order.command';
 import { CreateOrderCommand } from '@/modules/orders/commands/create-order.command';
+import type { OrderRecord } from '@/modules/orders/contracts';
 import { OrdersService } from '@/modules/orders/orders.service';
 
 describe('OrdersService', () => {

@@ -1,6 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { WalletEncryptionService } from '@/common/services';
 import { OutboxModule } from '@/common/outbox/outbox.module';
+import { WalletEncryptionService } from '@/common/services';
 import { AuthModule } from '@/modules/auth/auth.module';
 import { BlockchainModule } from '@/modules/blockchain/blockchain.module';
 import { UsersModule } from '@/modules/users/users.module';

@@ -108,9 +108,7 @@ export class NotificationRepository {
     const rows = await this.db
       .select({ fcm_token: users.fcm_token })
       .from(users)
-      .where(
-        and(sql`${users.fcm_token} IS NOT NULL`, eq(users.status, 'ACTIVE')),
-      );
+      .where(and(sql`${users.fcm_token} IS NOT NULL`, eq(users.status, 'ACTIVE')));
     return rows.map((row) => row.fcm_token).filter((token): token is string => Boolean(token));
   }
 
@@ -140,16 +138,14 @@ export class NotificationRepository {
     data: Record<string, unknown> | null;
   }): Promise<void> {
     await this.db.transaction(async (tx) => {
-      await tx
-        .insert(notifications)
-        .values({
-          notification_id: params.notificationId,
-          title: params.title,
-          body: params.body,
-          type: params.type as NotificationTypeValue,
-          created_by: params.createdBy,
-          data: params.data,
-        });
+      await tx.insert(notifications).values({
+        notification_id: params.notificationId,
+        title: params.title,
+        body: params.body,
+        type: params.type as NotificationTypeValue,
+        created_by: params.createdBy,
+        data: params.data,
+      });
 
       await tx.insert(userNotifications).values({
         id: newUuid(),

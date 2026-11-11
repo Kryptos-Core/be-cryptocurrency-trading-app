@@ -4,16 +4,16 @@ import { uuidv7 } from 'uuidv7';
 import { CORE_DB, type CoreDb } from '@/db/db.provider';
 import { aiConversations, aiMessages } from '@/db/schema/ai-assistant';
 import type {
+  AiConversation as DomainConversation,
+  AiMessage as DomainMessage,
+} from '../../domain/entities/conversation';
+import type {
   AiConversationRepository,
   AppendMessageInput,
   CreateConversationInput,
   ListConversationsOptions,
   ListMessagesOptions,
 } from '../../domain/ports';
-import type {
-  AiConversation as DomainConversation,
-  AiMessage as DomainMessage,
-} from '../../domain/entities/conversation';
 
 type ConversationRow = typeof aiConversations.$inferSelect;
 type MessageRow = typeof aiMessages.$inferSelect;
@@ -87,7 +87,11 @@ export class DrizzleAiConversationRepository implements AiConversationRepository
     return this.findById(conversationId);
   }
 
-  async updateLastMessage(conversationId: string, tokensIn: number, tokensOut: number): Promise<void> {
+  async updateLastMessage(
+    conversationId: string,
+    tokensIn: number,
+    tokensOut: number,
+  ): Promise<void> {
     await this.db
       .update(aiConversations)
       .set({

@@ -41,9 +41,7 @@ export class TreasuryE2EConfigRepository implements TreasuryE2EConfigRepositoryP
     return rows[0] ? this.mapRowToRecord(rows[0]) : null;
   }
 
-  async findActiveByEnvironment(
-    environment: string,
-  ): Promise<TreasuryE2EConfigRecord | null> {
+  async findActiveByEnvironment(environment: string): Promise<TreasuryE2EConfigRecord | null> {
     const rows = await this.db
       .select()
       .from(treasuryE2eConfigs)

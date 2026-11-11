@@ -20,9 +20,7 @@ export interface SystemConfigRecord {
   updated_at: Date;
 }
 
-export type SystemConfigInput = Partial<
-  Omit<SystemConfigRecord, 'created_at' | 'updated_at'>
-> & {
+export type SystemConfigInput = Partial<Omit<SystemConfigRecord, 'created_at' | 'updated_at'>> & {
   created_at?: Date;
   updated_at?: Date;
 };

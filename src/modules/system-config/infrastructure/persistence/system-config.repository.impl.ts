@@ -2,11 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import { CORE_DB, type CoreDb } from '@/db/db.provider';
 import { systemConfigs } from '@/db/schema/config';
-import type {
-  SchemaInspector,
-  SystemConfigInput,
-  SystemConfigRecord,
-} from '../../contracts';
+import type { SchemaInspector, SystemConfigInput, SystemConfigRecord } from '../../contracts';
 import { ConfigCategory, ConfigDataType } from '../../domain/config.enums';
 import type { SystemConfigRepositoryPort } from '../../domain/ports/system-config-repository.port';
 

@@ -4,7 +4,6 @@ import { UserRole } from '@/common/enums';
 import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
 import { WalletEncryptionService } from '@/common/services';
 import { CORE_DB, type CoreDb } from '@/db/db.provider';
-import type { TreasuryE2EConfigRecord } from './contracts';
 import type { TokenIssuerPort } from '@/modules/auth/domain/ports/token-issuer.port';
 import { TOKEN_ISSUER } from '@/modules/auth/domain/ports/token-issuer.port';
 import { buildAuthAccessTokenPayload } from '@/modules/auth/domain/services/auth-token.service';
@@ -13,6 +12,7 @@ import {
   type LinkedWalletRepositoryPort,
 } from '@/modules/blockchain/domain/ports';
 import { UsersService } from '@/modules/users/users.service';
+import type { TreasuryE2EConfigRecord } from './contracts';
 import {
   TREASURY_E2E_CONFIG_REPOSITORY,
   type TreasuryE2EConfigRepositoryPort,

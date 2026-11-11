@@ -3,10 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { CORE_DB, type CoreDb } from '@/db/db.provider';
 import { marketMakerConfigs } from '@/db/schema/config';
-import type {
-  MarketMakerConfigInput,
-  MarketMakerConfigRecord,
-} from '../contracts';
+import type { MarketMakerConfigInput, MarketMakerConfigRecord } from '../contracts';
 import type { MarketMakerConfigRepositoryPort } from '../domain/ports';
 
 type MarketMakerConfigRow = typeof marketMakerConfigs.$inferSelect;
@@ -28,12 +25,7 @@ export class MarketMakerConfigRepository implements MarketMakerConfigRepositoryP
     const rows = await this.db
       .select()
       .from(marketMakerConfigs)
-      .where(
-        and(
-          eq(marketMakerConfigs.user_id, userId),
-          eq(marketMakerConfigs.pair_id, pairId),
-        ),
-      )
+      .where(and(eq(marketMakerConfigs.user_id, userId), eq(marketMakerConfigs.pair_id, pairId)))
       .limit(1);
     return rows[0] ? this.mapRowToRecord(rows[0]) : null;
   }
@@ -90,12 +82,7 @@ export class MarketMakerConfigRepository implements MarketMakerConfigRepositoryP
   async deleteByUserPair(userId: string, pairId: string): Promise<boolean> {
     const rows = await this.db
       .delete(marketMakerConfigs)
-      .where(
-        and(
-          eq(marketMakerConfigs.user_id, userId),
-          eq(marketMakerConfigs.pair_id, pairId),
-        ),
-      )
+      .where(and(eq(marketMakerConfigs.user_id, userId), eq(marketMakerConfigs.pair_id, pairId)))
       .returning({ config_id: marketMakerConfigs.config_id });
     return rows.length > 0;
   }

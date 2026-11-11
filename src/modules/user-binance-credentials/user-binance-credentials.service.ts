@@ -1,16 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BinanceRestClient } from '@/modules/binance-rest/binance-rest-client.service';
-import {
-  SaveBinanceCredentialsDto,
-} from './dto';
 import type {
   BinanceCredentialsSummaryDto,
   SaveBinanceCredentialsResponseDto,
   TestConnectionResponseDto,
 } from './dto';
-
-import { BinanceCredentialsEncryptionService } from './infrastructure/binance-credentials-encryption.service';
-import { BinanceRawCredentials } from './infrastructure/binance-credentials-encryption.service';
+import { SaveBinanceCredentialsDto } from './dto';
+import {
+  BinanceCredentialsEncryptionService,
+  BinanceRawCredentials,
+} from './infrastructure/binance-credentials-encryption.service';
 import { UserBinanceCredentialsRepository } from './infrastructure/user-binance-credentials.repository';
 
 @Injectable()
@@ -32,9 +31,7 @@ export class UserBinanceCredentialsService {
       apiSecret: dto.apiSecret,
     });
 
-    const baseUrl = dto.testnet
-      ? 'https://testnet.binance.vision'
-      : 'https://api.binance.com';
+    const baseUrl = dto.testnet ? 'https://testnet.binance.vision' : 'https://api.binance.com';
 
     let accountId: string | undefined;
     let accountType: string | undefined;
@@ -98,19 +95,14 @@ export class UserBinanceCredentialsService {
     await this.repository.softDelete(credentialId, userId);
   }
 
-  async testConnection(
-    userId: string,
-    credentialId: string,
-  ): Promise<TestConnectionResponseDto> {
+  async testConnection(userId: string, credentialId: string): Promise<TestConnectionResponseDto> {
     const entity = await this.repository.findActiveByIdAndUserId(credentialId, userId);
     if (!entity) {
       return { success: false, accountId: null, accountType: null, error: 'Credential not found' };
     }
 
     const raw: BinanceRawCredentials = this.encryptionService.decrypt(entity.credentials_encrypted);
-    const baseUrl = entity.testnet
-      ? 'https://testnet.binance.vision'
-      : 'https://api.binance.com';
+    const baseUrl = entity.testnet ? 'https://testnet.binance.vision' : 'https://api.binance.com';
 
     try {
       const accountInfo = await this.binanceRestClient.signedRequest<{
@@ -134,7 +126,9 @@ export class UserBinanceCredentialsService {
         error: null,
       };
     } catch (err) {
-      this.logger.warn(`Connection test failed for credential=${credentialId}: ${(err as Error).message}`);
+      this.logger.warn(
+        `Connection test failed for credential=${credentialId}: ${(err as Error).message}`,
+      );
       return {
         success: false,
         accountId: null,

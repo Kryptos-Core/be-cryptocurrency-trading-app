@@ -92,10 +92,7 @@ export class FiatDepositRepository implements FiatDepositRepositoryPort {
       .limit(params.limit)
       .offset(params.skip);
 
-    const [totalRow] = await this.db
-      .select({ cnt: count() })
-      .from(fiatDeposits)
-      .where(where);
+    const [totalRow] = await this.db.select({ cnt: count() }).from(fiatDeposits).where(where);
 
     return {
       items: rows.map((row) => this.mapRowToRecord(row)),

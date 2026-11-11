@@ -6,25 +6,22 @@ import { OrdersModule } from '@/modules/orders/orders.module';
 import { WalletsModule } from '@/modules/wallets/wallets.module';
 import { AiAssistantController } from './ai-assistant.controller';
 import { AiAssistantGateway } from './ai-assistant.gateway';
-import {
-  CONVERSATION_REPOSITORY,
-  DOC_CHUNK_REPOSITORY,
-} from './domain/ports';
+import { AiQuotaService } from './application/ai-quota.service';
+import { GetConversationsQuery } from './application/queries/get-conversations.query';
+import { RagRetrievalService } from './application/rag-retrieval.service';
+import { AppendMessageUseCase } from './application/use-cases/append-message.use-case';
+import { BuildContextUseCase } from './application/use-cases/build-context.use-case';
+import { ClassifyIntentUseCase } from './application/use-cases/classify-intent.use-case';
+import { CreateConversationUseCase } from './application/use-cases/create-conversation.use-case';
+import { SeedAiHelpDocsUseCase } from './application/use-cases/seed-ai-help-docs.use-case';
+import { StreamChatUseCase } from './application/use-cases/stream-chat.use-case';
+import { CONVERSATION_REPOSITORY, DOC_CHUNK_REPOSITORY } from './domain/ports';
+import { VilaoEmbeddingClient } from './infrastructure/llm/vilao-embedding.client';
+import { VilaoLlmClient } from './infrastructure/llm/vilao-llm.client';
 import { DrizzleAiConversationRepository } from './infrastructure/repositories/conversation.repository';
 import { DrizzleAiDocChunkRepository } from './infrastructure/repositories/embedding.repository';
-import { VilaoLlmClient } from './infrastructure/llm/vilao-llm.client';
-import { VilaoEmbeddingClient } from './infrastructure/llm/vilao-embedding.client';
 import { MarketContextTool } from './infrastructure/tools/market-context.tool';
 import { UserContextTool } from './infrastructure/tools/user-context.tool';
-import { AiQuotaService } from './application/ai-quota.service';
-import { RagRetrievalService } from './application/rag-retrieval.service';
-import { ClassifyIntentUseCase } from './application/use-cases/classify-intent.use-case';
-import { BuildContextUseCase } from './application/use-cases/build-context.use-case';
-import { StreamChatUseCase } from './application/use-cases/stream-chat.use-case';
-import { CreateConversationUseCase } from './application/use-cases/create-conversation.use-case';
-import { AppendMessageUseCase } from './application/use-cases/append-message.use-case';
-import { GetConversationsQuery } from './application/queries/get-conversations.query';
-import { SeedAiHelpDocsUseCase } from './application/use-cases/seed-ai-help-docs.use-case';
 
 @Module({
   imports: [
@@ -34,7 +31,9 @@ import { SeedAiHelpDocsUseCase } from './application/use-cases/seed-ai-help-docs
       useFactory: (configService: ConfigService): JwtModuleOptions => {
         const secret = configService.get<string>('JWT_SECRET');
         if (!secret) {
-          throw new Error('JWT_SECRET is required but was not provided via environment / ConfigService.');
+          throw new Error(
+            'JWT_SECRET is required but was not provided via environment / ConfigService.',
+          );
         }
         return { secret };
       },
@@ -68,11 +67,6 @@ import { SeedAiHelpDocsUseCase } from './application/use-cases/seed-ai-help-docs
     SeedAiHelpDocsUseCase,
     AiAssistantGateway,
   ],
-  exports: [
-    VilaoLlmClient,
-    VilaoEmbeddingClient,
-    SeedAiHelpDocsUseCase,
-    StreamChatUseCase,
-  ],
+  exports: [VilaoLlmClient, VilaoEmbeddingClient, SeedAiHelpDocsUseCase, StreamChatUseCase],
 })
 export class AiAssistantModule {}

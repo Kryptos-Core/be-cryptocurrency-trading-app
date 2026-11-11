@@ -2,9 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { onchainTransactions } from '@/db/schema/blockchain';
 import { paymentMethodConfigs } from '@/db/schema/config';
 import { fiatDeposits } from '@/db/schema/deposits';
-import { onchainTransactions } from '@/db/schema/blockchain';
 import { resolveExecutor } from '@/db/transaction-context';
 import type {
   PaymentConfigTransitioningRow,
@@ -129,7 +129,9 @@ export class PaymentConfigRepository implements PaymentConfigRepositoryPort {
         status,
         updated_by: userId,
         transition_started_at:
-          status === 'TRANSITIONING' ? new Date() : sql`${paymentMethodConfigs.transition_started_at}`,
+          status === 'TRANSITIONING'
+            ? new Date()
+            : sql`${paymentMethodConfigs.transition_started_at}`,
         activated_at: status === 'ACTIVE' ? new Date() : sql`${paymentMethodConfigs.activated_at}`,
         config_version: sql`${paymentMethodConfigs.config_version} + 1`,
         updated_at: new Date(),

@@ -38,9 +38,7 @@ export class UserBinanceCredentialsRepository {
     const rows = await this.db
       .select()
       .from(userBinanceCredentials)
-      .where(
-        and(eq(userBinanceCredentials.id, id), eq(userBinanceCredentials.user_id, userId)),
-      )
+      .where(and(eq(userBinanceCredentials.id, id), eq(userBinanceCredentials.user_id, userId)))
       .limit(1);
     return rows[0] ? this.mapRowToRecord(rows[0]) : null;
   }
@@ -97,9 +95,7 @@ export class UserBinanceCredentialsRepository {
     await this.db
       .update(userBinanceCredentials)
       .set({ is_active: false, updated_at: new Date() })
-      .where(
-        and(eq(userBinanceCredentials.id, id), eq(userBinanceCredentials.user_id, userId)),
-      );
+      .where(and(eq(userBinanceCredentials.id, id), eq(userBinanceCredentials.user_id, userId)));
   }
 
   private mapRowToRecord(row: CredentialRow): UserBinanceCredentialsRecord {
