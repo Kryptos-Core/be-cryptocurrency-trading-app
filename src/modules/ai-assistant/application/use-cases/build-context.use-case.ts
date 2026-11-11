@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, } from '@nestjs/common';
 import { VilaoLlmClient } from '../../infrastructure/llm/vilao-llm.client';
 import { RagRetrievalService } from '../rag-retrieval.service';
 import { ClassifyIntentUseCase } from './classify-intent.use-case';
@@ -36,10 +36,8 @@ const RAG_CONTEXT_CHARS = 2400;
 
 @Injectable()
 export class BuildContextUseCase {
-  private readonly logger = new Logger(BuildContextUseCase.name);
 
-  constructor(
-    private readonly llm: VilaoLlmClient,
+  constructor(readonly _llm: VilaoLlmClient,
     private readonly classifyIntent: ClassifyIntentUseCase,
     private readonly rag: RagRetrievalService,
     private readonly marketTool: MarketContextTool,

@@ -150,8 +150,8 @@ export class ApplyTransactionUseCase {
   private async runCoreActions(
     dto: WalletTransactionDto,
     userId: string,
-    currencyId: string,
-    symbol: string,
+    _currencyId: string,
+    _symbol: string,
     amount: Decimal,
     manager: TransactionContext,
   ): Promise<WalletBalanceDto> {

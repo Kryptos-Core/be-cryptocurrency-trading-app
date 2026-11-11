@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { BusinessException } from '../../../common/exceptions';
 import { CacheService } from '../../../common/services';
-import type { MarketMakerConfig } from '../../../entities/market-maker-config.entity';
+import type { MarketMakerConfigRecord } from '../contracts';
 import { MarketsService } from '../../markets/markets.service';
 import { OrdersService } from '../../orders/orders.service';
 import { MmOrderStrategyService } from './mm-order-strategy.service';
@@ -15,7 +15,7 @@ describe('MmOrderStrategyService', () => {
   let marketsService: jest.Mocked<MarketsService>;
   let ordersService: jest.Mocked<OrdersService>;
 
-  const mockConfig: MarketMakerConfig = {
+  const mockConfig: MarketMakerConfigRecord = {
     config_id: 'cfg-1',
     user_id: 'user-1',
     pair_id: 'pair-1',
@@ -27,8 +27,6 @@ describe('MmOrderStrategyService', () => {
     max_position_base: null,
     created_at: new Date(),
     updated_at: new Date(),
-    user: undefined as any,
-    pair: undefined as any,
   };
 
   beforeEach(async () => {

@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AppException } from '../exceptions';
-import { DEFAULT_LOCALE, I18nService, Locale } from '../i18n';
+import { DEFAULT_LOCALE, type I18nService, type Locale } from '../i18n';
 
 interface ErrorResponseBody {
   statusCode: number;

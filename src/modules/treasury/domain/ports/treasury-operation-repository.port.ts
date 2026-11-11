@@ -1,6 +1,6 @@
-import type { QueryDeepPartialEntity } from 'typeorm';
 import type { BlockchainChainDbValue } from '@/common/constants/blockchain-chain-db';
 import type {
+  DomainPartial,
   TreasuryMainWalletChain,
   TreasuryOperationAsset,
   TreasuryOperationRecord,
@@ -35,7 +35,7 @@ export interface TreasuryOperationRepositoryPort {
   countNonTerminalForWallet(walletId: string): Promise<number>;
   updateByOperationId(
     operationId: string,
-    partial: QueryDeepPartialEntity<TreasuryOperationRecord>,
+    partial: DomainPartial<TreasuryOperationRecord>,
   ): Promise<void>;
 
   listWithFilters(filter: ListTreasuryOperationsDto): Promise<{

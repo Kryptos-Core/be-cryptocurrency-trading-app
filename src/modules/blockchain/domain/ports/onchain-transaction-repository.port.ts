@@ -1,5 +1,8 @@
 import type { TransactionContext } from '@/common/types/transaction-context';
-import type { BlockchainOnchainTransactionRecord } from '@/modules/blockchain/contracts';
+import type {
+  BlockchainOnchainTransactionRecord,
+  BlockchainOnchainTransactionWriteInput,
+} from '@/modules/blockchain/contracts';
 
 export interface OnchainTxRowDto {
   txId: string;
@@ -159,6 +162,30 @@ export interface OnchainTransactionRepositoryPort {
 
   /** Dat high-risk flag tren mot giao dich (fraud detection). */
   setHighRiskFlag(txId: string, flag: string): Promise<void>;
+
+  /**
+   * Kiem tra da ton tai ledger entry cho mot giao dich (de tranh ghi double).
+   * `ctx` tuong optional: neu co, chay chung transaction voi thao tac chinh.
+   */
+  hasLedgerEntry(
+    params: {
+      userId: string;
+      currencyId: string;
+      refType: string;
+      refId: number | string;
+      direction: 'CREDIT' | 'DEBIT';
+    },
+    ctx?: TransactionContext,
+  ): Promise<boolean>;
+
+  /**
+   * Tao onchain_transactions row voi status UNMATCHED cho deposit chua match user.
+   * Tra ve null neu da ton tai (tx_hash + log_index trung) — caller quyet dinh conflict.
+   */
+  createUnmatchedDepositWithinTransaction(
+    ctx: TransactionContext,
+    data: BlockchainOnchainTransactionWriteInput,
+  ): Promise<BlockchainOnchainTransactionRecord | null>;
 }
 
 export const ONCHAIN_TRANSACTION_REPOSITORY = Symbol('ONCHAIN_TRANSACTION_REPOSITORY');

@@ -36,9 +36,10 @@ function parseDefinedKeys() {
   const content = readFileSync(definitionsPath, 'utf8');
   const keys = new Set();
   const regex = /key:\s*['"]([A-Z0-9_./-]+)['"]/g;
-  let match;
-  while ((match = regex.exec(content)) !== null) {
+  let match = regex.exec(content);
+  while (match !== null) {
     keys.add(match[1]);
+    match = regex.exec(content);
   }
   return keys;
 }
@@ -77,7 +78,7 @@ function countReferences(files, key) {
       const matches = line.match(regex);
       if (matches) {
         count += matches.length;
-        hits.push({ file: file.replace(projectRoot + '\\', ''), line: idx + 1 });
+        hits.push({ file: file.replace(`${projectRoot}\\`, ''), line: idx + 1 });
       }
     });
   }
@@ -104,17 +105,17 @@ function main() {
   }
 
   // Find references in source that aren't in defined whitelist
-  const unreferenced = new Set();
   const referencedKeys = new Set();
   const wordRegex = /\b([A-Z][A-Z0-9_]{2,})\b/g;
   for (const file of files) {
     const content = readFileSync(file, 'utf8');
-    let m;
-    while ((m = wordRegex.exec(content)) !== null) {
+    let m = wordRegex.exec(content);
+    while (m !== null) {
       const candidate = m[1];
       if (defined.has(candidate)) referencedKeys.add(candidate);
       // Heuristic: config keys are likely upper_snake, found in code
       // We only care about ones already defined — others are not config keys.
+      m = wordRegex.exec(content);
     }
   }
 

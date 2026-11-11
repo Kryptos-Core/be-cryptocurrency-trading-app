@@ -1,5 +1,5 @@
 import { EVM_CHAIN_DEFINITIONS } from '@/common/constants/evm-chain-definitions';
-import { ConfigCategory, ConfigDataType } from '@/entities/system-config.entity';
+import { ConfigCategory, ConfigDataType } from '@/modules/system-config/domain/config.enums';
 
 export interface RuntimeSettingSeed {
   key: string;

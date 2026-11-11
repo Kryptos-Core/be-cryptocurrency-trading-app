@@ -1,14 +1,14 @@
 import { Column, CreateDateColumn, Entity, Index, OneToMany, PrimaryColumn } from 'typeorm';
-import { Deposit } from './deposit.entity';
+import type { Deposit } from './deposit.entity';
 import { ManagedWallet } from './managed-wallet.entity';
-import { Order } from './order.entity';
+import type { Order } from './order.entity';
 import { TreasuryOperation } from './treasury-operation.entity';
 import { UserBinanceCredentials } from './user-binance-credentials.entity';
-import { Wallet } from './wallet.entity';
-import { WalletLedger } from './wallet-ledger.entity';
-import { Withdrawal } from './withdrawal.entity';
-import { LinkedWallet } from '../modules/blockchain/entities/linked-wallet.entity';
-import { OnchainTransaction } from '../modules/blockchain/entities/onchain-transaction.entity';
+import type { Wallet } from './wallet.entity';
+import type { WalletLedger } from './wallet-ledger.entity';
+import type { Withdrawal } from './withdrawal.entity';
+import type { LinkedWallet } from '../modules/blockchain/entities/linked-wallet.entity';
+import type { OnchainTransaction } from '../modules/blockchain/entities/onchain-transaction.entity';
 
 @Entity('users')
 @Index('uk_users_email', ['email'], { unique: true })

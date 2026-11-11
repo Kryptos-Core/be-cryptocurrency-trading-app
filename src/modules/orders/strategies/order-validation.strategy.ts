@@ -1,7 +1,7 @@
 import {
-  OrderValidationContext,
+  type OrderValidationContext,
   OrderValidationService,
-  OrderValidationServicePort,
+  type OrderValidationServicePort,
 } from '@/modules/orders/domain/services/order-validation.service';
 
 /**

@@ -2,7 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { uuidv7 } from 'uuidv7';
 import { BadRequestException, BusinessException, NotFoundException } from '@/common/exceptions';
 import { CacheService } from '@/common/services';
-import { MarketMakerConfig } from '@/entities/market-maker-config.entity';
 import { MarketsService } from '@/modules/markets/markets.service';
 import { OrdersService } from '@/modules/orders/orders.service';
 import { SystemConfigService } from '@/modules/system-config/system-config.service';
@@ -12,6 +11,7 @@ import {
 } from './domain/ports';
 import type { UpsertMarketMakerConfigDto } from './dto';
 import { MmOrderStrategyService } from './services/mm-order-strategy.service';
+import type { MarketMakerConfigRecord } from './contracts';
 
 const MM_REFRESH_IDEMPOTENCY_TTL_SEC = 300;
 
@@ -81,20 +81,22 @@ export class MarketMakerService {
     }
 
     const existing = await this.configRepository.findByUserPair(userId, pairId);
-    const model = existing ?? new MarketMakerConfig();
 
-    if (!existing) {
-      model.config_id = uuidv7();
-      model.user_id = userId;
-      model.pair_id = pairId;
-    }
-
-    model.spread_bps = dto.spread_bps;
-    model.spread_alert_threshold_bps = dto.spread_alert_threshold_bps ?? 0;
-    model.order_amount = dto.order_amount;
-    model.is_active = dto.is_active ?? true;
-    model.stop_loss_pct = dto.stop_loss_pct ?? null;
-    model.max_position_base = dto.max_position_base ?? null;
+    const model = {
+      ...(existing ?? {
+        config_id: uuidv7(),
+        user_id: userId,
+        pair_id: pairId,
+        created_at: undefined,
+        updated_at: undefined,
+      }),
+      spread_bps: dto.spread_bps,
+      spread_alert_threshold_bps: dto.spread_alert_threshold_bps ?? 0,
+      order_amount: dto.order_amount,
+      is_active: dto.is_active ?? true,
+      stop_loss_pct: dto.stop_loss_pct ?? null,
+      max_position_base: dto.max_position_base ?? null,
+    };
 
     return this.configRepository.save(model);
   }
@@ -114,7 +116,7 @@ export class MarketMakerService {
     refreshCycleKey?: string,
     orderAmountOverride?: string,
   ) {
-    let config;
+    let config: MarketMakerConfigRecord;
     try {
       config = await this.getConfigByPair(userId, pairId);
     } catch (err) {

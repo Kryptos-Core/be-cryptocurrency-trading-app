@@ -22,13 +22,12 @@ import { UsersService } from '@/modules/users/users.service';
 import type { TransactionWalletRecord } from '@/modules/treasury';
 import { TransactionWalletService } from '@/modules/treasury/transaction-wallet.service';
 import { WalletsService } from '@/modules/wallets/wallets.service';
-import type { WalletTransactionDto } from '@/modules/wallets/dto/wallet-transaction.dto';
 import { BlockchainProviderFactory } from '../../../blockchain-provider.factory';
 import {
   ONCHAIN_TRANSACTION_REPOSITORY,
   type OnchainTransactionRepositoryPort,
 } from '../../../domain/ports';
-import { RequestWithdrawalDto, WithdrawalAsset } from '../../../dto';
+import { type RequestWithdrawalDto, WithdrawalAsset } from '../../../dto';
 import { WalletLinkingService } from '../wallet-linking/wallet-linking.service';
 import { USERS_REPOSITORY, type UsersRepositoryPort } from '@/modules/users/domain/ports';
 
@@ -154,7 +153,7 @@ export class OnchainWithdrawalService {
       const todayEnd = new Date();
       todayEnd.setHours(23, 59, 59, 999);
       const dailyLimitUsdStr = await this._systemConfigService.get<string>('fraud.withdrawal_daily_limit_usd');
-      const dailyLimitUsd = dailyLimitUsdStr ? parseFloat(dailyLimitUsdStr) : 50000;
+      const _dailyLimitUsd = dailyLimitUsdStr ? parseFloat(dailyLimitUsdStr) : 50000;
       const pendingRows = await this.onchainTxRepo.findPendingWithdrawals(999);
       const userTodayWithdrawals = pendingRows.filter(
         (w) =>

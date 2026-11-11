@@ -157,6 +157,10 @@ module.exports = {
     doNotFollow: {
       path: 'node_modules',
     },
+    // `tsc` parser understands TypeScript syntax (including `import type`).
+    // The default `acorn` parser silently drops type-only imports, which means
+    // every rule guarding domain purity would never fire for type-only edges.
+    parser: 'tsc',
     tsConfig: {
       fileName: 'tsconfig.json',
     },

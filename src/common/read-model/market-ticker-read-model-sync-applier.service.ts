@@ -5,7 +5,7 @@ import {
   isMarketTickerUpdatedOutboxPayloadV1,
   type MarketTickerUpdatedOutboxPayloadV1,
 } from '@/common/integration-events/market-ticker-updated-outbox-payload';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import type { IntegrationOutbox } from '@/entities/integration-outbox.entity';
 import { ReadMarketTicker } from '@/entities/read-market-ticker.entity';
 
 function parseTickerTimestamp(raw: string): Date | null {

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type DeepPartial } from 'typeorm';
+import { DataSource } from 'typeorm';
+import type { DeepPartial } from 'typeorm';
 import { AppSetting } from '@/entities/app-setting.entity';
 import { CurrencyNetwork } from '@/entities/currency-network.entity';
 import type {
@@ -38,9 +39,7 @@ export class ManagedWalletsDataRepository {
       .getMany();
   }
 
-  async saveOnchainTransaction(
-    row: DeepPartial<BlockchainOnchainTransactionWriteInput>,
-  ): Promise<void> {
+  async saveOnchainTransaction(row: BlockchainOnchainTransactionWriteInput): Promise<void> {
     const repo = this.dataSource.getRepository(OnchainTransaction);
     await repo.save(repo.create(row as DeepPartial<OnchainTransaction>));
   }

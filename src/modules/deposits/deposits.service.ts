@@ -12,7 +12,7 @@ import Decimal from 'decimal.js';
 import { uuidv7 } from 'uuidv7';
 import { WalletReferenceType, WalletTransactionAction } from '@/common/enums';
 import { calcSkip } from '@/common/utils/pagination.util';
-import type { FiatDeposit } from '@/entities/fiat-deposit.entity';
+import type { FiatDepositRecord } from './contracts';
 import {
   CURRENCY_REPOSITORY,
   type CurrencyRepositoryPort,
@@ -207,7 +207,7 @@ export class DepositsService {
   }
 
   private async markDepositPaid(
-    deposit: FiatDeposit,
+    deposit: FiatDepositRecord,
     source: 'webhook' | 'manual_sync',
   ): Promise<void> {
     const { config } = await this.getPayOSInstance();

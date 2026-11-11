@@ -1,4 +1,3 @@
-import type { DeepPartial } from 'typeorm';
 import type {
   BlockchainOnchainTransactionRecord,
   BlockchainOnchainTransactionWriteInput,
@@ -10,7 +9,7 @@ export interface ManagedWalletsDataRepositoryPort {
     address: string,
     limit: number,
   ): Promise<BlockchainOnchainTransactionRecord[]>;
-  saveOnchainTransaction(row: DeepPartial<BlockchainOnchainTransactionWriteInput>): Promise<void>;
+  saveOnchainTransaction(row: BlockchainOnchainTransactionWriteInput): Promise<void>;
   upsertAppSettingKeyValue(k: string, v: string): Promise<void>;
   findAppSettingValueByKey(k: string): Promise<string | null>;
   aggregateDepositFlagsByNetworkCodes(

@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class MakeOnchainTransactionFromAddressNullable1800000001002 implements MigrationInterface {
   name = 'MakeOnchainTransactionFromAddressNullable1800000001002';

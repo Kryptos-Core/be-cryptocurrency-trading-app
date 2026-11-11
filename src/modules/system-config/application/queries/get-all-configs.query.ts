@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { SystemConfig } from '@/entities/system-config.entity';
+import type { SystemConfigRecord } from '@/modules/system-config/contracts';
 import {
   SYSTEM_CONFIG_REPOSITORY,
   type SystemConfigRepositoryPort,
@@ -13,7 +13,7 @@ export class GetAllConfigsQuery {
     private readonly configRepo: SystemConfigRepositoryPort,
   ) {}
 
-  async execute(): Promise<SystemConfig[]> {
+  async execute(): Promise<SystemConfigRecord[]> {
     return this.configRepo.find({ order: { category: 'ASC', name: 'ASC' } });
   }
 }

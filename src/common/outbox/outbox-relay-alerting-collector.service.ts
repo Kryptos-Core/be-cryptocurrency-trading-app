@@ -6,8 +6,8 @@ import { MetricsService } from '@/telemetry/metrics.service';
 import { OutboxAdminService } from './outbox-admin.service';
 import {
   OUTBOX_ALERTS_CHANNEL_DEFAULT,
-  OutboxRelayAlertSeverity,
-  OutboxRelayAlertStateChangedEvent,
+  type OutboxRelayAlertSeverity,
+  type OutboxRelayAlertStateChangedEvent,
 } from './outbox-alerting.constants';
 
 @Injectable()

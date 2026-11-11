@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { BaseRepository } from '@/common/repositories';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { newUuid } from '@/common/utils/uuid.util';
 import { Wallet } from '@/entities/wallet.entity';
+import type { WalletRecord, WalletWithCurrencyRecord } from '@/modules/wallets/contracts';
 import type { WalletRepositoryPort } from '@/modules/wallets/domain/ports';
 
 function toEntityManager(ctx: TransactionContext): EntityManager {
@@ -19,10 +21,7 @@ export class WalletRepositoryImpl extends BaseRepository<Wallet> implements Wall
     super(Wallet, dataSource);
   }
 
-  async findByUser(
-    userId: string,
-    includeZero: boolean = true,
-  ): Promise<Array<Wallet & { currency_symbol: string; currency_name: string }>> {
+  async findByUser(userId: string, includeZero: boolean = true): Promise<WalletWithCurrencyRecord[]> {
     const rows = await this.dataSource.query(
       `SELECT w.wallet_id, w.user_id, w.currency_id, w.available, w.frozen, w.updated_at,
               c.symbol AS currency_symbol, c.name AS currency_name
@@ -45,7 +44,7 @@ export class WalletRepositoryImpl extends BaseRepository<Wallet> implements Wall
     userId: string,
     currencyId: string,
     ctx?: TransactionContext,
-  ): Promise<Wallet | null> {
+  ): Promise<WalletRecord | null> {
     const runner = ctx ? toEntityManager(ctx) : this.dataSource;
     const rows = await runner.query(
       `SELECT wallet_id, user_id, currency_id, available, frozen, updated_at
@@ -61,7 +60,7 @@ export class WalletRepositoryImpl extends BaseRepository<Wallet> implements Wall
     userId: string,
     currencyId: string,
     ctx: TransactionContext,
-  ): Promise<Wallet> {
+  ): Promise<WalletRecord> {
     const manager = toEntityManager(ctx);
     let row = await this.selectForUpdate(manager, userId, currencyId);
 
@@ -90,7 +89,7 @@ export class WalletRepositoryImpl extends BaseRepository<Wallet> implements Wall
     deltaAvailable: string,
     deltaFrozen: string,
     ctx: TransactionContext,
-  ): Promise<Wallet> {
+  ): Promise<WalletRecord> {
     const manager = toEntityManager(ctx);
     const rows = await manager.query(
       `UPDATE wallets
@@ -147,7 +146,7 @@ export class WalletRepositoryImpl extends BaseRepository<Wallet> implements Wall
     return (rows?.[0] as WalletRow | undefined) ?? null;
   }
 
-  private mapRowToWallet(row: WalletRow): Wallet {
+  private mapRowToWallet(row: WalletRow): WalletRecord {
     return {
       wallet_id: String(row.wallet_id ?? ''),
       user_id: String(row.user_id ?? ''),
@@ -155,6 +154,6 @@ export class WalletRepositoryImpl extends BaseRepository<Wallet> implements Wall
       available: String(row.available ?? '0'),
       frozen: String(row.frozen ?? '0'),
       updated_at: row.updated_at as Date,
-    } as Wallet;
+    };
   }
 }

@@ -51,9 +51,12 @@ import type {
 import { TransactionWalletService } from './transaction-wallet.service';
 import { jsonRpcProviderForTreasuryEvmChain } from './treasury-evm-json-rpc.helper';
 import {
-  type SupportedTreasuryChain,
   TreasuryMainWalletService,
 } from './treasury-main-wallet.service';
+import type {
+  SupportedTreasuryChain,
+} from './treasury-main-wallet.service';
+
 
 type TreasuryOperationRecordType = 'SWEEP' | 'FUND';
 

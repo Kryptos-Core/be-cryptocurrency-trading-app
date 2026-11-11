@@ -1,6 +1,25 @@
 import type { BlockchainChainDbValue } from '@/common/constants/blockchain-chain-db';
 
+/**
+ * Domain-level replacement for TypeORM's `DeepPartial`.
+ *
+ * All fields become optional, but nested object values keep their full type —
+ * the domain never needs TypeORM's recursive partial semantics.
+ */
+export type DomainPartial<T> = { [K in keyof T]?: T[K] };
+
 export type TransactionWalletPurpose = 'DEPOSIT' | 'WITHDRAWAL' | 'BOTH';
+
+/**
+ * Filter accepted by `TreasuryTransactionWalletRepositoryPort.findManyOrdered`.
+ * Declared structurally so the domain stays free of TypeORM's `FindOptionsWhere`.
+ */
+export interface TransactionWalletFilter {
+  chain?: BlockchainChainDbValue;
+  purpose?: TransactionWalletPurpose;
+  is_active?: boolean;
+  is_default_user_deposit?: boolean;
+}
 
 export interface TransactionWalletRecord {
   wallet_id: string;

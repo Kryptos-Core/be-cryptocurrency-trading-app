@@ -1,15 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import Decimal from 'decimal.js';
 import { RedisService } from '@/common/services';
+import type { CircuitBreakerConfig } from '../../domain/circuit-breaker.config';
 
 const HALT_KEY_PREFIX = 'circuit:halt:';
 const PRICE_WINDOW_KEY_PREFIX = 'circuit:price:';
 
-export interface CircuitBreakerConfig {
-  thresholdPct: string;
-  windowSec: number;
-  haltDurationSec: number;
-}
+export type { CircuitBreakerConfig };
 
 @Injectable()
 export class CircuitBreakerService {

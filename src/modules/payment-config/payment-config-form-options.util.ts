@@ -1,6 +1,6 @@
 import type { ChainNetworkCatalogItemDto } from '@/common/constants/chain-registry';
 import { buildNetworkCatalog } from '@/common/constants/chain-registry';
-import type { PaymentMethodType } from '@/entities/payment-method-config.entity';
+import type { PaymentMethodType } from './contracts';
 import { resolveTreasuryChainsUseMainnetOnly } from '@/modules/treasury/onchain-chain-picker.util';
 
 const TYPE_ORDER: PaymentMethodType[] = ['PAYOS', 'ETH', 'BSC', 'TRON', 'SOL'];

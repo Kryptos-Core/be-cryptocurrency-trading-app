@@ -8,7 +8,7 @@ describe('detectPii', () => {
   });
 
   it('detects EVM private key', () => {
-    const pk = '0x' + 'a'.repeat(64);
+    const pk = `0x${'a'.repeat(64)}`;
     const r = detectPii(`đây là key của tôi ${pk}`);
     expect(r.containsPii).toBe(true);
     expect(r.reasons).toContain('private_key');

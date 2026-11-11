@@ -233,7 +233,7 @@ function ruleAggregateMustExtendBase(file, { sourceFile, source }) {
 }
 
 /** Rule 2: filename in domain/aggregates/ MUST end with .aggregate.ts */
-function ruleAggregateFileNaming(file, sourceFile) {
+function ruleAggregateFileNaming(file, _sourceFile) {
   const violations = [];
   const rel = path.relative(repoRoot, file).replaceAll('\\', '/');
   const dir = path.dirname(file);
@@ -356,7 +356,7 @@ function ruleUseCaseMustHaveExecute(file, { sourceFile, source }) {
  *  Many modules co-locate DI tokens in `injection-tokens.ts` next to ports.
  *  We treat this as warn (not error) so legacy modules don't immediately fail.
  */
-function rulePortMustExportSymbol(file, { sourceFile, source }, ctx) {
+function rulePortMustExportSymbol(file, { sourceFile, source }, _ctx) {
   const violations = [];
   const rel = path.relative(repoRoot, file).replaceAll('\\', '/');
   const fileName = path.basename(file);
@@ -499,13 +499,11 @@ function ruleRepoImplMustImplementPort(file, { sourceFile, source }) {
     }
   }
   let found = false;
-  let matchedPort = '';
   for (const cls of iterateClasses(sourceFile)) {
     const impls = classImplements(cls);
     for (const impl of impls) {
       if (candidatePorts.has(impl)) {
         found = true;
-        matchedPort = impl;
         break;
       }
     }
@@ -622,7 +620,7 @@ const warnings = violations.filter((v) => v.severity === 'warn');
 // ---------------------------------------------------------------------------
 if (flags.json) {
   process.stdout.write(
-    JSON.stringify(
+    `${JSON.stringify(
       {
         summary: {
           errors: errors.length,
@@ -635,7 +633,7 @@ if (flags.json) {
       },
       null,
       2,
-    ) + '\n',
+    )}\n`,
   );
 } else {
   if (violations.length === 0) {

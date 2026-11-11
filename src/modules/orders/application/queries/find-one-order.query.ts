@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ForbiddenException, NotFoundException } from '@/common/exceptions';
-import type { Order } from '@/entities/order.entity';
+import type { OrderRecord } from '@/modules/orders/contracts';
 import { ORDER_REPOSITORY, type OrderRepositoryPort } from '@/modules/orders/domain/ports';
 
 @Injectable()
@@ -10,7 +10,7 @@ export class FindOneOrderQuery {
     private readonly orderRepository: OrderRepositoryPort,
   ) {}
 
-  async execute(orderId: string, userId: string): Promise<Order> {
+  async execute(orderId: string, userId: string): Promise<OrderRecord> {
     const order = await this.orderRepository.findById(orderId);
     if (!order) {
       throw new NotFoundException('Order', orderId);

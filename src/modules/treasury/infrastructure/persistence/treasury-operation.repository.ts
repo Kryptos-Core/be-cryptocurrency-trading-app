@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, In, type QueryDeepPartialEntity } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { uuidv7 } from 'uuidv7';
 import type { BlockchainChainDbValue } from '@/common/constants/blockchain-chain-db';
 import { OnchainTxStatus } from '@/common/enums';
 import { calcSkip } from '@/common/utils/pagination.util';
 import { TreasuryOperation } from '@/entities/treasury-operation.entity';
 import { OnchainTransaction } from '@/modules/blockchain';
-import type { TreasuryMainWalletChain } from '@/modules/treasury';
+import type {
+  DomainPartial,
+  TreasuryMainWalletChain,
+  TreasuryOperationRecord,
+} from '@/modules/treasury';
 import type { TreasuryOperationRepositoryPort } from '../../domain/ports';
 import type { ListTreasuryOperationsDto } from '../../dto';
 
@@ -24,7 +28,7 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
     amount: string;
     asset?: 'NATIVE' | 'USDT_TRC20';
     actorUserId: string;
-  }): Promise<TreasuryOperation> {
+  }): Promise<TreasuryOperationRecord> {
     const repo = this.dataSource.getRepository(TreasuryOperation);
     const operation = repo.create({
       operation_id: uuidv7(),
@@ -41,20 +45,24 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
       failure_reason: null,
       completed_at: null,
     });
-    return repo.save(operation);
+    return this.mapEntityToRecord(await repo.save(operation));
   }
 
-  async findByOperationIdWithWallets(operationId: string): Promise<TreasuryOperation | null> {
-    return this.dataSource.getRepository(TreasuryOperation).findOne({
+  async findByOperationIdWithWallets(
+    operationId: string,
+  ): Promise<TreasuryOperationRecord | null> {
+    const row = await this.dataSource.getRepository(TreasuryOperation).findOne({
       where: { operation_id: operationId },
       relations: ['from_wallet', 'to_wallet'],
     });
+    return row ? this.mapEntityToRecord(row) : null;
   }
 
-  async findByOperationId(operationId: string): Promise<TreasuryOperation | null> {
-    return this.dataSource.getRepository(TreasuryOperation).findOne({
+  async findByOperationId(operationId: string): Promise<TreasuryOperationRecord | null> {
+    const row = await this.dataSource.getRepository(TreasuryOperation).findOne({
       where: { operation_id: operationId },
     });
+    return row ? this.mapEntityToRecord(row) : null;
   }
 
   /** Also update findActiveDuplicateOperation to include TX_BROADCAST in non-terminal states */
@@ -64,7 +72,7 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
     asset: 'NATIVE' | 'USDT_TRC20';
     amount: string;
     actorUserId: string;
-  }): Promise<TreasuryOperation | null> {
+  }): Promise<TreasuryOperationRecord | null> {
     const repo = this.dataSource.getRepository(TreasuryOperation);
     const base = {
       type: params.type,
@@ -74,13 +82,15 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
       status: In(['PENDING', 'PROCESSING', 'TX_BROADCAST'] as const),
     };
     if (params.type === 'FUND') {
-      return repo.findOne({
+      const row = await repo.findOne({
         where: { ...base, to_wallet_id: params.walletId },
       });
+      return row ? this.mapEntityToRecord(row) : null;
     }
-    return repo.findOne({
+    const row = await repo.findOne({
       where: { ...base, from_wallet_id: params.walletId },
     });
+    return row ? this.mapEntityToRecord(row) : null;
   }
 
   /** Count Fund/Sweep rows still in-flight for this transaction wallet (either side). */
@@ -96,7 +106,7 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
 
   async updateByOperationId(
     operationId: string,
-    partial: QueryDeepPartialEntity<TreasuryOperation>,
+    partial: DomainPartial<TreasuryOperationRecord>,
   ): Promise<void> {
     await this.dataSource
       .getRepository(TreasuryOperation)
@@ -104,7 +114,7 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
   }
 
   async listWithFilters(filter: ListTreasuryOperationsDto): Promise<{
-    items: TreasuryOperation[];
+    items: TreasuryOperationRecord[];
     total: number;
     page: number;
     limit: number;
@@ -135,7 +145,7 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
     }
 
     const [items, total] = await qb.getManyAndCount();
-    return { items, total, page, limit };
+    return { items: items.map((item) => this.mapEntityToRecord(item)), total, page, limit };
   }
 
   /**
@@ -143,7 +153,7 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
    * Idempotent: skips onchain_tx insert if the row already exists (e.g. Bull retry after successful finalize).
    */
   async finalizeSuccessWithOnchainTx(params: {
-    operation: TreasuryOperation;
+    operation: TreasuryOperationRecord;
     fromAddress: string;
     toAddress: string;
     txHash: string;
@@ -245,13 +255,58 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
   }
 
   /** Find operations stuck in TX_BROADCAST for longer than olderThanMinutes. */
-  async findStaleTxBroadcastOperations(olderThanMinutes: number): Promise<TreasuryOperation[]> {
+  async findStaleTxBroadcastOperations(
+    olderThanMinutes: number,
+  ): Promise<TreasuryOperationRecord[]> {
     const cutoff = new Date(Date.now() - olderThanMinutes * 60 * 1000);
-    return this.dataSource
+    const rows = await this.dataSource
       .getRepository(TreasuryOperation)
       .createQueryBuilder('op')
       .where('op.status = :status', { status: 'TX_BROADCAST' })
       .andWhere('op.updated_at < :cutoff', { cutoff })
       .getMany();
+    return rows.map((row) => this.mapEntityToRecord(row));
+  }
+
+  private mapEntityToRecord(entity: TreasuryOperation): TreasuryOperationRecord {
+    return {
+      operation_id: entity.operation_id,
+      type: entity.type,
+      chain: entity.chain,
+      from_wallet_id: entity.from_wallet_id ?? null,
+      to_wallet_id: entity.to_wallet_id ?? null,
+      amount: entity.amount,
+      asset: entity.asset,
+      tx_hash: entity.tx_hash ?? null,
+      onchain_tx_id: entity.onchain_tx_id ?? null,
+      status: entity.status,
+      broadcast_idempotency_key: entity.broadcast_idempotency_key ?? null,
+      actor_user_id: entity.actor_user_id,
+      failure_reason: entity.failure_reason ?? null,
+      created_at: entity.created_at,
+      updated_at: entity.updated_at,
+      completed_at: entity.completed_at ?? null,
+      from_wallet: entity.from_wallet
+        ? this.mapRelation(entity.from_wallet)
+        : (entity.from_wallet ?? null),
+      to_wallet: entity.to_wallet ? this.mapRelation(entity.to_wallet) : (entity.to_wallet ?? null),
+    };
+  }
+
+  private mapRelation(wallet: TreasuryOperation['from_wallet']): TreasuryOperationRecord['from_wallet'] {
+    if (!wallet) return null;
+    return {
+      wallet_id: wallet.wallet_id,
+      chain: wallet.chain,
+      address: wallet.address,
+      purpose: wallet.purpose,
+      encrypted_private_key: wallet.encrypted_private_key,
+      label: wallet.label ?? null,
+      is_active: wallet.is_active,
+      is_default_user_deposit: wallet.is_default_user_deposit,
+      default_set_at: wallet.default_set_at ?? null,
+      created_at: wallet.created_at,
+      updated_at: wallet.updated_at,
+    };
   }
 }

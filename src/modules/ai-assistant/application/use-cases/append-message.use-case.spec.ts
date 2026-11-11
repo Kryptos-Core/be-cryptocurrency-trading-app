@@ -1,5 +1,5 @@
 import { AppendMessageUseCase } from './append-message.use-case';
-import { CONVERSATION_REPOSITORY, type AiConversationRepository } from '../../domain/ports';
+import type { AiConversationRepository } from '../../domain/ports';
 import type { AiConversation, AiMessage } from '../../domain/entities/conversation';
 
 const conv: AiConversation = {

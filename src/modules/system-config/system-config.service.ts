@@ -6,12 +6,9 @@ import {
   getEvmDefinitionByTreasuryChain,
 } from '@/common/constants/evm-chain-definitions';
 import { RedisService } from '@/common/services';
-import {
-  type ConfigCategory,
-  type ConfigDataType,
-  SystemConfig,
-} from '@/entities/system-config.entity';
 import { SYSTEM_CONFIG_REPOSITORY, type SystemConfigRepositoryPort } from './domain/ports';
+import type { ConfigCategory, ConfigDataType } from './domain/config.enums';
+import type { SystemConfigRecord } from './contracts';
 import {
   RUNTIME_SETTING_KEY_SET,
   RUNTIME_SETTING_SEEDS,
@@ -34,7 +31,7 @@ export class SystemConfigService implements OnModuleInit {
 
   async onModuleInit() {
     this.logger.log('Initializing system configs (runtime keys + Redis sync)...');
-    const runner = this.configRepo.createQueryRunner();
+    const runner = this.configRepo.createSchemaInspector();
     await runner.connect();
     try {
       if (!(await runner.hasTable('system_configs'))) {
@@ -392,7 +389,7 @@ export class SystemConfigService implements OnModuleInit {
     }
   }
 
-  async getAllConfigs(): Promise<SystemConfig[]> {
+  async getAllConfigs(): Promise<SystemConfigRecord[]> {
     return this.configRepo.find({ order: { category: 'ASC', name: 'ASC' } });
   }
 
@@ -461,7 +458,7 @@ export class SystemConfigService implements OnModuleInit {
     }
   }
 
-  async updateConfig(key: string, newValue: string, userId?: string): Promise<SystemConfig> {
+  async updateConfig(key: string, newValue: string, userId?: string): Promise<SystemConfigRecord> {
     this.assertRuntimeKey(key);
     if (key === 'BLOCKCHAIN_ALLOW_TEST_SIGNATURE') {
       this.assertCanEditTestSignatureInProduction();
@@ -529,13 +526,13 @@ export class SystemConfigService implements OnModuleInit {
     return { updated: updatedKeys };
   }
 
-  async seedInitialConfig(items: Partial<SystemConfig>[]) {
+  async seedInitialConfig(items: Partial<SystemConfigRecord>[]) {
     this.logger.log('Seeding initial system configurations...');
     for (const item of items) {
       if (!item.key) continue;
       const exists = await this.configRepo.findOne({ where: { key: item.key } });
       if (!exists) {
-        await this.configRepo.save(item as SystemConfig);
+        await this.configRepo.save(item as SystemConfigRecord);
       }
     }
     await this.syncDbToRedis();

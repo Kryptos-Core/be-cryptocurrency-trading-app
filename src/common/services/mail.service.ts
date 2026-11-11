@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
-import { DEFAULT_LOCALE, I18nService, Locale } from '../i18n';
+import { DEFAULT_LOCALE, I18nService, type Locale } from '../i18n';
 
 @Injectable()
 export class MailService {
@@ -104,7 +104,7 @@ export class MailService {
   async sendEmailChangeNotification(
     oldEmail: string,
     newEmail: string,
-    userId: string,
+    _userId: string,
   ): Promise<void> {
     const locale: Locale = this.i18n.currentLocale() ?? DEFAULT_LOCALE;
     const subject =

@@ -1,9 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { BaseRepository } from '@/common/repositories';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { newUuid } from '@/common/utils/uuid.util';
 import { WalletLedger } from '@/entities/wallet-ledger.entity';
+import type {
+  WalletLedgerDirection,
+  WalletLedgerRecord,
+  WalletLedgerRefType,
+} from '@/modules/wallets/contracts';
 import type { LedgerEntryInput, WalletLedgerRepositoryPort } from '@/modules/wallets/domain/ports';
 
 function toEntityManager(ctx: TransactionContext): EntityManager {
@@ -22,7 +28,7 @@ export class WalletLedgerRepositoryImpl
     super(WalletLedger, dataSource);
   }
 
-  async createEntry(entry: LedgerEntryInput, ctx?: TransactionContext): Promise<WalletLedger> {
+  async createEntry(entry: LedgerEntryInput, ctx?: TransactionContext): Promise<WalletLedgerRecord> {
     const runner: QueryRunnerLike = ctx ? toEntityManager(ctx) : this.dataSource;
 
     const walletRows = await runner.query(
@@ -62,7 +68,7 @@ export class WalletLedgerRepositoryImpl
       throw new Error('Failed to create wallet ledger entry');
     }
 
-    return created as unknown as WalletLedger;
+    return this.mapRowToLedger(created);
   }
 
   async findRecentByUserAndCurrency(
@@ -70,7 +76,13 @@ export class WalletLedgerRepositoryImpl
     currencyId: string,
     limit: number = 100,
   ): Promise<
-    Array<{ ref_type: string; ref_id: number; direction: string; amount: string; created_at: Date }>
+    Array<{
+      ref_type: WalletLedgerRefType;
+      ref_id: number;
+      direction: WalletLedgerDirection;
+      amount: string;
+      created_at: Date;
+    }>
   > {
     const rows = await this.dataSource.query(
       `SELECT ref_type, ref_id, direction, amount, created_at
@@ -81,9 +93,9 @@ export class WalletLedgerRepositoryImpl
       [userId, currencyId, limit],
     );
     return (rows || []).map((r: WalletLedgerRow) => ({
-      ref_type: String(r.ref_type ?? ''),
+      ref_type: String(r.ref_type ?? '') as WalletLedgerRefType,
       ref_id: Number(r.ref_id ?? 0),
-      direction: String(r.direction ?? ''),
+      direction: String(r.direction ?? '') as WalletLedgerDirection,
       amount: String(r.amount ?? '0'),
       created_at:
         r.created_at instanceof Date ? r.created_at : new Date(String(r.created_at ?? '')),
@@ -93,9 +105,24 @@ export class WalletLedgerRepositoryImpl
   async createDoubleEntry(
     base: Omit<LedgerEntryInput, 'direction'>,
     ctx?: TransactionContext,
-  ): Promise<[WalletLedger, WalletLedger]> {
+  ): Promise<[WalletLedgerRecord, WalletLedgerRecord]> {
     const credit = await this.createEntry({ ...base, direction: 'CREDIT' }, ctx);
     const debit = await this.createEntry({ ...base, direction: 'DEBIT' }, ctx);
     return [credit, debit];
+  }
+
+  private mapRowToLedger(row: WalletLedgerRow): WalletLedgerRecord {
+    return {
+      ledger_id: String(row.ledger_id ?? ''),
+      user_id: String(row.user_id ?? ''),
+      currency_id: String(row.currency_id ?? ''),
+      wallet_id: String(row.wallet_id ?? ''),
+      ref_type: String(row.ref_type ?? '') as WalletLedgerRefType,
+      ref_id: String(row.ref_id ?? ''),
+      direction: String(row.direction ?? '') as WalletLedgerDirection,
+      amount: String(row.amount ?? '0'),
+      balance_after: String(row.balance_after ?? '0'),
+      created_at: row.created_at as Date,
+    };
   }
 }

@@ -19,7 +19,7 @@ describe('AuthService — sandbox-only endpoints', () => {
     } as unknown as ConfigService;
   };
 
-  const buildService = async (mode: string | null) => {
+  const _buildService = async (mode: string | null) => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,

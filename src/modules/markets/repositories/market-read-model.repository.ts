@@ -1,10 +1,12 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { DataSource, Repository } from 'typeorm';
+import { DataSource, type Repository } from 'typeorm';
 import { MARKET_TS_DB } from '@/config';
 import { ReadMarketOhlcv } from '@/entities/read-market-ohlcv.entity';
+import { ReadMarketPair } from '@/entities/read-market-pair.entity';
 import { ReadMarketTicker } from '@/entities/read-market-ticker.entity';
 import { ReadMarketTrade } from '@/entities/read-market-trade.entity';
+import type { MarketPairRecord } from '@/modules/markets/contracts';
 import type { MarketRecentTradeResponse } from '@/modules/markets/markets.service';
 import type { MarketTickerDto } from '../dto';
 
@@ -15,6 +17,7 @@ export class MarketReadModelRepository {
 
   constructor(
     private readonly configService: ConfigService,
+    private readonly dataSource: DataSource,
     @Optional() @Inject(MARKET_TS_DB) private readonly marketTsDb: DataSource | null,
   ) {
     this.marketReadSource = (this.configService.get<string>('MARKET_READ_SOURCE') ?? 'postgres')
@@ -166,6 +169,46 @@ export class MarketReadModelRepository {
     const pairId = await this.resolvePairIdBySymbol(symbol);
     if (!pairId) return [];
     return this.getOhlcv(pairId, intervalSec, limit);
+  }
+
+  /**
+   * Paginated market-pair lookup served from the `read_market_pairs` projection.
+   */
+  async findPairsPaginated(params: {
+    page: number;
+    limit: number;
+    includeInactive?: boolean;
+    sortOrder?: 'asc' | 'desc';
+  }): Promise<{ pairs: MarketPairRecord[]; total: number }> {
+    const repository = this.dataSource.getRepository(ReadMarketPair);
+    const qb = repository.createQueryBuilder('m');
+
+    if (!params.includeInactive) {
+      qb.andWhere('m.is_active = :active', { active: true });
+    }
+    qb.orderBy('m.symbol', params.sortOrder === 'desc' ? 'DESC' : 'ASC');
+
+    const total = await qb.getCount();
+    qb.skip((params.page - 1) * params.limit).take(params.limit);
+    const rows = await qb.getMany();
+
+    const pairs: MarketPairRecord[] = rows.map((row) => ({
+      pair_id: row.pair_id,
+      symbol: row.symbol,
+      base_currency_id: row.base_currency_id,
+      quote_currency_id: row.quote_currency_id,
+      status: row.is_active ? 'ACTIVE' : 'INACTIVE',
+      amount_scale: 6,
+      price_scale: 2,
+      min_order_amount: '0.0001',
+      maker_fee_rate: '0.001',
+      taker_fee_rate: '0.001',
+      is_active: row.is_active,
+      created_at: row.updated_at,
+      updated_at: row.updated_at,
+    }));
+
+    return { pairs, total };
   }
 
   private getRepository<TEntity extends object>(entity: { new (): TEntity }): Repository<TEntity> {

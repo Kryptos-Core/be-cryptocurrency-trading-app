@@ -3,7 +3,6 @@ import type { VilaoLlmClient, ChatResponse } from '../../infrastructure/llm/vila
 import type { ClassifyIntentUseCase } from './classify-intent.use-case';
 import type { BuildContextUseCase } from './build-context.use-case';
 import type { AiQuotaService } from '../ai-quota.service';
-import { CONVERSATION_REPOSITORY } from '../../domain/ports';
 import type { AiConversationRepository } from '../../domain/ports';
 import type { AiConversation, AiMessage } from '../../domain/entities/conversation';
 

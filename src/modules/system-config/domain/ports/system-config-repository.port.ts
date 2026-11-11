@@ -1,9 +1,12 @@
-import type { QueryRunner } from 'typeorm';
-import type { SystemConfig } from '@/entities/system-config.entity';
+import type {
+  SchemaInspector,
+  SystemConfigInput,
+  SystemConfigRecord,
+} from '../../contracts';
 
 export interface SystemConfigRepositoryPort {
-  findOne(options: { where: { key: string } }): Promise<SystemConfig | null>;
-  find(options?: { order?: Record<string, 'ASC' | 'DESC'> }): Promise<SystemConfig[]>;
-  save(config: Partial<SystemConfig>): Promise<SystemConfig>;
-  createQueryRunner(): QueryRunner;
+  findOne(options: { where: { key: string } }): Promise<SystemConfigRecord | null>;
+  find(options?: { order?: Record<string, 'ASC' | 'DESC'> }): Promise<SystemConfigRecord[]>;
+  save(config: SystemConfigInput): Promise<SystemConfigRecord>;
+  createSchemaInspector(): SchemaInspector;
 }

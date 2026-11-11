@@ -1,9 +1,8 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Kafka, Consumer, EachMessagePayload, Admin } from 'kafkajs';
+import { Kafka, type Consumer, type EachMessagePayload, type Admin } from 'kafkajs';
 import { MetricsService } from '@/telemetry/metrics.service';
 import {
-  CircuitBreaker,
   CircuitBreakerRegistry,
   CircuitBreakerState,
 } from '@/common/outbox/circuit-breaker';
@@ -57,7 +56,7 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
   private kafka: Kafka | null = null;
   private consumers: Map<string, Consumer> = new Map();
   private circuitBreakerRegistry: CircuitBreakerRegistry;
-  private isRunning = false;
+  private running = false;
 
   constructor(
     private readonly configService: ConfigService,
@@ -71,6 +70,11 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
    */
   isEnabled(): boolean {
     return this.configService.get<string>('KAFKA_CONSUMERS_ENABLED') === 'true';
+  }
+
+  /** True once consumers have started and before they are stopped. */
+  isRunning(): boolean {
+    return this.running;
   }
 
   async onModuleInit(): Promise<void> {
@@ -104,7 +108,7 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
 
     // Initialize circuit breakers
     for (const consumerName of Object.values(PROJECTION_CONSUMERS)) {
-      const cb = this.circuitBreakerRegistry.getOrCreate(consumerName);
+      this.circuitBreakerRegistry.getOrCreate(consumerName);
       this.metricsService.setProjectionConsumerState(consumerName, CircuitBreakerState.CLOSED);
     }
   }
@@ -158,7 +162,7 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
       }
     }
 
-    this.isRunning = true;
+    this.running = true;
   }
 
   private getTopicsToConsume(): KafkaTopicConsumer[] {
@@ -215,7 +219,7 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
   }
 
   private async handleMessage(
-    consumerGroup: string,
+    _consumerGroup: string,
     payload: EachMessagePayload,
   ): Promise<void> {
     const { topic, partition, message } = payload;
@@ -225,12 +229,9 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
       return;
     }
 
-    const eventId = message.headers?.['event_id']
-      ? String(message.headers['event_id'])
+    const eventId = message.headers?.event_id
+      ? String(message.headers.event_id)
       : `unknown-${Date.now()}`;
-    const eventType = message.headers?.['event_type']
-      ? String(message.headers['event_type'])
-      : 'unknown';
 
     this.logger.debug(
       `Kafka message: topic=${topic} partition=${partition} offset=${message.offset} eventId=${eventId}`,
@@ -299,7 +300,7 @@ export class KafkaConsumerRunnerService implements OnModuleInit, OnModuleDestroy
   }
 
   private async stopConsumers(): Promise<void> {
-    this.isRunning = false;
+    this.running = false;
 
     for (const [groupId, consumer] of this.consumers.entries()) {
       try {

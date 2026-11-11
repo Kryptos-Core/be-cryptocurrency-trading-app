@@ -5,7 +5,6 @@ import {
   Get,
   HttpCode,
   Param,
-  Patch,
   Post,
   Query,
   UseGuards,
@@ -16,10 +15,8 @@ import {
   ApiSuccessResponse,
   ApiUnauthorizedResponse,
   CurrentUser,
-  RequirePermissions,
 } from '@/common/decorators';
-import { Permission } from '@/common/enums';
-import { JwtAuthGuard, PermissionGuard } from '@/common/guards';
+import { JwtAuthGuard, } from '@/common/guards';
 import { CreateConversationUseCase } from './application/use-cases/create-conversation.use-case';
 import { AppendMessageUseCase } from './application/use-cases/append-message.use-case';
 import { GetConversationsQuery } from './application/queries/get-conversations.query';

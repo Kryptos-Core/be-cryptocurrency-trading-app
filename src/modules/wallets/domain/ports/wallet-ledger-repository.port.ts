@@ -1,12 +1,16 @@
 import type { TransactionContext } from '@/common/types/transaction-context';
-import type { WalletLedger } from '@/entities/wallet-ledger.entity';
+import type {
+  WalletLedgerDirection,
+  WalletLedgerRecord,
+  WalletLedgerRefType,
+} from '@/modules/wallets/contracts';
 
 export interface LedgerEntryInput {
   userId: string;
   currencyId: string;
   refType: string;
   refId: number | string;
-  direction: 'CREDIT' | 'DEBIT';
+  direction: WalletLedgerDirection;
   amount: string;
   balanceAfter: string;
 }
@@ -16,19 +20,25 @@ export interface LedgerEntryInput {
  * Domain-level abstraction for wallet ledger persistence.
  */
 export interface WalletLedgerRepositoryPort {
-  createEntry(entry: LedgerEntryInput, ctx?: TransactionContext): Promise<WalletLedger>;
+  createEntry(entry: LedgerEntryInput, ctx?: TransactionContext): Promise<WalletLedgerRecord>;
 
   createDoubleEntry(
     base: Omit<LedgerEntryInput, 'direction'>,
     ctx?: TransactionContext,
-  ): Promise<[WalletLedger, WalletLedger]>;
+  ): Promise<[WalletLedgerRecord, WalletLedgerRecord]>;
 
   findRecentByUserAndCurrency(
     userId: string,
     currencyId: string,
     limit: number,
   ): Promise<
-    Array<{ ref_type: string; ref_id: number; direction: string; amount: string; created_at: Date }>
+    Array<{
+      ref_type: WalletLedgerRefType;
+      ref_id: number;
+      direction: WalletLedgerDirection;
+      amount: string;
+      created_at: Date;
+    }>
   >;
 }
 

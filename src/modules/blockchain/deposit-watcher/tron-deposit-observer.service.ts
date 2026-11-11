@@ -1,11 +1,11 @@
-import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { BlockchainNetwork } from '@/common/enums';
 import { ManagedWalletsService } from '@/modules/managed-wallets/managed-wallets.service';
 import type { TronTreasuryNetwork } from '@/modules/treasury/treasury-tron-usdt-contracts';
 import { TRON_USDT_CONTRACT } from '@/modules/treasury/treasury-tron-usdt-contracts';
 import { tronContractAddressesEqual } from '../utils/tron-contract-address.util';
-import { DepositIngestionService } from './deposit-ingestion.service';
+import type { DepositIngestionService } from './deposit-ingestion.service';
 import { DepositWatcherCursorRepository } from './deposit-watcher-cursor.repository';
 import { DEPOSIT_INGESTION_SERVICE } from './deposit-ingestion.token';
 
@@ -132,7 +132,7 @@ export class TronDepositObserverService {
             : 'TRON_NILE';
       const usdtContract = TRON_USDT_CONTRACT[tronNet];
 
-      const maxPages = 5;
+      const _maxPages = 5;
       const pageLimit = 40;
       let hasMore = true;
       let currentFingerprint: string | undefined;

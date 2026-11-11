@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateTreasuryE2EConfigTable1800000001000 implements MigrationInterface {
   name = 'CreateTreasuryE2EConfigTable1800000001000';

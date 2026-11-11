@@ -1,11 +1,11 @@
 import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@/common/services';
-import type { Currency } from '@/entities/currency.entity';
+import type { CurrencyRecord, CurrencyUpdateInput } from '../../contracts';
 import { CURRENCY_REPOSITORY, type CurrencyRepositoryPort } from '../../domain/ports';
 import type { UpdateCurrencyDto } from '../../dto';
 
 export interface UpdateCurrencyResult {
-  currency: Currency;
+  currency: CurrencyRecord;
 }
 
 @Injectable()
@@ -34,7 +34,7 @@ export class UpdateCurrencyUseCase {
       }
     }
 
-    const updateData: Partial<Currency> = {};
+    const updateData: CurrencyUpdateInput = {};
     if (dto.name !== undefined) updateData.name = dto.name;
     if (dto.symbol !== undefined) updateData.symbol = dto.symbol;
     if (dto.precisionScale !== undefined) updateData.precision_scale = dto.precisionScale;

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Order } from '@/entities/order.entity';
+import type { OrderRecord } from '@/modules/orders/contracts';
 import { ORDER_REPOSITORY, type OrderRepositoryPort } from '@/modules/orders/domain/ports';
 
 @Injectable()
@@ -9,7 +9,7 @@ export class ListOpenOrdersForPairQuery {
     private readonly orderRepository: OrderRepositoryPort,
   ) {}
 
-  execute(userId: string, pairId: string): Promise<Order[]> {
+  execute(userId: string, pairId: string): Promise<OrderRecord[]> {
     return this.orderRepository.findOpenByUserPair(userId, pairId);
   }
 }

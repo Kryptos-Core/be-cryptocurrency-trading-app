@@ -1,5 +1,5 @@
 import type { TransactionContext } from '@/common/types/transaction-context';
-import type { Order } from '@/entities/order.entity';
+import type { OrderRecord, OrderWithPairRecord } from '@/modules/orders/contracts';
 
 export interface OrderBookLevel {
   price: string;
@@ -24,8 +24,8 @@ export interface CancelOrderProcedureResult {
  * Application and domain layers depend on this interface, not the concrete implementation.
  */
 export interface OrderRepositoryPort {
-  findById(id: string): Promise<Order | null>;
-  findByUserIdempotency(userId: string, idempotencyKey: string): Promise<Order | null>;
+  findById(id: string): Promise<OrderRecord | null>;
+  findByUserIdempotency(userId: string, idempotencyKey: string): Promise<OrderRecord | null>;
   findBestLimitSellPrice(pairId: string): Promise<string | null>;
 
   getOrderBook(pairId: string, side: 'BUY' | 'SELL', limit?: number): Promise<OrderBookLevel[]>;
@@ -47,7 +47,12 @@ export interface OrderRepositoryPort {
 
   cancelOrderViaProcedure(orderId: string, userId: string): Promise<CancelOrderProcedureResult>;
 
-  findByUser(userId: string, status: string | null, skip: number, limit: number): Promise<Order[]>;
+  findByUser(
+    userId: string,
+    status: string | null,
+    skip: number,
+    limit: number,
+  ): Promise<OrderRecord[]>;
 
   countByUser(userId: string, status: string | null): Promise<number>;
 
@@ -57,16 +62,16 @@ export interface OrderRepositoryPort {
     status?: string;
     skip: number;
     limit: number;
-  }): Promise<{ items: Order[]; total: number }>;
+  }): Promise<{ items: OrderWithPairRecord[]; total: number }>;
 
   findByUserForAdmin(
     userId: string,
     skip: number,
     limit: number,
     status?: string,
-  ): Promise<{ items: Order[]; total: number }>;
+  ): Promise<{ items: OrderWithPairRecord[]; total: number }>;
 
-  findOpenByUserPair(userId: string, pairId: string): Promise<Order[]>;
+  findOpenByUserPair(userId: string, pairId: string): Promise<OrderRecord[]>;
 
   /** Transactional helper (from BaseRepository) */
   transaction<T>(work: (ctx: TransactionContext) => Promise<T>): Promise<T>;

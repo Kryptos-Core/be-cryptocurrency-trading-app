@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { MarketPairRecord } from '@/modules/markets';
-import { UpdateMarketPairDto } from '../../dto';
+import type { UpdateMarketPairDto } from '../../dto';
 import { MarketsService } from '../../markets.service';
 
 /**

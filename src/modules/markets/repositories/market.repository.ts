@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { DataSource } from 'typeorm';
-import { BaseRepository } from '@/common/repositories';
 import { getEntityManagerFromTransactionContext } from '@/common/typeorm/entity-manager-from-context';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { calcSkip } from '@/common/utils/pagination.util';
 import { newUuid } from '@/common/utils/uuid.util';
-import { MarketPair } from '@/entities/market-pair.entity';
-import { Trade } from '@/entities/trade.entity';
+import type {
+  MarketPairInput,
+  MarketPairRecord,
+  TradeRecord,
+} from '@/modules/markets/contracts';
 import type {
   MarketRepositoryFilterOptions,
   MarketRepositoryOrderBookLevel,
@@ -53,15 +55,17 @@ type TradeRow = {
 };
 
 @Injectable()
-export class MarketRepository extends BaseRepository<MarketPair> {
+export class MarketRepository {
+  private readonly dataSource: DataSource;
+
   constructor(dataSource: DataSource) {
-    super(MarketPair, dataSource);
+    this.dataSource = dataSource;
   }
 
   async findOne(options: {
     where: { pair_id?: string; symbol?: string };
     relations?: string[];
-  }): Promise<MarketPair | null> {
+  }): Promise<MarketPairRecord | null> {
     if (options?.where?.pair_id !== undefined) {
       return this.findById(options.where.pair_id);
     }
@@ -71,41 +75,41 @@ export class MarketRepository extends BaseRepository<MarketPair> {
     return null;
   }
 
-  async findById(id: number | string): Promise<MarketPair | null> {
+  async findById(id: number | string): Promise<MarketPairRecord | null> {
     return this.findByIdUsingExecutor(this.dataSource, id);
   }
 
   private async findByIdUsingExecutor(
     executor: SqlExecutor,
     id: number | string,
-  ): Promise<MarketPair | null> {
+  ): Promise<MarketPairRecord | null> {
     const rows = await executor.query(this.baseSelectSql('WHERE mp.pair_id = $1'), [id]);
-    return rows?.[0] ? this.mapRowToEntity(rows[0] as MarketPairRow) : null;
+    return rows?.[0] ? this.mapRowToRecord(rows[0] as MarketPairRow) : null;
   }
 
-  async findBySymbol(symbol: string): Promise<MarketPair | null> {
+  async findBySymbol(symbol: string): Promise<MarketPairRecord | null> {
     const rows = await this.dataSource.query(this.baseSelectSql('WHERE UPPER(mp.symbol) = $1'), [
       symbol.toUpperCase(),
     ]);
-    return rows?.[0] ? this.mapRowToEntity(rows[0] as MarketPairRow) : null;
+    return rows?.[0] ? this.mapRowToRecord(rows[0] as MarketPairRow) : null;
   }
 
   async findByCurrencies(
     baseCurrencyId: number,
     quoteCurrencyId: number,
-  ): Promise<MarketPair | null> {
+  ): Promise<MarketPairRecord | null> {
     const rows = await this.dataSource.query(
       this.baseSelectSql('WHERE mp.base_currency_id = $1 AND mp.quote_currency_id = $2'),
       [String(baseCurrencyId), String(quoteCurrencyId)],
     );
-    return rows?.[0] ? this.mapRowToEntity(rows[0] as MarketPairRow) : null;
+    return rows?.[0] ? this.mapRowToRecord(rows[0] as MarketPairRow) : null;
   }
 
   async findAll(
     page: number = 1,
     limit: number = 10,
     includeInactive: boolean = false,
-  ): Promise<{ data: MarketPair[]; total: number; page: number; limit: number }> {
+  ): Promise<{ data: MarketPairRecord[]; total: number; page: number; limit: number }> {
     return this.findWithPagination(page, limit, { includeInactive });
   }
 
@@ -113,7 +117,7 @@ export class MarketRepository extends BaseRepository<MarketPair> {
     page: number = 1,
     limit: number = 10,
     options?: Record<string, unknown>,
-  ): Promise<{ data: MarketPair[]; total: number; page: number; limit: number }> {
+  ): Promise<{ data: MarketPairRecord[]; total: number; page: number; limit: number }> {
     const skip = calcSkip(page, limit);
     const filters = (options ?? {}) as MarketPaginationOptions;
     const includeInactive = filters.includeInactive ?? false;
@@ -177,18 +181,18 @@ export class MarketRepository extends BaseRepository<MarketPair> {
     );
 
     return {
-      data: (rows ?? []).map((row: MarketPairRow) => this.mapRowToEntity(row)),
+      data: (rows ?? []).map((row: MarketPairRow) => this.mapRowToRecord(row)),
       total: Number(countRows?.[0]?.total ?? 0),
       page,
       limit,
     };
   }
 
-  async findActive(): Promise<MarketPair[]> {
+  async findActive(): Promise<MarketPairRecord[]> {
     const rows = await this.dataSource.query(
       `${this.baseSelectSql('WHERE mp.is_active = TRUE')} ORDER BY mp.symbol ASC`,
     );
-    return (rows ?? []).map((row: MarketPairRow) => this.mapRowToEntity(row));
+    return (rows ?? []).map((row: MarketPairRow) => this.mapRowToRecord(row));
   }
 
   async pairExists(
@@ -327,7 +331,7 @@ export class MarketRepository extends BaseRepository<MarketPair> {
     };
   }
 
-  async getRecentTrades(pairId: string, limit: number = 50): Promise<Trade[]> {
+  async getRecentTrades(pairId: string, limit: number = 50): Promise<TradeRecord[]> {
     const rows = await this.dataSource.query(
       `SELECT
           t.trade_id,
@@ -351,7 +355,7 @@ export class MarketRepository extends BaseRepository<MarketPair> {
     return (rows ?? []).map((row: TradeRow) => this.mapTradeRow(row));
   }
 
-  async create(entity: Partial<MarketPair>): Promise<MarketPair> {
+  async create(entity: MarketPairInput): Promise<MarketPairRecord> {
     const pairId = entity.pair_id ?? newUuid();
     await this.insertPair(this.dataSource, pairId, entity);
     const createdPair = await this.findById(pairId);
@@ -363,8 +367,8 @@ export class MarketRepository extends BaseRepository<MarketPair> {
 
   async createWithinTransaction(
     ctx: TransactionContext,
-    entity: Partial<MarketPair>,
-  ): Promise<MarketPair> {
+    entity: MarketPairInput,
+  ): Promise<MarketPairRecord> {
     const em = getEntityManagerFromTransactionContext(ctx) as unknown as EntityManager;
     const pairId = entity.pair_id ?? newUuid();
     await this.insertPair(em, pairId, entity);
@@ -375,7 +379,7 @@ export class MarketRepository extends BaseRepository<MarketPair> {
     return createdPair;
   }
 
-  async update(id: number | string, entity: Partial<MarketPair>): Promise<MarketPair> {
+  async update(id: number | string, entity: MarketPairInput): Promise<MarketPairRecord> {
     await this.updatePair(this.dataSource, id, entity);
     const updatedPair = await this.findById(id);
     if (!updatedPair) {
@@ -387,8 +391,8 @@ export class MarketRepository extends BaseRepository<MarketPair> {
   async updateWithinTransaction(
     ctx: TransactionContext,
     id: number | string,
-    entity: Partial<MarketPair>,
-  ): Promise<MarketPair> {
+    entity: MarketPairInput,
+  ): Promise<MarketPairRecord> {
     const em = getEntityManagerFromTransactionContext(ctx) as unknown as EntityManager;
     await this.updatePair(em, id, entity);
     const updatedPair = await this.findByIdUsingExecutor(em, id);
@@ -405,7 +409,7 @@ export class MarketRepository extends BaseRepository<MarketPair> {
   private async insertPair(
     executor: SqlExecutor,
     pairId: string,
-    entity: Partial<MarketPair>,
+    entity: MarketPairInput,
   ): Promise<void> {
     await executor.query(
       `INSERT INTO market_pairs (
@@ -440,7 +444,7 @@ export class MarketRepository extends BaseRepository<MarketPair> {
   private async updatePair(
     executor: SqlExecutor,
     id: number | string,
-    entity: Partial<MarketPair>,
+    entity: MarketPairInput,
   ): Promise<void> {
     const updates: string[] = [];
     const params: Array<string | number | boolean | null> = [id];
@@ -529,49 +533,51 @@ export class MarketRepository extends BaseRepository<MarketPair> {
     }
   }
 
-  private mapRowToEntity(row: MarketPairRow): MarketPair {
-    const pair = new MarketPair();
-    pair.pair_id = String(row.pair_id ?? '');
-    pair.base_currency_id = String(row.base_currency_id ?? '');
-    pair.quote_currency_id = String(row.quote_currency_id ?? '');
-    pair.symbol = String(row.symbol ?? '');
-    pair.price_scale = Number(row.price_scale ?? 2);
-    pair.amount_scale = Number(row.amount_scale ?? 6);
-    pair.min_order_amount = String(row.min_order_amount ?? '0.0001');
-    pair.maker_fee_rate = String(row.maker_fee_rate ?? '0.001');
-    pair.taker_fee_rate = String(row.taker_fee_rate ?? '0.001');
-    pair.is_active = row.is_active === true || row.is_active === 1;
-    pair.created_at = row.created_at;
+  private mapRowToRecord(row: MarketPairRow): MarketPairRecord {
+    const isActive = row.is_active === true || row.is_active === 1;
+    const record: MarketPairRecord = {
+      pair_id: String(row.pair_id ?? ''),
+      base_currency_id: String(row.base_currency_id ?? ''),
+      quote_currency_id: String(row.quote_currency_id ?? ''),
+      symbol: String(row.symbol ?? ''),
+      price_scale: Number(row.price_scale ?? 2),
+      amount_scale: Number(row.amount_scale ?? 6),
+      min_order_amount: String(row.min_order_amount ?? '0.0001'),
+      maker_fee_rate: String(row.maker_fee_rate ?? '0.001'),
+      taker_fee_rate: String(row.taker_fee_rate ?? '0.001'),
+      is_active: isActive,
+      status: isActive ? 'ACTIVE' : 'INACTIVE',
+      created_at: row.created_at,
+      updated_at: row.updated_at ?? row.created_at,
+    };
     if (row.base_currency_symbol || row.quote_currency_symbol) {
-      pair.base_currency = {
+      record.base_currency = {
         currency_id: String(row.base_currency_id ?? ''),
         symbol: String(row.base_currency_symbol ?? ''),
         name: String(row.base_currency_name ?? ''),
-      } as MarketPair['base_currency'];
-      pair.quote_currency = {
+      };
+      record.quote_currency = {
         currency_id: String(row.quote_currency_id ?? ''),
         symbol: String(row.quote_currency_symbol ?? ''),
         name: String(row.quote_currency_name ?? ''),
-      } as MarketPair['quote_currency'];
+      };
     }
-    return pair;
+    return record;
   }
 
-  private mapTradeRow(row: TradeRow): Trade {
-    const trade = new Trade();
-    trade.trade_id = String(row.trade_id ?? '');
-    trade.pair_id = String(row.pair_id ?? '');
-    trade.taker_order_id = String(row.taker_order_id ?? '');
-    trade.maker_order_id = String(row.maker_order_id ?? '');
-    trade.price = String(row.price ?? '0');
-    trade.amount = String(row.amount ?? '0');
-    trade.taker_fee = String(row.taker_fee ?? '0');
-    trade.maker_fee = String(row.maker_fee ?? '0');
-    trade.fee_currency_id = String(row.fee_currency_id ?? '');
-    trade.created_at = row.created_at;
-    trade.taker_order = {
-      side: row.taker_side ?? 'BUY',
-    } as unknown as Trade['taker_order'];
-    return trade;
+  private mapTradeRow(row: TradeRow): TradeRecord {
+    return {
+      trade_id: String(row.trade_id ?? ''),
+      pair_id: String(row.pair_id ?? ''),
+      taker_order_id: String(row.taker_order_id ?? ''),
+      maker_order_id: String(row.maker_order_id ?? ''),
+      price: String(row.price ?? '0'),
+      amount: String(row.amount ?? '0'),
+      taker_fee: String(row.taker_fee ?? '0'),
+      maker_fee: String(row.maker_fee ?? '0'),
+      fee_currency_id: String(row.fee_currency_id ?? ''),
+      created_at: row.created_at,
+      taker_side: row.taker_side ?? 'BUY',
+    };
   }
 }

@@ -1,4 +1,4 @@
-import { type MigrationInterface, type QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class AddWithdrawalNotificationTypes1800000001012 implements MigrationInterface {
   name = 'AddWithdrawalNotificationTypes1800000001012';

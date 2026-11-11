@@ -4,9 +4,12 @@ import type { TransactionWalletRecord } from '@/modules/treasury';
 import type { ListTreasuryWalletsDto } from '../../dto';
 import {
   TransactionWalletService,
-  type TreasuryOnChainBalances,
-  type TreasuryWalletWithBalance,
 } from '../../transaction-wallet.service';
+import type {
+  TreasuryOnChainBalances,
+  TreasuryWalletWithBalance,
+} from '../../transaction-wallet.service';
+
 
 @Injectable()
 export class GetTransactionWalletQuery {

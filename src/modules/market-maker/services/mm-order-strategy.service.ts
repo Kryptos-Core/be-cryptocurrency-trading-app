@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { BusinessException } from '@/common/exceptions';
 import { CacheService } from '@/common/services';
-import type { MarketMakerConfig } from '@/entities/market-maker-config.entity';
 import { MarketsService } from '@/modules/markets/markets.service';
 import { OrdersService } from '@/modules/orders/orders.service';
+import type { MarketMakerConfigRecord } from '../contracts';
 
 interface RedisTickerPayload {
   last_price?: string;
@@ -22,7 +22,7 @@ export class MmOrderStrategyService {
   async placeMakerOrders(params: {
     userId: string;
     pairId: string;
-    config: MarketMakerConfig;
+    config: MarketMakerConfigRecord;
     orderAmountOverride?: string;
   }) {
     const { userId, pairId, config, orderAmountOverride } = params;

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, type EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { OutboxIntegrationEventType } from '@/common/integration-events/integration-event-catalog';
 import type { TradeExecutedOutboxPayloadV1 } from '@/common/integration-events/trade-executed-outbox-payload';
 import { OutboxAppender } from '@/common/outbox/outbox-appender.service';

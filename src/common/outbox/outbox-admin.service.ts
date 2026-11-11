@@ -1,15 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, MoreThan, Repository } from 'typeorm';
+import { IsNull, MoreThan, type Repository } from 'typeorm';
 import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
 import { SystemConfigService } from '@/modules/system-config/system-config.service';
 import { OutboxRelayAlertSeverity } from './outbox-alerting.constants';
 import {
-  OutboxReplayAuditRecord,
-  OutboxReplayAuditRowSnapshot,
   OutboxReplayAuditService,
 } from './outbox-replay-audit.service';
+import type {
+  OutboxReplayAuditRecord,
+  OutboxReplayAuditRowSnapshot,
+} from './outbox-replay-audit.service';
+
 
 export type OutboxDeadLetterListItem = {
   id: string;

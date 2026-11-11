@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { CommandBus, type ICommand, type IQuery, QueryBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import type { ICommand, IQuery } from '@nestjs/cqrs';
 
 /**
  * Thin facade over Nest CQRS buses — inject this from controllers during migration

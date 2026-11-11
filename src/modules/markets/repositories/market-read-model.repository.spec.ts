@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
 import { MARKET_TS_DB } from '@/config';
 import { MarketReadModelRepository } from './market-read-model.repository';
 
@@ -18,6 +19,10 @@ describe('MarketReadModelRepository', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         MarketReadModelRepository,
+        {
+          provide: DataSource,
+          useValue: { getRepository: jest.fn(() => ({ find: jest.fn(), findOne: jest.fn() })) },
+        },
         {
           provide: ConfigService,
           useValue: {
@@ -71,6 +76,10 @@ describe('MarketReadModelRepository', () => {
       providers: [
         MarketReadModelRepository,
         {
+          provide: DataSource,
+          useValue: { getRepository: jest.fn(() => ({ find: jest.fn(), findOne: jest.fn() })) },
+        },
+        {
           provide: ConfigService,
           useValue: {
             get: jest.fn(
@@ -113,6 +122,10 @@ describe('MarketReadModelRepository', () => {
       providers: [
         MarketReadModelRepository,
         {
+          provide: DataSource,
+          useValue: { getRepository: jest.fn(() => ({ find: jest.fn(), findOne: jest.fn() })) },
+        },
+        {
           provide: ConfigService,
           useValue: {
             get: jest.fn(
@@ -152,6 +165,10 @@ describe('MarketReadModelRepository', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         MarketReadModelRepository,
+        {
+          provide: DataSource,
+          useValue: { getRepository: jest.fn(() => ({ find: jest.fn(), findOne: jest.fn() })) },
+        },
         {
           provide: ConfigService,
           useValue: {

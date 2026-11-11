@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class AddArchivedAtToTreasuryE2EConfig1800000001001 implements MigrationInterface {
   name = 'AddArchivedAtToTreasuryE2EConfig1800000001001';

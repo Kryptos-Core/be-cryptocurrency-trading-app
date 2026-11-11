@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateUserBinanceCredentials1700000000001 implements MigrationInterface {
   name = 'CreateUserBinanceCredentials1700000000001';

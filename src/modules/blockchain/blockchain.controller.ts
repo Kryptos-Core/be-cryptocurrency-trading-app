@@ -29,7 +29,7 @@ import {
   RequireFinanceAccess,
   RequirePermissions,
 } from '@/common/decorators';
-import { BlockchainNetwork, Permission, UserRole } from '@/common/enums';
+import { type BlockchainNetwork, Permission, type UserRole } from '@/common/enums';
 import { BadRequestException } from '@/common/exceptions';
 import { JwtAuthGuard, PermissionGuard, RoleGuard } from '@/common/guards';
 import {

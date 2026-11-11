@@ -1,24 +1,31 @@
-import type { Currency } from '@/entities/currency.entity';
+import type {
+  CurrencyCreateInput,
+  CurrencyPage,
+  CurrencyRecord,
+  CurrencySearchPage,
+  CurrencyUpdateInput,
+} from '../../contracts';
 
 /**
  * Port: Currency Repository
  * Domain-level abstraction for currency persistence.
- * Infrastructure layer provides the concrete implementation.
+ * Infrastructure layer provides the concrete implementation and is responsible
+ * for mapping TypeORM entities to the pure `CurrencyRecord` domain shape.
  */
 export interface CurrencyRepositoryPort {
-  findById(id: string): Promise<Currency | null>;
+  findById(id: string): Promise<CurrencyRecord | null>;
 
-  findBySymbol(symbol: string): Promise<Currency | null>;
+  findBySymbol(symbol: string): Promise<CurrencyRecord | null>;
 
-  findActive(): Promise<Currency[]>;
+  findActive(): Promise<CurrencyRecord[]>;
 
-  findTradable(): Promise<Currency[]>;
+  findTradable(): Promise<CurrencyRecord[]>;
 
   symbolExists(symbol: string, excludeCurrencyId?: string): Promise<boolean>;
 
-  create(entity: Partial<Currency>): Promise<Currency>;
+  create(entity: CurrencyCreateInput): Promise<CurrencyRecord>;
 
-  update(id: string, entity: Partial<Currency>): Promise<Currency>;
+  update(id: string, entity: CurrencyUpdateInput): Promise<CurrencyRecord>;
 
   delete(id: string): Promise<void>;
 
@@ -26,7 +33,7 @@ export interface CurrencyRepositoryPort {
     page: number,
     limit: number,
     options?: { includeInactive?: boolean },
-  ): Promise<{ data: Currency[]; total: number; page: number; limit: number }>;
+  ): Promise<CurrencyPage>;
 
   findWithSearch(params: {
     search?: string;
@@ -35,7 +42,7 @@ export interface CurrencyRepositoryPort {
     includeInactive?: boolean;
     page: number;
     limit: number;
-  }): Promise<{ currencies: Currency[]; total: number; page: number; limit: number }>;
+  }): Promise<CurrencySearchPage>;
 }
 
 export const CURRENCY_REPOSITORY = Symbol('CURRENCY_REPOSITORY');

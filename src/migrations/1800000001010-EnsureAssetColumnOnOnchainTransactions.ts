@@ -1,4 +1,4 @@
-import { type MigrationInterface, type QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class EnsureAssetColumnOnOnchainTransactions1800000001010
   implements MigrationInterface

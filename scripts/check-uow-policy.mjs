@@ -15,14 +15,20 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const srcRoot = path.join(__dirname, '..', 'src');
 const allowlistPath = path.join(__dirname, 'uow-policy-allowlist.txt');
 
+if (!fs.existsSync(allowlistPath)) {
+  console.error(
+    `UoW policy allowlist not found: ${allowlistPath}\n` +
+      'Restore scripts/uow-policy-allowlist.txt before running this check.',
+  );
+  process.exit(1);
+}
+
 const allowlist = new Set(
-  fs.existsSync(allowlistPath)
-    ? fs
-        .readFileSync(allowlistPath, 'utf8')
-        .split('\n')
-        .map((l) => l.trim().replaceAll('\\', '/'))
-        .filter((l) => l && !l.startsWith('#'))
-    : [],
+  fs
+    .readFileSync(allowlistPath, 'utf8')
+    .split('\n')
+    .map((l) => l.trim().replaceAll('\\', '/'))
+    .filter((l) => l && !l.startsWith('#')),
 );
 
 const violations = [];
@@ -56,7 +62,7 @@ if (fs.existsSync(srcRoot)) {
 }
 
 if (violations.length) {
-  console.error('UoW policy violations:\n' + violations.join('\n'));
+  console.error(`UoW policy violations:\n${violations.join('\n')}`);
   process.exit(1);
 }
 console.log('UoW policy check OK');

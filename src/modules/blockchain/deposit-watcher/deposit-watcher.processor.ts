@@ -1,7 +1,7 @@
 import { Process, Processor } from '@nestjs/bull';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Job } from 'bull';
-import { BlockchainNetwork } from '@/common/enums';
+import type { BlockchainNetwork } from '@/common/enums';
 import {
   DEPOSIT_WATCHER_EVM_SCAN_JOB,
   DEPOSIT_WATCHER_QUEUE,

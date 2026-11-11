@@ -3,7 +3,6 @@ import Decimal from 'decimal.js';
 import { uuidv7 } from 'uuidv7';
 import { RedisService } from '@/common/services/redis.service';
 import { runInSpan } from '@/common/telemetry';
-import { ExchangeRateAuditLog } from '@/entities/exchange-rate-audit-log.entity';
 import { DepositsService } from '@/modules/deposits/deposits.service';
 import {
   EXCHANGE_RATE_ALERTS_CHANNEL,
@@ -390,7 +389,7 @@ export class ExchangeRateService {
       market_rate: marketRate,
       source,
       reason: next.reason,
-    } as ExchangeRateAuditLog);
+    });
 
     return auditId;
   }

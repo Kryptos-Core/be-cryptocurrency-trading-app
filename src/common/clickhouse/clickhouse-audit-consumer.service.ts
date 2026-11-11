@@ -2,10 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { MetricsService } from '@/telemetry/metrics.service';
-import {
-  isCanonicalIntegrationEventEnvelope,
-  unwrapCanonicalIntegrationEventPayload,
-} from '@/common/integration-events/canonical-integration-event-envelope';
 import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
 import { CircuitBreaker } from '@/common/outbox/circuit-breaker';
 

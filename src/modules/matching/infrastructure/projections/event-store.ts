@@ -11,7 +11,7 @@
  * order book state at any point in history.
  */
 
-import { DomainEvent, DomainEventDispatcher } from '@/common/domain-events';
+import { DomainEvent, type DomainEventDispatcher } from '@/common/domain-events';
 
 export class MatchingEventStoredEvent extends DomainEvent {
   public readonly eventType = 'MatchingEventStored' as const;

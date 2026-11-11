@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
-import { PasswordHasherPort } from '@/modules/auth/application/ports/password-hasher.port';
+import type { PasswordHasherPort } from '@/modules/auth/application/ports/password-hasher.port';
 
 @Injectable()
 export class BcryptPasswordHasherAdapter implements PasswordHasherPort {

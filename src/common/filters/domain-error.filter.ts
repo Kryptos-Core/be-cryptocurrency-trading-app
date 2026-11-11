@@ -7,14 +7,14 @@
  * - On other errors: pass to next handler (built-in NestJS handler).
  */
 import {
-  ArgumentsHost,
+  type ArgumentsHost,
   Catch,
-  ExceptionFilter,
+  type ExceptionFilter,
   HttpException,
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { Response, Request } from 'express';
+import type { Response, Request } from 'express';
 import { DomainError } from '../errors/domain-error.base';
 
 @Catch()

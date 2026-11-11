@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { RequirePermissions } from '@/common/decorators/require-permissions.decorator';
@@ -7,7 +7,7 @@ import { Permission, UserRole } from '@/common/enums';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { PermissionGuard } from '@/common/guards/permission.guard';
 import { RoleGuard } from '@/common/guards/role.guard';
-import { ConfigCategory } from '@/entities/system-config.entity';
+import { ConfigCategory } from '@/modules/system-config/domain/config.enums';
 import { GetAllConfigsQuery, GetRuntimeSettingsQuery } from './application/queries';
 import { UpdateConfigsBulkUseCase, UpdateConfigUseCase } from './application/use-cases';
 import type { UpdateRuntimeSettingsBulkDto } from './dto/update-runtime-settings-bulk.dto';
@@ -30,7 +30,7 @@ export class SystemConfigController {
   }
 
   private async _updateBulkByCategory(
-    category: ConfigCategory,
+    _category: ConfigCategory,
     updates: Record<string, string>,
     userId?: string,
   ) {

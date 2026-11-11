@@ -1,7 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
 import { uuidv7 } from 'uuidv7';
-import { OnchainTxStatus, UserRole } from '@/common/enums';
+import { OnchainTxStatus, type UserRole } from '@/common/enums';
 import { BadRequestException, BusinessException, ConflictException } from '@/common/exceptions';
 import { OutboxIntegrationEventType } from '@/common/integration-events/integration-event-catalog';
 import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
@@ -163,8 +162,6 @@ export class DepositMatchService {
     const userId = match.requested_user_id;
 
     await this.unitOfWork.run(async (ctx) => {
-      const em = ctx as unknown as EntityManager;
-
       await this.onchainTxRepo.setMatchedUser(ctx, match.tx_id, userId, OnchainTxStatus.CONFIRMING);
 
       const newLog = [
@@ -183,7 +180,7 @@ export class DepositMatchService {
         audit_log: newLog,
       });
 
-      await this.outboxAppender.append(em, {
+      await this.outboxAppender.append(ctx as never, {
         aggregateType: 'OnchainTransaction',
         aggregateId: match.tx_id,
         eventType: OutboxIntegrationEventType.DepositMatchedV1,

@@ -35,12 +35,13 @@ function walk(dir) {
       const fromCtx = rel.split('/')[0];
       const text = fs.readFileSync(full, 'utf8');
       const re = /from ['"]@\/modules\/([^/'"]+)\/application\//g;
-      let m;
-      while ((m = re.exec(text)) !== null) {
+      let m = re.exec(text);
+      while (m !== null) {
         const toCtx = m[1];
         if (toCtx !== fromCtx && !allowlist.has(rel)) {
           violations.push(`${rel}: cross-context import of modules/${toCtx}/application/...`);
         }
+        m = re.exec(text);
       }
     }
   }
@@ -51,7 +52,7 @@ if (fs.existsSync(srcRoot)) {
 }
 
 if (violations.length) {
-  console.error('Module boundary violations:\n' + violations.join('\n'));
+  console.error(`Module boundary violations:\n${violations.join('\n')}`);
   process.exit(1);
 }
 console.log('Module boundary check OK');

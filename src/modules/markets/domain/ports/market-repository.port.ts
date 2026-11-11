@@ -1,7 +1,9 @@
 import type { TransactionContext } from '@/common/types/transaction-context';
-import type { MarketPair } from '@/entities/market-pair.entity';
-import type { Trade } from '@/entities/trade.entity';
-import type { MarketPairRecord } from '@/modules/markets/contracts';
+import type {
+  MarketPairInput,
+  MarketPairRecord,
+  TradeRecord,
+} from '@/modules/markets/contracts';
 import type { IMarketTickerData } from '../../interfaces/market-ticker.interface';
 
 export type MarketRepositoryOrderBookLevel = {
@@ -44,23 +46,23 @@ export interface MarketRepositoryPort {
     excludePairId?: string,
   ): Promise<boolean>;
   symbolExists(symbol: string, excludePairId?: string): Promise<boolean>;
-  create(entity: Partial<MarketPair>): Promise<MarketPair>;
+  create(entity: MarketPairInput): Promise<MarketPairRecord>;
   /** Same as {@link create} but participates in an active TypeORM transaction. */
   createWithinTransaction(
     ctx: TransactionContext,
-    entity: Partial<MarketPair>,
-  ): Promise<MarketPair>;
-  update(id: string | number, entity: Partial<MarketPair>): Promise<MarketPair>;
+    entity: MarketPairInput,
+  ): Promise<MarketPairRecord>;
+  update(id: string | number, entity: MarketPairInput): Promise<MarketPairRecord>;
   updateWithinTransaction(
     ctx: TransactionContext,
     id: string | number,
-    entity: Partial<MarketPair>,
-  ): Promise<MarketPair>;
+    entity: MarketPairInput,
+  ): Promise<MarketPairRecord>;
   delete(id: string | number): Promise<void>;
   getOrderBook(
     pairId: string,
     limit?: number,
   ): Promise<{ bids: MarketRepositoryOrderBookLevel[]; asks: MarketRepositoryOrderBookLevel[] }>;
   getTicker(pairId: string): Promise<IMarketTickerData>;
-  getRecentTrades(pairId: string, limit?: number): Promise<Trade[]>;
+  getRecentTrades(pairId: string, limit?: number): Promise<TradeRecord[]>;
 }

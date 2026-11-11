@@ -1,6 +1,6 @@
 import { AiQuotaService } from './ai-quota.service';
-import { RedisService } from '@/common/services/redis.service';
-import { ConfigService } from '@nestjs/config';
+import type { RedisService } from '@/common/services/redis.service';
+import type { ConfigService } from '@nestjs/config';
 
 describe('AiQuotaService', () => {
   let redis: jest.Mocked<Pick<RedisService, 'incr' | 'expire' | 'get' | 'incrby' | 'setIfNotExists' | 'del'>>;

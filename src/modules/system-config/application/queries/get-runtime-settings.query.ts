@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ConfigCategory, ConfigDataType } from '@/entities/system-config.entity';
+import type { ConfigCategory, ConfigDataType } from '@/modules/system-config/domain/config.enums';
 import {
   SYSTEM_CONFIG_REPOSITORY,
   type SystemConfigRepositoryPort,

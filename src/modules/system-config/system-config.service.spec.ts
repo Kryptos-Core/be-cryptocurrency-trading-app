@@ -34,7 +34,7 @@ describe('SystemConfigService — runtime flags', () => {
             find: repoFind,
             findOne: jest.fn().mockResolvedValue(null),
             save: jest.fn(),
-            createQueryRunner: () => ({
+            createSchemaInspector: () => ({
               connect: jest.fn(),
               release: jest.fn(),
               hasTable: jest.fn().mockResolvedValue(true),

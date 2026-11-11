@@ -12,11 +12,9 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@/common/decorators';
 import { JwtAuthGuard } from '@/common/guards';
-import {
+import type {
   PlaceSpotOrderDto,
   CancelSpotOrderDto,
-  GetOpenOrdersDto,
-  GetOrderHistoryDto,
   BinanceBalanceDto,
   BinanceOrderDto,
   BinanceSpotOrderResultDto,

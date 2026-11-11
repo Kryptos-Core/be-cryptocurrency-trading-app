@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequireFinanceAccess, RequirePermissions } from '@/common/decorators';
-import { Permission, UserRole } from '@/common/enums';
+import { Permission, type UserRole } from '@/common/enums';
 import { JwtAuthGuard, PermissionGuard, RoleGuard } from '@/common/guards';
 import {
   GetManagedWalletDepositDefaultsQuery,

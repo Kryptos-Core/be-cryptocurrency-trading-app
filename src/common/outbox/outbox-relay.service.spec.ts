@@ -398,7 +398,7 @@ describe('OutboxRelayService', () => {
               }),
             }),
           }),
-          save: jest.fn(async (_entity: unknown, row: IntegrationOutbox) => {
+          save: jest.fn(async (_entity: unknown, _row: IntegrationOutbox) => {
             /* row is published */
           }),
         };
@@ -512,7 +512,7 @@ describe('OutboxRelayService', () => {
               }),
             }),
           }),
-          save: jest.fn(async (_entity: unknown, row: IntegrationOutbox) => {
+          save: jest.fn(async (_entity: unknown, _row: IntegrationOutbox) => {
             /* row is published */
           }),
         };

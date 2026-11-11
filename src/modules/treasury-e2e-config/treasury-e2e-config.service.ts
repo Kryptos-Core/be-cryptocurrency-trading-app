@@ -1,11 +1,11 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { uuidv7 } from 'uuidv7';
-import { Permission, UserRole } from '@/common/enums';
+import { UserRole } from '@/common/enums';
 import { WalletEncryptionService } from '@/common/services';
 import { newUuid } from '@/common/utils/uuid.util';
 import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
-import { TreasuryE2EConfig } from '@/entities/treasury-e2e-config.entity';
+import type { TreasuryE2EConfigRecord } from './contracts';
 import type { TokenIssuerPort } from '@/modules/auth/domain/ports/token-issuer.port';
 import { TOKEN_ISSUER } from '@/modules/auth/domain/ports/token-issuer.port';
 import { buildAuthAccessTokenPayload } from '@/modules/auth/domain/services/auth-token.service';
@@ -506,7 +506,11 @@ export class TreasuryE2EConfigService {
     }
   }
 
-  private async appendAuditOutbox(action: string, config: TreasuryE2EConfig, actorUserId: string) {
+  private async appendAuditOutbox(
+    action: string,
+    config: TreasuryE2EConfigRecord,
+    actorUserId: string,
+  ) {
     const repo = this.dataSource.getRepository(IntegrationOutbox);
     const row = repo.create({
       id: newUuid(),

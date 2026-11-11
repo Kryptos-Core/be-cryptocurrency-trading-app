@@ -1,4 +1,4 @@
-import { type MigrationInterface, type QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class AddOutboxDlqRetryCounter1800000001020 implements MigrationInterface {
   name = 'AddOutboxDlqRetryCounter1800000001020';

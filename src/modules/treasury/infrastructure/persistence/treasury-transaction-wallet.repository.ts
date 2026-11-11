@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type DeepPartial, type FindOptionsWhere, In } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import type { BlockchainChainDbValue } from '@/common/constants/blockchain-chain-db';
 import { NotFoundException } from '@/common/exceptions';
 import { TransactionWallet } from '@/entities/transaction-wallet.entity';
+import type {
+  DomainPartial,
+  TransactionWalletFilter,
+  TransactionWalletRecord,
+} from '../../contracts';
 import type { TreasuryTransactionWalletRepositoryPort } from '../../domain/ports';
 
 export const TRON_DEPOSIT_UI_CHAINS = ['TRON_MAINNET', 'TRON_NILE', 'TRON_SHASTA'] as const;
@@ -43,30 +48,38 @@ export class TreasuryTransactionWalletRepository
     return this.dataSource.getRepository(TransactionWallet).count();
   }
 
-  async createAndSave(partial: DeepPartial<TransactionWallet>): Promise<TransactionWallet> {
+  async createAndSave(
+    partial: DomainPartial<TransactionWalletRecord>,
+  ): Promise<TransactionWalletRecord> {
     const repo = this.dataSource.getRepository(TransactionWallet);
-    return repo.save(repo.create(partial));
+    const saved = await repo.save(repo.create(partial as Partial<TransactionWallet>));
+    return this.mapEntityToRecord(saved);
   }
 
-  async save(wallet: TransactionWallet): Promise<TransactionWallet> {
-    return this.dataSource.getRepository(TransactionWallet).save(wallet);
+  async save(wallet: TransactionWalletRecord): Promise<TransactionWalletRecord> {
+    const saved = await this.dataSource
+      .getRepository(TransactionWallet)
+      .save(wallet as Partial<TransactionWallet>);
+    return this.mapEntityToRecord(saved);
   }
 
-  async findByWalletId(walletId: string): Promise<TransactionWallet | null> {
-    return this.dataSource.getRepository(TransactionWallet).findOne({
+  async findByWalletId(walletId: string): Promise<TransactionWalletRecord | null> {
+    const row = await this.dataSource.getRepository(TransactionWallet).findOne({
       where: { wallet_id: walletId },
     });
+    return row ? this.mapEntityToRecord(row) : null;
   }
 
-  async findManyOrdered(where: FindOptionsWhere<TransactionWallet>): Promise<TransactionWallet[]> {
-    return this.dataSource.getRepository(TransactionWallet).find({
+  async findManyOrdered(where: TransactionWalletFilter): Promise<TransactionWalletRecord[]> {
+    const rows = await this.dataSource.getRepository(TransactionWallet).find({
       where,
       order: { created_at: 'DESC' },
     });
+    return rows.map((row) => this.mapEntityToRecord(row));
   }
 
-  async findForDepositConfiguration(): Promise<TransactionWallet[]> {
-    return this.dataSource.getRepository(TransactionWallet).find({
+  async findForDepositConfiguration(): Promise<TransactionWalletRecord[]> {
+    const rows = await this.dataSource.getRepository(TransactionWallet).find({
       where: {
         chain: In([...TRON_DEPOSIT_UI_CHAINS, ...EVM_DEPOSIT_UI_CHAINS]),
         purpose: In(['DEPOSIT', 'BOTH']),
@@ -77,12 +90,13 @@ export class TreasuryTransactionWalletRepository
         created_at: 'DESC',
       },
     });
+    return rows.map((row) => this.mapEntityToRecord(row));
   }
 
   async findDefaultUserDepositWallet(
     chain: BlockchainChainDbValue,
-  ): Promise<TransactionWallet | null> {
-    return this.dataSource.getRepository(TransactionWallet).findOne({
+  ): Promise<TransactionWalletRecord | null> {
+    const row = await this.dataSource.getRepository(TransactionWallet).findOne({
       where: {
         chain,
         is_default_user_deposit: true,
@@ -94,12 +108,15 @@ export class TreasuryTransactionWalletRepository
         created_at: 'DESC',
       },
     });
+    return row ? this.mapEntityToRecord(row) : null;
   }
 
   /**
    * Clears default flag for same chain, then marks `wallet` as default (caller validated business rules).
    */
-  async setDefaultUserDepositInTransaction(wallet: TransactionWallet): Promise<TransactionWallet> {
+  async setDefaultUserDepositInTransaction(
+    wallet: TransactionWalletRecord,
+  ): Promise<TransactionWalletRecord> {
     return this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(TransactionWallet);
       const fresh = await repo.findOne({ where: { wallet_id: wallet.wallet_id } });
@@ -120,20 +137,21 @@ export class TreasuryTransactionWalletRepository
 
       fresh.is_default_user_deposit = true;
       fresh.default_set_at = new Date();
-      return repo.save(fresh);
+      return this.mapEntityToRecord(await repo.save(fresh));
     });
   }
 
   async findActiveWithdrawalCandidates(
     chain: BlockchainChainDbValue,
-  ): Promise<TransactionWallet[]> {
-    return this.dataSource.getRepository(TransactionWallet).find({
+  ): Promise<TransactionWalletRecord[]> {
+    const rows = await this.dataSource.getRepository(TransactionWallet).find({
       where: {
         chain,
         is_active: true,
         purpose: In(['WITHDRAWAL', 'BOTH']),
       },
     });
+    return rows.map((row) => this.mapEntityToRecord(row));
   }
 
   async deleteByWalletId(walletId: string): Promise<void> {
@@ -143,5 +161,21 @@ export class TreasuryTransactionWalletRepository
     if (!res.affected) {
       throw new NotFoundException('Transaction wallet', walletId);
     }
+  }
+
+  private mapEntityToRecord(entity: TransactionWallet): TransactionWalletRecord {
+    return {
+      wallet_id: entity.wallet_id,
+      chain: entity.chain,
+      address: entity.address,
+      purpose: entity.purpose,
+      encrypted_private_key: entity.encrypted_private_key,
+      label: entity.label ?? null,
+      is_active: entity.is_active,
+      is_default_user_deposit: entity.is_default_user_deposit,
+      default_set_at: entity.default_set_at ?? null,
+      created_at: entity.created_at,
+      updated_at: entity.updated_at,
+    };
   }
 }

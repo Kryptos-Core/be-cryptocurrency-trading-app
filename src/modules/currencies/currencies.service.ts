@@ -1,8 +1,8 @@
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConflictException, NotFoundException } from '@/common/exceptions';
 import { CacheService } from '@/common/services';
-import type { Currency } from '@/entities/currency.entity';
 import { MarketsService } from '@/modules/markets/markets.service';
+import type { CurrencyRecord, CurrencyUpdateInput, CurrencyWithMarketData } from './contracts';
 import { CURRENCY_REPOSITORY, type CurrencyRepositoryPort } from './domain/ports';
 import type { CreateCurrencyDto, UpdateCurrencyDto } from './dto';
 
@@ -27,7 +27,9 @@ export class CurrenciesService {
   ) {}
 
   /** Helper method to map Ticker info to currencies */
-  private async mapTickersToCurrencies(currencies: Currency[]): Promise<Currency[]> {
+  private async mapTickersToCurrencies(
+    currencies: CurrencyRecord[],
+  ): Promise<CurrencyWithMarketData[]> {
     if (!currencies || currencies.length === 0) return currencies;
 
     try {
@@ -50,13 +52,14 @@ export class CurrenciesService {
       return currencies.map((currency) => {
         const bestTicker = tickerByBase.get(currency.symbol.toUpperCase());
 
-        if (bestTicker) {
-          currency.lastPrice = bestTicker.lastPrice;
-          currency.priceChangePercent24h = bestTicker.change24h;
-          currency.volume24h = bestTicker.volume24h;
-        }
+        if (!bestTicker) return currency;
 
-        return currency;
+        return {
+          ...currency,
+          lastPrice: bestTicker.lastPrice,
+          priceChangePercent24h: bestTicker.change24h,
+          volume24h: bestTicker.volume24h,
+        };
       });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
@@ -81,7 +84,7 @@ export class CurrenciesService {
     search?: string,
     isTradable?: boolean,
     isActive?: boolean,
-  ): Promise<{ currencies: Currency[]; total: number; page: number; limit: number }> {
+  ): Promise<{ currencies: CurrencyRecord[]; total: number; page: number; limit: number }> {
     const hasExtraFilter =
       (search !== undefined && search.trim() !== '') ||
       isTradable !== undefined ||
@@ -139,7 +142,7 @@ export class CurrenciesService {
     includeMarketData?: boolean;
     page: number;
     limit: number;
-  }): Promise<{ currencies: Currency[]; total: number; page: number; limit: number }> {
+  }): Promise<{ currencies: CurrencyRecord[]; total: number; page: number; limit: number }> {
     const result = await this.currencyRepository.findWithSearch({
       search: params.search,
       isTradable: params.isTradable,
@@ -170,7 +173,7 @@ export class CurrenciesService {
    * Find currency by ID
    * Cache-Aside Pattern: Cache individual currency
    */
-  async findOne(currencyId: string): Promise<Currency> {
+  async findOne(currencyId: string): Promise<CurrencyRecord> {
     const cacheKey = `${this.CACHE_KEY_PREFIX}id:${currencyId}`;
 
     const currency = await this.cacheService.getOrSet(
@@ -192,7 +195,7 @@ export class CurrenciesService {
    * Find currency by symbol
    * Cache-Aside Pattern: Cache by symbol
    */
-  async findBySymbol(symbol: string): Promise<Currency> {
+  async findBySymbol(symbol: string): Promise<CurrencyRecord> {
     const cacheKey = `${this.CACHE_KEY_PREFIX}symbol:${symbol.toUpperCase()}`;
 
     const currency = await this.cacheService.getOrSet(
@@ -215,7 +218,7 @@ export class CurrenciesService {
    * Cache-Aside Pattern: Cache active list.
    * If cache returned empty [], invalidate and re-fetch once (avoid stale empty after sync).
    */
-  async findActive(): Promise<Currency[]> {
+  async findActive(): Promise<CurrencyRecord[]> {
     const cacheKey = `${this.CACHE_KEY_PREFIX}active`;
 
     const cached = await this.cacheService.getOrSet(
@@ -242,7 +245,7 @@ export class CurrenciesService {
    * Cache-Aside Pattern: Cache tradable list.
    * If cache returned empty [], invalidate and re-fetch once.
    */
-  async findTradable(): Promise<Currency[]> {
+  async findTradable(): Promise<CurrencyRecord[]> {
     const cacheKey = `${this.CACHE_KEY_PREFIX}tradable`;
 
     const cached = await this.cacheService.getOrSet(
@@ -268,7 +271,7 @@ export class CurrenciesService {
    * Create new currency
    * Invalidate cache after creation
    */
-  async create(createCurrencyDto: CreateCurrencyDto): Promise<Currency> {
+  async create(createCurrencyDto: CreateCurrencyDto): Promise<CurrencyRecord> {
     // Check if symbol already exists
     const symbolExists = await this.currencyRepository.symbolExists(createCurrencyDto.symbol);
 
@@ -301,7 +304,7 @@ export class CurrenciesService {
    * Update currency
    * Invalidate cache after update
    */
-  async update(currencyId: string, updateCurrencyDto: UpdateCurrencyDto): Promise<Currency> {
+  async update(currencyId: string, updateCurrencyDto: UpdateCurrencyDto): Promise<CurrencyRecord> {
     // Verify currency exists
     const currency = await this.findOne(currencyId);
 
@@ -321,7 +324,7 @@ export class CurrenciesService {
     }
 
     // Update currency
-    const updateData: Partial<Currency> = {};
+    const updateData: CurrencyUpdateInput = {};
     if (updateCurrencyDto.name !== undefined) updateData.name = updateCurrencyDto.name;
     if (updateCurrencyDto.precisionScale !== undefined)
       updateData.precision_scale = updateCurrencyDto.precisionScale;
@@ -351,7 +354,7 @@ export class CurrenciesService {
     await this.findOne(currencyId);
 
     // Soft delete by setting is_active to false
-    await this.currencyRepository.update(currencyId, { is_active: false } as Partial<Currency>);
+    await this.currencyRepository.update(currencyId, { is_active: false } as CurrencyUpdateInput);
 
     // Invalidate cache
     await this.invalidateCache();

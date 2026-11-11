@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { BaseRepository } from '@/common/repositories';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { AdminWalletAdjustment } from '@/entities/admin-wallet-adjustment.entity';

@@ -1,4 +1,4 @@
-import { type MigrationInterface, type QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreatePostgresMissingTables1800000001005 implements MigrationInterface {
   name = 'CreatePostgresMissingTables1800000001005';

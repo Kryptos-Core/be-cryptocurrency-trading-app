@@ -1,4 +1,4 @@
-import { type MigrationInterface, type QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateReadMarketOhlcv1800000001007 implements MigrationInterface {
   name = 'CreateReadMarketOhlcv1800000001007';

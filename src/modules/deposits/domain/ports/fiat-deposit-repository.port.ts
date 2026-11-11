@@ -1,5 +1,5 @@
-import type { EntityManager } from 'typeorm';
-import type { FiatDeposit } from '@/entities/fiat-deposit.entity';
+import type { TransactionContext } from '@/common/types/transaction-context';
+import type { FiatDepositRecord, FiatDepositStatus } from '../../contracts';
 
 export interface FiatDepositRepositoryPort {
   createDeposit(
@@ -8,20 +8,20 @@ export interface FiatDepositRepositoryPort {
     amount: string,
     orderCode: number,
     checkoutUrl: string,
-    manager?: EntityManager,
-  ): Promise<FiatDeposit>;
+    ctx?: TransactionContext,
+  ): Promise<FiatDepositRecord>;
   updateStatus(
     orderCode: number,
-    status: 'PENDING' | 'PAID' | 'CANCELLED',
-    manager?: EntityManager,
-  ): Promise<FiatDeposit>;
-  findByOrderCode(orderCode: number): Promise<FiatDeposit | null>;
-  findByUser(userId: string): Promise<FiatDeposit[]>;
+    status: FiatDepositStatus,
+    ctx?: TransactionContext,
+  ): Promise<FiatDepositRecord>;
+  findByOrderCode(orderCode: number): Promise<FiatDepositRecord | null>;
+  findByUser(userId: string): Promise<FiatDepositRecord[]>;
   findAllForAdmin(params: {
     userId?: string;
     status?: string;
     skip: number;
     limit: number;
-  }): Promise<{ items: FiatDeposit[]; total: number }>;
-  transaction<R>(fn: (manager: EntityManager) => Promise<R>): Promise<R>;
+  }): Promise<{ items: FiatDepositRecord[]; total: number }>;
+  transaction<R>(fn: (ctx: TransactionContext) => Promise<R>): Promise<R>;
 }

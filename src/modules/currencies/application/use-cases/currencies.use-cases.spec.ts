@@ -1,12 +1,12 @@
 import { ConflictException } from '@nestjs/common';
 import type { CacheService } from '@/common/services';
-import type { Currency } from '@/entities/currency.entity';
+import type { CurrencyRecord } from '../../contracts';
 import type { CurrencyRepositoryPort } from '../../domain/ports';
 import { CreateCurrencyUseCase } from './create-currency.use-case';
 import { DeleteCurrencyUseCase } from './delete-currency.use-case';
 import { UpdateCurrencyUseCase } from './update-currency.use-case';
 
-const mockCurrency = (override: Partial<Currency> = {}): Currency =>
+const mockCurrency = (override: Partial<CurrencyRecord> = {}): CurrencyRecord =>
   ({
     currency_id: 'cid-1',
     symbol: 'BTC',
@@ -16,7 +16,7 @@ const mockCurrency = (override: Partial<Currency> = {}): Currency =>
     is_tradable: true,
     is_active: true,
     ...override,
-  }) as unknown as Currency;
+  }) as CurrencyRecord;
 
 function makeRepoMock(
   override: Partial<CurrencyRepositoryPort> = {},

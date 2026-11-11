@@ -1,14 +1,19 @@
-import type { EntityManager } from 'typeorm';
+import type { TransactionContext } from '@/common/types/transaction-context';
 import type {
-  PaymentMethodConfig,
+  PaymentConfigTransitioningRow,
+  PaymentMethodConfigRecord,
+  PaymentMethodConfigSummary,
   PaymentMethodStatus,
   PaymentMethodType,
-} from '@/entities/payment-method-config.entity';
+} from '../../contracts';
 
 export interface PaymentConfigRepositoryPort {
-  findActive(type: PaymentMethodType, network: string): Promise<PaymentMethodConfig | null>;
-  findAll(): Promise<Omit<PaymentMethodConfig, 'encrypted_config'>[]>;
-  findById(id: string | number): Promise<PaymentMethodConfig | null>;
+  findActive(
+    type: PaymentMethodType,
+    network: string,
+  ): Promise<PaymentMethodConfigRecord | null>;
+  findAll(): Promise<PaymentMethodConfigSummary[]>;
+  findById(id: string | number): Promise<PaymentMethodConfigRecord | null>;
   upsert(
     configId: string,
     type: PaymentMethodType,
@@ -18,15 +23,13 @@ export interface PaymentConfigRepositoryPort {
     gracePeriodMinutes: number,
     sortOrder: number,
     userId: string,
-  ): Promise<PaymentMethodConfig>;
+  ): Promise<PaymentMethodConfigRecord>;
   setStatus(
     configId: string,
     status: PaymentMethodStatus,
     userId: string,
-    manager?: EntityManager,
-  ): Promise<PaymentMethodConfig>;
-  findTransitioningPastGrace(): Promise<
-    Array<{ config_id: string; type: PaymentMethodType; network: string; updated_by: string }>
-  >;
+    ctx?: TransactionContext,
+  ): Promise<PaymentMethodConfigRecord>;
+  findTransitioningPastGrace(): Promise<PaymentConfigTransitioningRow[]>;
   countPendingTransactions(): Promise<number>;
 }

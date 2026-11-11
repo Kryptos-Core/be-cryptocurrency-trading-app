@@ -1,5 +1,5 @@
 import { buildAdminEnumsPayload } from './admin-enums.builder';
-import { BuildAdminEnumsQuery } from './application/queries/build-admin-enums.query';
+import type { BuildAdminEnumsQuery } from './application/queries/build-admin-enums.query';
 import { MetadataController } from './metadata.controller';
 
 describe('MetadataController', () => {

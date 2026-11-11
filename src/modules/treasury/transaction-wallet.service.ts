@@ -12,7 +12,6 @@ import bs58 from 'bs58';
 import Decimal from 'decimal.js';
 import { ethers } from 'ethers';
 import { TronWeb } from 'tronweb';
-import { type FindOptionsWhere } from 'typeorm';
 import { uuidv7 } from 'uuidv7';
 import {
   BLOCKCHAIN_CHAIN_DB_VALUES,
@@ -29,7 +28,7 @@ import {
 import { CacheService, RedisService, WalletEncryptionService } from '@/common/services';
 import { WorkerPoolService } from '@/common/worker-pool/worker-pool.service';
 import { SystemConfigService } from '@/modules/system-config/system-config.service';
-import type { TransactionWalletRecord } from '@/modules/treasury';
+import type { TransactionWalletFilter, TransactionWalletRecord } from '@/modules/treasury';
 import {
   TREASURY_MAIN_WALLET_REPOSITORY,
   TREASURY_OPERATION_REPOSITORY,
@@ -158,7 +157,7 @@ export class TransactionWalletService {
     const wallets = await this.cacheService.getOrSet(
       cacheKey,
       async () => {
-        const where: FindOptionsWhere<TransactionWalletRecord> = {};
+        const where: TransactionWalletFilter = {};
         if (filter.chain) where.chain = filter.chain;
         if (filter.purpose) where.purpose = filter.purpose;
 

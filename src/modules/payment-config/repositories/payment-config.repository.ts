@@ -1,19 +1,24 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type EntityManager } from 'typeorm';
-import { BaseRepository } from '@/common/repositories';
-import {
-  PaymentMethodConfig,
-  type PaymentMethodStatus,
-  type PaymentMethodType,
-} from '@/entities/payment-method-config.entity';
+import { DataSource } from 'typeorm';
+import type { EntityManager } from 'typeorm';
+import type { TransactionContext } from '@/common/types/transaction-context';
+import type {
+  PaymentConfigTransitioningRow,
+  PaymentMethodConfigRecord,
+  PaymentMethodConfigSummary,
+  PaymentMethodStatus,
+  PaymentMethodType,
+} from '../contracts';
+import type { PaymentConfigRepositoryPort } from '../domain/ports';
 
 @Injectable()
-export class PaymentConfigRepository extends BaseRepository<PaymentMethodConfig> {
-  constructor(dataSource: DataSource) {
-    super(PaymentMethodConfig, dataSource);
-  }
+export class PaymentConfigRepository implements PaymentConfigRepositoryPort {
+  constructor(private readonly dataSource: DataSource) {}
 
-  async findActive(type: PaymentMethodType, network: string): Promise<PaymentMethodConfig | null> {
+  async findActive(
+    type: PaymentMethodType,
+    network: string,
+  ): Promise<PaymentMethodConfigRecord | null> {
     const rows = await this.dataSource.query(
       `SELECT *
        FROM payment_method_configs
@@ -22,10 +27,11 @@ export class PaymentConfigRepository extends BaseRepository<PaymentMethodConfig>
        LIMIT 1`,
       [type, network],
     );
-    return (rows?.[0] as PaymentMethodConfig | undefined) ?? null;
+    const row = rows?.[0];
+    return row ? this.mapRowToRecord(row) : null;
   }
 
-  async findAll(): Promise<Omit<PaymentMethodConfig, 'encrypted_config'>[]> {
+  async findAll(): Promise<PaymentMethodConfigSummary[]> {
     const rows = await this.dataSource.query(
       `SELECT config_id, type, network, display_name, config_version, status,
               grace_period_minutes, transition_started_at, activated_at,
@@ -33,7 +39,22 @@ export class PaymentConfigRepository extends BaseRepository<PaymentMethodConfig>
        FROM payment_method_configs
        ORDER BY type ASC, network ASC, sort_order ASC, updated_at DESC`,
     );
-    return rows as Array<Omit<PaymentMethodConfig, 'encrypted_config'>>;
+    return (rows ?? []).map((row: Record<string, unknown>) => {
+      const { encrypted_config: _encrypted, ...summary } = this.mapRowToRecord(row);
+      return summary;
+    });
+  }
+
+  async findById(id: string | number): Promise<PaymentMethodConfigRecord | null> {
+    const rows = await this.dataSource.query(
+      `SELECT *
+       FROM payment_method_configs
+       WHERE config_id = $1
+       LIMIT 1`,
+      [id],
+    );
+    const row = rows?.[0];
+    return row ? this.mapRowToRecord(row) : null;
   }
 
   async upsert(
@@ -45,7 +66,7 @@ export class PaymentConfigRepository extends BaseRepository<PaymentMethodConfig>
     gracePeriodMinutes: number,
     sortOrder: number,
     userId: string,
-  ): Promise<PaymentMethodConfig> {
+  ): Promise<PaymentMethodConfigRecord> {
     const existing = await this.findById(configId);
     if (existing) {
       const rows = await this.dataSource.query(
@@ -61,7 +82,7 @@ export class PaymentConfigRepository extends BaseRepository<PaymentMethodConfig>
          RETURNING *`,
         [configId, displayName, encryptedConfig, gracePeriodMinutes, sortOrder, userId],
       );
-      return rows[0] as PaymentMethodConfig;
+      return this.mapRowToRecord(rows[0]);
     }
 
     const rows = await this.dataSource.query(
@@ -86,16 +107,16 @@ export class PaymentConfigRepository extends BaseRepository<PaymentMethodConfig>
         userId,
       ],
     );
-    return rows[0] as PaymentMethodConfig;
+    return this.mapRowToRecord(rows[0]);
   }
 
   async setStatus(
     configId: string,
     status: PaymentMethodStatus,
     userId: string,
-    manager?: EntityManager,
-  ): Promise<PaymentMethodConfig> {
-    const exec = manager ?? this.dataSource.manager;
+    ctx?: TransactionContext,
+  ): Promise<PaymentMethodConfigRecord> {
+    const exec = (ctx as EntityManager | undefined) ?? this.dataSource.manager;
     const rows = await exec.query(
       `UPDATE payment_method_configs
        SET status = $2,
@@ -108,17 +129,10 @@ export class PaymentConfigRepository extends BaseRepository<PaymentMethodConfig>
        RETURNING *`,
       [configId, status, userId],
     );
-    return rows[0] as PaymentMethodConfig;
+    return this.mapRowToRecord(rows[0]);
   }
 
-  async findTransitioningPastGrace(): Promise<
-    Array<{
-      config_id: string;
-      type: PaymentMethodType;
-      network: string;
-      updated_by: string;
-    }>
-  > {
+  async findTransitioningPastGrace(): Promise<PaymentConfigTransitioningRow[]> {
     const rows = await this.dataSource.query(
       `SELECT config_id, type, network, updated_by
        FROM payment_method_configs
@@ -126,7 +140,7 @@ export class PaymentConfigRepository extends BaseRepository<PaymentMethodConfig>
          AND transition_started_at IS NOT NULL
          AND EXTRACT(EPOCH FROM (NOW() - transition_started_at)) / 60 >= grace_period_minutes`,
     );
-    return rows ?? [];
+    return (rows ?? []) as PaymentConfigTransitioningRow[];
   }
 
   async countPendingTransactions(): Promise<number> {
@@ -137,5 +151,25 @@ export class PaymentConfigRepository extends BaseRepository<PaymentMethodConfig>
       `SELECT COUNT(*)::text AS cnt FROM fiat_deposits WHERE status = 'PENDING'`,
     );
     return Number(onchainRow.cnt) + Number(fiatRow.cnt);
+  }
+
+  private mapRowToRecord(row: Record<string, unknown>): PaymentMethodConfigRecord {
+    return {
+      config_id: String(row.config_id ?? ''),
+      type: row.type as PaymentMethodType,
+      network: String(row.network ?? ''),
+      display_name: String(row.display_name ?? ''),
+      encrypted_config: String(row.encrypted_config ?? ''),
+      config_version: Number(row.config_version ?? 1),
+      status: row.status as PaymentMethodStatus,
+      grace_period_minutes: Number(row.grace_period_minutes ?? 0),
+      transition_started_at: (row.transition_started_at as Date | null) ?? null,
+      activated_at: (row.activated_at as Date | null) ?? null,
+      sort_order: Number(row.sort_order ?? 0),
+      created_by: String(row.created_by ?? ''),
+      updated_by: String(row.updated_by ?? ''),
+      created_at: row.created_at as Date,
+      updated_at: row.updated_at as Date,
+    };
   }
 }

@@ -1,6 +1,6 @@
-import { ConfigService } from '@nestjs/config';
+import type { ConfigService } from '@nestjs/config';
 import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
-import { MetricsService } from '@/telemetry/metrics.service';
+import type { MetricsService } from '@/telemetry/metrics.service';
 import {
   KafkaOutboxDlqPublisher,
   NoopOutboxDlqPublisher,

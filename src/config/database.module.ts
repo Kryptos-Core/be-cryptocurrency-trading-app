@@ -1,5 +1,5 @@
-import { Global, Inject, Module, OnApplicationShutdown, Optional } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Global, Inject, Module, type OnApplicationShutdown, Optional } from '@nestjs/common';
+import type { DataSource } from 'typeorm';
 import { CORE_DB, databaseProviders, MARKET_TS_DB } from './database.providers';
 
 @Global()

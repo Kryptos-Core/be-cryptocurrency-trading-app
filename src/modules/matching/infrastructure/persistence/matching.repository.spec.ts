@@ -1,4 +1,4 @@
-import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
+import type { OutboxAppender } from '@/common/outbox/outbox-appender.service';
 import { MatchingRepository } from './matching.repository';
 
 describe('MatchingRepository', () => {

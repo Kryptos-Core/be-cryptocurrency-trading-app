@@ -1,7 +1,7 @@
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@/common/services';
-import type { Currency } from '@/entities/currency.entity';
 import { MarketsService } from '@/modules/markets/markets.service';
+import type { CurrenciesPage, CurrencyRecord, CurrencyWithMarketData } from '../../contracts';
 import { CURRENCY_REPOSITORY, type CurrencyRepositoryPort } from '../../domain/ports';
 
 const CACHE_KEY_PREFIX = 'currencies:';
@@ -27,7 +27,7 @@ export class GetCurrenciesQuery {
     search?: string;
     isTradable?: boolean;
     isActive?: boolean;
-  }): Promise<{ currencies: Currency[]; total: number; page: number; limit: number }> {
+  }): Promise<CurrenciesPage> {
     const {
       page = 1,
       limit = 10,
@@ -70,7 +70,7 @@ export class GetCurrenciesQuery {
     search?: string;
     isTradable?: boolean;
     isActive?: boolean;
-  }): Promise<{ currencies: Currency[]; total: number; page: number; limit: number }> {
+  }): Promise<CurrenciesPage> {
     const {
       page,
       limit,
@@ -97,7 +97,9 @@ export class GetCurrenciesQuery {
     return { currencies: enriched, total: result.total, page, limit };
   }
 
-  private async mapTickersToCurrencies(currencies: Currency[]): Promise<Currency[]> {
+  private async mapTickersToCurrencies(
+    currencies: CurrencyRecord[],
+  ): Promise<CurrencyWithMarketData[]> {
     if (!currencies || currencies.length === 0) return currencies;
     try {
       const baseSymbols = Array.from(
@@ -115,12 +117,13 @@ export class GetCurrenciesQuery {
       }
       return currencies.map((currency) => {
         const bestTicker = tickerByBase.get(currency.symbol.toUpperCase());
-        if (bestTicker) {
-          currency.lastPrice = bestTicker.lastPrice;
-          currency.priceChangePercent24h = bestTicker.change24h;
-          currency.volume24h = bestTicker.volume24h;
-        }
-        return currency;
+        if (!bestTicker) return currency;
+        return {
+          ...currency,
+          lastPrice: bestTicker.lastPrice,
+          priceChangePercent24h: bestTicker.change24h,
+          volume24h: bestTicker.volume24h,
+        };
       });
     } catch (err) {
       this.logger.warn(`Failed to map tickers to currencies: ${(err as Error).message}`);
@@ -128,7 +131,7 @@ export class GetCurrenciesQuery {
     }
   }
 
-  async getActive(): Promise<Currency[]> {
+  async getActive(): Promise<CurrencyRecord[]> {
     const cacheKey = `${CACHE_KEY_PREFIX}active`;
     return this.cacheService.getOrSet(
       cacheKey,
@@ -137,7 +140,7 @@ export class GetCurrenciesQuery {
     );
   }
 
-  async getTradable(): Promise<Currency[]> {
+  async getTradable(): Promise<CurrencyRecord[]> {
     const cacheKey = `${CACHE_KEY_PREFIX}tradable`;
     return this.cacheService.getOrSet(
       cacheKey,

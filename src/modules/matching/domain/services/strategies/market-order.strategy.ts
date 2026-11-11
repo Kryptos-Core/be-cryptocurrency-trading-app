@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import type {
   IMatchingStrategy,
   MatchingContext,
@@ -17,7 +16,6 @@ const SCALE_MULTIPLIER = 10n ** BigInt(DEFAULT_SCALE);
  *
  * Uses BigInt (int64 base units) for deterministic arithmetic — no floating-point rounding.
  */
-@Injectable()
 export class MarketOrderStrategy implements IMatchingStrategy {
 
   async match(

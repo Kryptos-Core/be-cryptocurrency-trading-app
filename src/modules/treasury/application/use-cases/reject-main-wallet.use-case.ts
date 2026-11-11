@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { MainWalletDto, TreasuryMainWalletService } from '../../treasury-main-wallet.service';
+import { TreasuryMainWalletService } from '../../treasury-main-wallet.service';
+import type { MainWalletDto } from '../../treasury-main-wallet.service';
 
 @Injectable()
 export class RejectMainWalletUseCase {

@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
-import {
-  type OnGatewayConnection,
-  type OnGatewayDisconnect,
+import type {
+  OnGatewayConnection,
+  OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -12,7 +12,8 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import { StreamChatUseCase, type StreamChatEvent } from './application/use-cases/stream-chat.use-case';
+import { StreamChatUseCase } from './application/use-cases/stream-chat.use-case';
+import type { StreamChatEvent } from './application/use-cases/stream-chat.use-case';
 
 const AI_ROOM = 'ai-assistant';
 const AUTH_TIMEOUT_MS = 10_000;

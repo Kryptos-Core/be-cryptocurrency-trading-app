@@ -1,15 +1,17 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, UpdateDateColumn } from 'typeorm';
-import {
-  BLOCKCHAIN_CHAIN_DB_VALUES,
-  type BlockchainChainDbValue,
+import type {
+  BlockchainChainDbValue,
 } from '@/common/constants/blockchain-chain-db';
 import {
   DECIMAL_36_18_DEFAULT_ZERO_STRING_COLUMN,
   DECIMAL_36_18_NULLABLE_COLUMN,
 } from '@/common/constants/column-types';
+import type {
+  TreasuryE2EConfigEnvironment,
+  TreasuryE2EConfigStatus,
+} from '@/modules/treasury-e2e-config/contracts';
 
-export type TreasuryE2EConfigEnvironment = 'development' | 'staging' | 'test' | 'production';
-export type TreasuryE2EConfigStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
+export type { TreasuryE2EConfigEnvironment, TreasuryE2EConfigStatus };
 
 @Entity('treasury_e2e_configs')
 @Index('idx_treasury_e2e_env_status', ['environment', 'status'])

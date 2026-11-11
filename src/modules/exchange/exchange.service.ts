@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import Decimal from 'decimal.js';
+import type Decimal from 'decimal.js';
 import { BinanceExchangeService } from './binance/binance.service';
 import type { ExchangeOrderParams, IExchangeProvider } from './interfaces/exchange.interface';
 import { MockExchangeService } from './mock/mock-exchange.service';

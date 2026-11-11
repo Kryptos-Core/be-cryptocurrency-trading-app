@@ -1,5 +1,5 @@
 import { BullModule, type BullRootModuleOptions } from '@nestjs/bull';
-import { Injectable, MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { Injectable, type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { JwtService } from '@nestjs/jwt';

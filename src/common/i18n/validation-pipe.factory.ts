@@ -1,7 +1,7 @@
-import { ValidationError, ValidationPipe } from '@nestjs/common';
+import { type ValidationError, ValidationPipe } from '@nestjs/common';
 import type { Request } from 'express';
 import { ValidationException } from '../exceptions';
-import { DEFAULT_LOCALE, I18nService, Locale } from '../i18n';
+import { DEFAULT_LOCALE, type I18nService, type Locale } from '../i18n';
 import { requestLocaleStore } from './i18n.service';
 
 /**

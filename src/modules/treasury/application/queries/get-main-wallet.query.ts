@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { TreasuryMainWalletRecord } from '@/modules/treasury';
 import {
-  type SupportedTreasuryChain,
   TreasuryMainWalletService,
 } from '../../treasury-main-wallet.service';
+import type {
+  SupportedTreasuryChain,
+} from '../../treasury-main-wallet.service';
+
 
 @Injectable()
 export class GetMainWalletQuery {

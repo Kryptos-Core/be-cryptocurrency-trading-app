@@ -5,7 +5,7 @@ import {
   isTradeExecutedOutboxPayloadV1,
   type TradeExecutedOutboxPayloadV1,
 } from '@/common/integration-events/trade-executed-outbox-payload';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import type { IntegrationOutbox } from '@/entities/integration-outbox.entity';
 import { ReadMarketOhlcv } from '@/entities/read-market-ohlcv.entity';
 
 const INTERVALS = [60, 300, 900, 3600, 14400, 86400] as const;

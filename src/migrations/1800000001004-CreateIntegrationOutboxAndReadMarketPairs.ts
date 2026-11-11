@@ -1,4 +1,4 @@
-import { type MigrationInterface, type QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateIntegrationOutboxAndReadMarketPairs1800000001004 implements MigrationInterface {
   name = 'CreateIntegrationOutboxAndReadMarketPairs1800000001004';

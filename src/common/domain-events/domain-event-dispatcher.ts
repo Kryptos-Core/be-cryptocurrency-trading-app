@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { DomainEvent } from './base.event';
+import type { DomainEvent } from './base.event';
 
 export type DomainEventHandler<T extends DomainEvent = DomainEvent> = (
   event: T,

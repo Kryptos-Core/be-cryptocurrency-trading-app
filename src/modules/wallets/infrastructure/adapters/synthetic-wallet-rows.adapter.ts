@@ -1,9 +1,9 @@
-import type { Currency } from '@/entities/currency.entity';
+import { mapTradableCurrenciesToSyntheticWalletRows } from '../../application/helpers/synthetic-zero-wallet-rows';
 import type {
   SyntheticWalletRow,
   SyntheticWalletRowsPort,
+  SyntheticWalletSourceCurrency,
 } from '../../domain/ports/synthetic-wallet-rows.port';
-import { mapTradableCurrenciesToSyntheticWalletRows } from '../../application/helpers/synthetic-zero-wallet-rows';
 
 /**
  * Concrete adapter implementing `SyntheticWalletRowsPort` for use outside
@@ -11,6 +11,6 @@ import { mapTradableCurrenciesToSyntheticWalletRows } from '../../application/he
  * helper to keep the build logic in one place.
  */
 export const SyntheticWalletRowsAdapter: SyntheticWalletRowsPort = {
-  build: (currencies: Currency[]): SyntheticWalletRow[] =>
+  build: (currencies: SyntheticWalletSourceCurrency[]): SyntheticWalletRow[] =>
     mapTradableCurrenciesToSyntheticWalletRows(currencies),
 };

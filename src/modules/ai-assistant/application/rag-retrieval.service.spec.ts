@@ -1,6 +1,6 @@
 import { RagRetrievalService } from './rag-retrieval.service';
-import { VilaoEmbeddingClient } from '../infrastructure/llm/vilao-embedding.client';
-import { DOC_CHUNK_REPOSITORY, type AiDocChunkRepository } from '../domain/ports';
+import type { VilaoEmbeddingClient } from '../infrastructure/llm/vilao-embedding.client';
+import type { AiDocChunkRepository } from '../domain/ports';
 import type { AiDocChunk } from '../domain/entities/conversation';
 
 const chunk = (overrides: Partial<AiDocChunk> = {}): AiDocChunk => ({

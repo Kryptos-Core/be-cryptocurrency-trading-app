@@ -1,5 +1,5 @@
 import { CreateConversationUseCase } from './create-conversation.use-case';
-import { CONVERSATION_REPOSITORY, type AiConversationRepository } from '../../domain/ports';
+import type { AiConversationRepository } from '../../domain/ports';
 import { ClassifyIntentUseCase } from './classify-intent.use-case';
 import type { VilaoLlmClient } from '../../infrastructure/llm/vilao-llm.client';
 import type { AiConversation, AiMessage } from '../../domain/entities/conversation';
@@ -55,7 +55,7 @@ describe('CreateConversationUseCase', () => {
       execute: jest.fn().mockResolvedValue('market'),
     } as unknown as ClassifyIntentUseCase;
     const uc = new CreateConversationUseCase(classifyIntent, repo);
-    const result = await uc.execute({
+    const _result = await uc.execute({
       userId: 'user-1',
       firstMessage: 'Giá BTC hôm nay?',
     });

@@ -1,15 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type EntityManager } from 'typeorm';
-import { BaseRepository } from '@/common/repositories';
+import { DataSource } from 'typeorm';
+import type { EntityManager } from 'typeorm';
+import type { TransactionContext } from '@/common/types/transaction-context';
 import { FiatDeposit } from '@/entities/fiat-deposit.entity';
+import type { FiatDepositRecord, FiatDepositStatus } from '../contracts';
+import type { FiatDepositRepositoryPort } from '../domain/ports';
 
 type DepositRow = Record<string, unknown>;
 
 @Injectable()
-export class FiatDepositRepository extends BaseRepository<FiatDeposit> {
-  constructor(dataSource: DataSource) {
-    super(FiatDeposit, dataSource);
-  }
+export class FiatDepositRepository implements FiatDepositRepositoryPort {
+  constructor(private readonly dataSource: DataSource) {}
 
   async createDeposit(
     depositId: string,
@@ -17,9 +18,9 @@ export class FiatDepositRepository extends BaseRepository<FiatDeposit> {
     amount: string,
     orderCode: number,
     checkoutUrl: string,
-    manager?: EntityManager,
-  ): Promise<FiatDeposit> {
-    const rows = await (manager ?? this.dataSource).query(
+    ctx?: TransactionContext,
+  ): Promise<FiatDepositRecord> {
+    const rows = await this.queryer(ctx).query(
       `INSERT INTO fiat_deposits (
          deposit_id, user_id, amount, status, order_code, checkout_url, created_at, updated_at
        ) VALUES (
@@ -35,10 +36,10 @@ export class FiatDepositRepository extends BaseRepository<FiatDeposit> {
 
   async updateStatus(
     orderCode: number,
-    status: 'PENDING' | 'PAID' | 'CANCELLED',
-    manager?: EntityManager,
-  ): Promise<FiatDeposit> {
-    const rows = await (manager ?? this.dataSource).query(
+    status: FiatDepositStatus,
+    ctx?: TransactionContext,
+  ): Promise<FiatDepositRecord> {
+    const rows = await this.queryer(ctx).query(
       `UPDATE fiat_deposits
        SET status = $2,
            updated_at = NOW()
@@ -51,7 +52,7 @@ export class FiatDepositRepository extends BaseRepository<FiatDeposit> {
     return this.mapRow(row);
   }
 
-  async findByOrderCode(orderCode: number): Promise<FiatDeposit | null> {
+  async findByOrderCode(orderCode: number): Promise<FiatDepositRecord | null> {
     const rows = await this.dataSource.query(
       `SELECT deposit_id, user_id, amount, status, order_code, checkout_url, created_at, updated_at
        FROM fiat_deposits
@@ -62,7 +63,7 @@ export class FiatDepositRepository extends BaseRepository<FiatDeposit> {
     return rows?.[0] ? this.mapRow(rows[0]) : null;
   }
 
-  async findByUser(userId: string): Promise<FiatDeposit[]> {
+  async findByUser(userId: string): Promise<FiatDepositRecord[]> {
     const rows = await this.dataSource.query(
       `SELECT deposit_id, user_id, amount, status, order_code, checkout_url, created_at, updated_at
        FROM fiat_deposits
@@ -78,7 +79,7 @@ export class FiatDepositRepository extends BaseRepository<FiatDeposit> {
     status?: string;
     skip: number;
     limit: number;
-  }): Promise<{ items: FiatDeposit[]; total: number }> {
+  }): Promise<{ items: FiatDepositRecord[]; total: number }> {
     const repo = this.dataSource.getRepository(FiatDeposit);
     const qb = repo.createQueryBuilder('d').orderBy('d.created_at', 'DESC');
 
@@ -86,19 +87,42 @@ export class FiatDepositRepository extends BaseRepository<FiatDeposit> {
     if (params.status) qb.andWhere('d.status = :status', { status: params.status });
 
     const [items, total] = await qb.skip(params.skip).take(params.limit).getManyAndCount();
-    return { items, total };
+    return { items: items.map((item) => this.mapEntityToRecord(item)), total };
   }
 
-  private mapRow(row: DepositRow): FiatDeposit {
-    const deposit = new FiatDeposit();
-    deposit.deposit_id = String(row.deposit_id ?? '');
-    deposit.user_id = String(row.user_id ?? '');
-    deposit.amount = String(row.amount ?? '0');
-    deposit.status = row.status as FiatDeposit['status'];
-    deposit.order_code = Number(row.order_code ?? 0);
-    deposit.checkout_url = row.checkout_url != null ? String(row.checkout_url) : null;
-    deposit.created_at = row.created_at as Date;
-    deposit.updated_at = row.updated_at as Date;
-    return deposit;
+  async transaction<R>(fn: (ctx: TransactionContext) => Promise<R>): Promise<R> {
+    return this.dataSource.transaction((manager: EntityManager) =>
+      fn(manager as unknown as TransactionContext),
+    );
+  }
+
+  private queryer(ctx?: TransactionContext): DataSource | EntityManager {
+    return (ctx as EntityManager | undefined) ?? this.dataSource;
+  }
+
+  private mapRow(row: DepositRow): FiatDepositRecord {
+    return {
+      deposit_id: String(row.deposit_id ?? ''),
+      user_id: String(row.user_id ?? ''),
+      amount: String(row.amount ?? '0'),
+      status: row.status as FiatDepositStatus,
+      order_code: Number(row.order_code ?? 0),
+      checkout_url: row.checkout_url != null ? String(row.checkout_url) : null,
+      created_at: row.created_at as Date,
+      updated_at: row.updated_at as Date,
+    };
+  }
+
+  private mapEntityToRecord(entity: FiatDeposit): FiatDepositRecord {
+    return {
+      deposit_id: entity.deposit_id,
+      user_id: entity.user_id,
+      amount: entity.amount,
+      status: entity.status,
+      order_code: entity.order_code,
+      checkout_url: entity.checkout_url ?? null,
+      created_at: entity.created_at,
+      updated_at: entity.updated_at,
+    };
   }
 }

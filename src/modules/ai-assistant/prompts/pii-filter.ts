@@ -11,7 +11,7 @@ const SENSITIVE_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: 'mnemonic_24', regex: /\b([a-zA-Z]{3,}\s){23,}[a-zA-Z]{3,}\b/ },
   { label: 'jwt', regex: /eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}/ },
   { label: 'binance_key', regex: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/ },
-  { label: 'otp_code', regex: /\b(otp|mã otp|verification code|2fa code)\s*[:\-]?\s*\d{4,8}\b/i },
+  { label: 'otp_code', regex: /\b(otp|mã otp|verification code|2fa code)\s*[:-]?\s*\d{4,8}\b/i },
   { label: 'password_phrase', regex: /\b(password|mật khẩu|passwd|pwd)\s*[:=]\s*\S+/i },
   { label: 'seed_phrase_question', regex: /\b(seed phrase|recovery phrase|mnemonic|private key|secret key)\b/i },
 ];

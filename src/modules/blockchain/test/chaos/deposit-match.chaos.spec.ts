@@ -12,10 +12,10 @@
  */
 
 import { OnchainTxStatus, UserRole } from '@/common/enums';
-import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
-import { UnitOfWork } from '@/common/unit-of-work/unit-of-work';
+import type { OutboxAppender } from '@/common/outbox/outbox-appender.service';
+import type { UnitOfWork } from '@/common/unit-of-work/unit-of-work';
 import { DepositMatchService } from '../../application/use-cases/deposits/deposit-match.service';
-import { OnchainDepositService } from '../../application/use-cases/deposits/onchain-deposit.service';
+import type { OnchainDepositService } from '../../application/use-cases/deposits/onchain-deposit.service';
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
-import type { DeepPartial } from 'typeorm';
 import type {
+  DomainPartial,
   TreasuryMainWalletChain,
   TreasuryMainWalletRecord,
 } from '@/modules/treasury/contracts';
@@ -20,8 +20,10 @@ export interface TreasuryMainWalletRepositoryPort {
   findActiveDefaultOnChain(
     chain: TreasuryMainWalletChain,
   ): Promise<TreasuryMainWalletRecord | null>;
-  saveWallet(wallet: DeepPartial<TreasuryMainWalletRecord>): Promise<TreasuryMainWalletRecord>;
-  saveNew(partial: DeepPartial<TreasuryMainWalletRecord>): Promise<TreasuryMainWalletRecord>;
+  saveWallet(wallet: DomainPartial<TreasuryMainWalletRecord>): Promise<TreasuryMainWalletRecord>;
+  saveNew(
+    partial: DomainPartial<TreasuryMainWalletRecord>,
+  ): Promise<TreasuryMainWalletRecord>;
   clearDefaultAndSetMainWallet(chain: TreasuryMainWalletChain, mainWalletId: string): Promise<void>;
   updateLabel(mainWalletId: string, label: string | null): Promise<void>;
   countActiveOthersOnChainExcluding(

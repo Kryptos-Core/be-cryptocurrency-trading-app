@@ -1,8 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, } from '@nestjs/common';
 import { VilaoEmbeddingClient } from '../infrastructure/llm/vilao-embedding.client';
 import { DOC_CHUNK_REPOSITORY, type AiDocChunkRepository } from '../domain/ports';
 import { Inject } from '@nestjs/common';
-import type { AiDocChunk } from '../domain/entities/conversation';
 
 export interface RetrievedChunk {
   chunk_id: string;
@@ -18,7 +17,6 @@ const DEFAULT_TOP_K = 5;
 
 @Injectable()
 export class RagRetrievalService {
-  private readonly logger = new Logger(RagRetrievalService.name);
   private cache: Array<{ id: string; embedding: number[] }> = [];
 
   constructor(

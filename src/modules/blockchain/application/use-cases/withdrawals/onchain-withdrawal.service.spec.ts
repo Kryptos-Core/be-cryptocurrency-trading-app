@@ -4,24 +4,20 @@ import {
   BlockchainNetwork,
   OnchainTxStatus,
   OnchainTxType,
-  WalletReferenceType,
-  WalletTransactionAction,
 } from '@/common/enums';
 import { ConflictException } from '@/common/exceptions';
 import { DEFAULT_LOCALE, I18nService } from '@/common/i18n';
-import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
 import { CacheService } from '@/common/services';
 import { SystemConfigService } from '@/modules/system-config/system-config.service';
 import { WalletsService } from '@/modules/wallets/wallets.service';
 import { UsersService } from '@/modules/users/users.service';
 import {
   CURRENCY_REPOSITORY,
-  type CurrencyRepositoryPort,
 } from '@/modules/currencies/domain/ports';
 import { USERS_REPOSITORY } from '@/modules/users';
 import { NotificationsService } from '@/modules/notifications/notifications.service';
 import { BlockchainProviderFactory } from '../../../blockchain-provider.factory';
-import { ONCHAIN_TRANSACTION_REPOSITORY, type OnchainTransactionRepositoryPort } from '../../../domain/ports';
+import { ONCHAIN_TRANSACTION_REPOSITORY, } from '../../../domain/ports';
 import { WalletLinkingService } from '../wallet-linking/wallet-linking.service';
 import { OnchainWithdrawalService } from './onchain-withdrawal.service';
 import { TransactionWalletService } from '@/modules/treasury/transaction-wallet.service';
@@ -166,7 +162,7 @@ describe('OnchainWithdrawalService — Fraud Detection', () => {
     jest.clearAllMocks();
   });
 
-  async function buildValidRequest(overrides: Partial<Parameters<typeof walletLinkingService.getLinkedWallet.mock.calls[0]>[0]> = {}) {
+  async function buildValidRequest(_overrides: Partial<Parameters<typeof walletLinkingService.getLinkedWallet.mock.calls[0]>[0]> = {}) {
     walletLinkingService.getLinkedWallet.mockResolvedValue({
       link_id: WALLET_ID,
       user_id: USER_ID,

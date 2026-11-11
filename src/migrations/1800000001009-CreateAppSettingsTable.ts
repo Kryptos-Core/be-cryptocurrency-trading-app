@@ -1,4 +1,4 @@
-import { type MigrationInterface, type QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateAppSettingsTable1800000001009 implements MigrationInterface {
   name = 'CreateAppSettingsTable1800000001009';

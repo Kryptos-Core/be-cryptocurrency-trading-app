@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BusinessException } from '@/common/exceptions';
-import type { Order } from '@/entities/order.entity';
+import type { OrderRecord } from '@/modules/orders/contracts';
 import { FindAllOrdersAdminQuery } from '@/modules/orders/application/queries/find-all-orders-admin.query';
 import { FindOneOrderQuery } from '@/modules/orders/application/queries/find-one-order.query';
 import { FindOrdersByUserQuery } from '@/modules/orders/application/queries/find-orders-by-user.query';
@@ -30,18 +30,18 @@ export class OrdersService {
     private readonly listOpenOrdersForPairQuery: ListOpenOrdersForPairQuery,
   ) {}
 
-  create(input: { userId: string; dto: CreateOrderDto }): Promise<Order> {
+  create(input: { userId: string; dto: CreateOrderDto }): Promise<OrderRecord> {
     return this.createOrderUseCase.execute(new CreateOrderCommand(input.userId, input.dto));
   }
 
-  cancel(input: { userId: string; orderId: string; idempotencyKey?: string }): Promise<Order> {
+  cancel(input: { userId: string; orderId: string; idempotencyKey?: string }): Promise<OrderRecord> {
     return this.cancelOrderUseCase.execute(
       new CancelOrderCommand(input.userId, input.orderId, input.idempotencyKey),
     );
   }
 
   async createBatch(command: { userId: string; dto: CreateBatchOrderDto }): Promise<{
-    created: Order[];
+    created: OrderRecord[];
     count: number;
   }> {
     const { userId, dto } = command;
@@ -60,7 +60,7 @@ export class OrdersService {
   }
 
   async cancelBatch(command: { userId: string; dto: CancelBatchOrderDto }): Promise<{
-    cancelled: Order[];
+    cancelled: OrderRecord[];
     count: number;
   }> {
     const { userId, dto } = command;
@@ -80,11 +80,11 @@ export class OrdersService {
     return { cancelled, count: cancelled.length };
   }
 
-  listOpenOrdersForPair(userId: string, pairId: string): Promise<Order[]> {
+  listOpenOrdersForPair(userId: string, pairId: string): Promise<OrderRecord[]> {
     return this.listOpenOrdersForPairQuery.execute(userId, pairId);
   }
 
-  async cancelOpenOrdersForPair(userId: string, pairId: string): Promise<Order[]> {
+  async cancelOpenOrdersForPair(userId: string, pairId: string): Promise<OrderRecord[]> {
     const openOrders = await this.listOpenOrdersForPairQuery.execute(userId, pairId);
     if (openOrders.length === 0) {
       return [];
@@ -92,7 +92,7 @@ export class OrdersService {
     return Promise.all(openOrders.map((order) => this.cancel({ userId, orderId: order.order_id })));
   }
 
-  findOne(orderId: string, userId: string): Promise<Order> {
+  findOne(orderId: string, userId: string): Promise<OrderRecord> {
     return this.findOneOrderQuery.execute(orderId, userId);
   }
 

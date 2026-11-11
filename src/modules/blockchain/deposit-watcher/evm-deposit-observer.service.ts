@@ -3,7 +3,7 @@ import { EVM_USDT_CONTRACT, evmUsdtDecimals } from '@/common/constants/evm-usdt-
 import { BlockchainNetwork } from '@/common/enums';
 import { ManagedWalletsService } from '@/modules/managed-wallets/managed-wallets.service';
 import { BlockchainProviderFactory } from '../blockchain-provider.factory';
-import { EthereumProvider } from '../infrastructure/providers/ethereum.provider';
+import type { EthereumProvider } from '../infrastructure/providers/ethereum.provider';
 import { DepositIngestionService } from './deposit-ingestion.service';
 import { DepositWatcherConfigService } from './deposit-watcher-config.service';
 import { DepositWatcherCursorRepository } from './deposit-watcher-cursor.repository';

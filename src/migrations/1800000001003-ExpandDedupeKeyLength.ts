@@ -1,4 +1,4 @@
-import { type MigrationInterface, type QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class ExpandDedupeKeyLength1800000001003 implements MigrationInterface {
   name = 'ExpandDedupeKeyLength1800000001003';

@@ -81,7 +81,7 @@ export class ManagedWalletsService {
     private readonly transactionWalletService: TransactionWalletService,
     private readonly systemConfigService: SystemConfigService,
     private readonly onchainChainPickerService: OnchainChainPickerService,
-    private readonly treasuryMainWalletService: TreasuryMainWalletService,
+    readonly _treasuryMainWalletService: TreasuryMainWalletService,
   ) {}
 
   async createWallet(

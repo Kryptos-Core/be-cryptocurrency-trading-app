@@ -1,5 +1,5 @@
 import { BullModule } from '@nestjs/bull';
-import { forwardRef, Inject, Module, Optional } from '@nestjs/common';
+import { forwardRef, Module, } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MarketOhlcvReadModelSyncApplierService } from '@/common/read-model/market-ohlcv-read-model-sync-applier.service';

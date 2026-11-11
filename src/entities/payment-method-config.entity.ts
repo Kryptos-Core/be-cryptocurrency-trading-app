@@ -1,7 +1,10 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, UpdateDateColumn } from 'typeorm';
+import type {
+  PaymentMethodStatus,
+  PaymentMethodType,
+} from '@/modules/payment-config/contracts';
 
-export type PaymentMethodType = 'PAYOS' | 'ETH' | 'TRON' | 'SOL' | 'BSC';
-export type PaymentMethodStatus = 'ACTIVE' | 'TRANSITIONING' | 'INACTIVE';
+export type { PaymentMethodStatus, PaymentMethodType };
 
 /**
  * PaymentMethodConfig Entity

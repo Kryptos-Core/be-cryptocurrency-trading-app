@@ -53,7 +53,6 @@ describe('DomainError', () => {
   });
 
   it('preserves cause for error chaining', () => {
-    const root = new Error('root cause');
     const err = new TestError({ chain: 'x' });
     // Even though we don't pass cause here, ensure API doesn't break
     expect(err.cause).toBeUndefined();

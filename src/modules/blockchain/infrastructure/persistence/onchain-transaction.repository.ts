@@ -1,9 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { uuidv7 } from 'uuidv7';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { calcSkip } from '@/common/utils/pagination.util';
 import { OnchainTransaction } from '@/modules/blockchain';
+import type {
+  BlockchainOnchainTransactionRecord,
+  BlockchainOnchainTransactionWriteInput,
+} from '@/modules/blockchain/contracts';
 import type {
   AdminUnmatchedDepositFilters,
   AdminUnmatchedDepositRowDto,
@@ -522,7 +527,92 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
     );
   }
 
+  async hasLedgerEntry(
+    params: {
+      userId: string;
+      currencyId: string;
+      refType: string;
+      refId: number | string;
+      direction: 'CREDIT' | 'DEBIT';
+    },
+    ctx?: TransactionContext,
+  ): Promise<boolean> {
+    const runner = ctx ? toEntityManager(ctx) : this.dataSource;
+    const rows = await runner.query(
+      pg(`SELECT ledger_id FROM wallet_ledger
+          WHERE user_id = ? AND currency_id = ? AND ref_type = ? AND ref_id = ? AND direction = ?
+          LIMIT 1`),
+      [params.userId, params.currencyId, params.refType, String(params.refId), params.direction],
+    );
+    return Array.isArray(rows) && rows.length > 0;
+  }
+
+  async createUnmatchedDepositWithinTransaction(
+    ctx: TransactionContext,
+    data: BlockchainOnchainTransactionWriteInput,
+  ): Promise<BlockchainOnchainTransactionRecord | null> {
+    const manager = toEntityManager(ctx);
+    const repo = manager.getRepository(OnchainTransaction);
+
+    const existing = await repo.findOne({
+      where: {
+        chain: data.chain as OnchainTransaction['chain'],
+        tx_hash: data.tx_hash ?? undefined,
+        log_index: data.log_index ?? 0,
+      },
+      select: ['tx_id'],
+    });
+    if (existing) return null;
+
+    const entity = repo.create({
+      tx_id: uuidv7(),
+      user_id: data.user_id ?? null,
+      linked_wallet_id: data.linked_wallet_id ?? null,
+      treasury_operation_id: data.treasury_operation_id ?? null,
+      chain: data.chain as OnchainTransaction['chain'],
+      type: data.type as OnchainTransaction['type'],
+      asset: (data.asset ?? 'NATIVE') as OnchainTransaction['asset'],
+      tx_hash: data.tx_hash ?? null,
+      log_index: data.log_index ?? 0,
+      from_address: data.from_address ?? null,
+      to_address: data.to_address ?? '',
+      amount: data.amount ?? '0',
+      confirmations: data.confirmations ?? 0,
+      status: data.status as OnchainTransaction['status'],
+      confirmed_at: data.confirmed_at ?? null,
+      credited_currency_id: data.credited_currency_id ?? null,
+      credited_amount: data.credited_amount ?? null,
+      conversion_rate: data.conversion_rate ?? null,
+    });
+    const saved = await repo.save(entity);
+    return this.mapEntityToRecord(saved);
+  }
+
   // ─── Helpers ──────────────────────────────────────────────────────────
+
+  private mapEntityToRecord(entity: OnchainTransaction): BlockchainOnchainTransactionRecord {
+    return {
+      tx_id: entity.tx_id,
+      user_id: entity.user_id,
+      linked_wallet_id: entity.linked_wallet_id,
+      chain: entity.chain,
+      type: entity.type,
+      tx_hash: entity.tx_hash,
+      log_index: entity.log_index,
+      from_address: entity.from_address,
+      to_address: entity.to_address,
+      amount: entity.amount,
+      confirmations: entity.confirmations,
+      status: entity.status,
+      confirmed_at: entity.confirmed_at,
+      credited_currency_id: entity.credited_currency_id,
+      credited_amount: entity.credited_amount,
+      conversion_rate: entity.conversion_rate,
+      treasury_operation_id: entity.treasury_operation_id,
+      asset: entity.asset,
+      created_at: entity.created_at,
+    };
+  }
 
   private mapTxRow(r: Record<string, unknown>): OnchainTxRowDto {
     return {

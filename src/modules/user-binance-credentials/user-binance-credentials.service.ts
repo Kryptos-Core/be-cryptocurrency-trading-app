@@ -2,11 +2,15 @@ import { Injectable, Logger } from '@nestjs/common';
 import { BinanceRestClient } from '@/modules/binance-rest/binance-rest-client.service';
 import {
   SaveBinanceCredentialsDto,
+} from './dto';
+import type {
   BinanceCredentialsSummaryDto,
   SaveBinanceCredentialsResponseDto,
   TestConnectionResponseDto,
 } from './dto';
-import { BinanceCredentialsEncryptionService, BinanceRawCredentials } from './infrastructure/binance-credentials-encryption.service';
+
+import { BinanceCredentialsEncryptionService } from './infrastructure/binance-credentials-encryption.service';
+import { BinanceRawCredentials } from './infrastructure/binance-credentials-encryption.service';
 import { UserBinanceCredentialsRepository } from './infrastructure/user-binance-credentials.repository';
 
 @Injectable()

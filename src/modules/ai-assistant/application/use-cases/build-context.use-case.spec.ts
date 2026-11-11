@@ -1,9 +1,9 @@
 import { BuildContextUseCase } from './build-context.use-case';
-import { CONVERSATION_REPOSITORY, type AiConversationRepository } from '../../domain/ports';
-import { ClassifyIntentUseCase } from './classify-intent.use-case';
-import { RagRetrievalService } from '../rag-retrieval.service';
-import { MarketContextTool } from '../../infrastructure/tools/market-context.tool';
-import { UserContextTool } from '../../infrastructure/tools/user-context.tool';
+import type { AiConversationRepository } from '../../domain/ports';
+import type { ClassifyIntentUseCase } from './classify-intent.use-case';
+import type { RagRetrievalService } from '../rag-retrieval.service';
+import type { MarketContextTool } from '../../infrastructure/tools/market-context.tool';
+import type { UserContextTool } from '../../infrastructure/tools/user-context.tool';
 import type { VilaoLlmClient } from '../../infrastructure/llm/vilao-llm.client';
 import type { AiConversation, AiMessage } from '../../domain/entities/conversation';
 

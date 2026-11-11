@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { trace } from '@opentelemetry/api';
 import { MetricsService } from '@/telemetry/metrics.service';
 import { MarketOhlcvReadModelSyncApplierService } from '@/common/read-model/market-ohlcv-read-model-sync-applier.service';
@@ -82,7 +82,7 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
   private initializeCircuitBreakers(): void {
     // Initialize circuit breakers for all consumers
     for (const consumerName of Object.values(PROJECTION_CONSUMERS)) {
-      const cb = this.circuitBreakerRegistry.getOrCreate(consumerName);
+      const _cb = this.circuitBreakerRegistry.getOrCreate(consumerName);
       this.metricsService.setProjectionConsumerState(consumerName, CircuitBreakerState.CLOSED);
     }
   }

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { JwtModule, JwtModuleOptions } from '@nestjs/jwt';
+import { JwtModule, type JwtModuleOptions } from '@nestjs/jwt';
 import { AiConversation } from '@/entities/ai-conversation.entity';
 import { AiConversationDocChunk } from '@/entities/ai-conversation-doc-chunk.entity';
 import { AiMessage } from '@/entities/ai-message.entity';

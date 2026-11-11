@@ -12,7 +12,7 @@ import { CacheService } from '@/common/services';
 import { runInSpan } from '@/common/telemetry';
 import { getEntityManagerFromTransactionContext } from '@/common/typeorm/entity-manager-from-context';
 import { UnitOfWork } from '@/common/unit-of-work/unit-of-work';
-import { MarketPair } from '@/entities/market-pair.entity';
+import type { MarketPairInput } from '@/modules/markets/contracts';
 import { CurrenciesService } from '@/modules/currencies/currencies.service';
 import type { MarketPairRecord } from '@/modules/markets';
 import {
@@ -372,7 +372,7 @@ export class MarketsService implements OnModuleInit {
 
     this.logger.log(`Market pair created: ${created.symbol} (ID: ${created.pair_id})`);
 
-    return this.mapMarketPairEntityToRecord(created);
+    return created;
   }
 
   /**
@@ -474,7 +474,7 @@ export class MarketsService implements OnModuleInit {
       const result = await this.marketRepository.updateWithinTransaction(
         ctx,
         pairId,
-        updateData as Partial<MarketPair>,
+        updateData as MarketPairInput,
       );
       await this.outboxAppender.append(em, {
         aggregateType: 'MarketPair',
@@ -495,7 +495,7 @@ export class MarketsService implements OnModuleInit {
 
     this.logger.log(`Market pair updated: ${updatedEntity.symbol} (ID: ${pairId})`);
 
-    return this.mapMarketPairEntityToRecord(updatedEntity);
+    return updatedEntity;
   }
 
   /**
@@ -506,7 +506,7 @@ export class MarketsService implements OnModuleInit {
     await this.findOne(pairId);
 
     // Soft delete by setting is_active to false
-    await this.marketRepository.update(pairId, { is_active: false } as Partial<MarketPair>);
+    await this.marketRepository.update(pairId, { is_active: false });
 
     // Invalidate cache
     await this.invalidateCache();
@@ -834,9 +834,7 @@ export class MarketsService implements OnModuleInit {
           pair_id: trade.pair_id,
           price: trade.price?.toString() || '0',
           amount: trade.amount?.toString() || '0',
-          side:
-            (trade as unknown as { taker_order?: { side?: 'BUY' | 'SELL' } }).taker_order?.side ??
-            'BUY',
+          side: trade.taker_side ?? 'BUY',
           created_at: trade.created_at,
         }));
       },
@@ -960,24 +958,6 @@ export class MarketsService implements OnModuleInit {
   async getDepthSnapshotBySymbol(symbol: string, depth: number): Promise<DepthSnapshot> {
     const pair = await this.findBySymbol(symbol);
     return this.getDepthSnapshot(pair.pair_id, depth);
-  }
-
-  private mapMarketPairEntityToRecord(pair: MarketPair): MarketPairRecord {
-    return {
-      pair_id: pair.pair_id,
-      symbol: pair.symbol,
-      base_currency_id: pair.base_currency_id,
-      quote_currency_id: pair.quote_currency_id,
-      status: pair.is_active ? 'ACTIVE' : 'INACTIVE',
-      amount_scale: pair.amount_scale,
-      price_scale: pair.price_scale,
-      min_order_amount: pair.min_order_amount,
-      maker_fee_rate: pair.maker_fee_rate,
-      taker_fee_rate: pair.taker_fee_rate,
-      is_active: pair.is_active,
-      created_at: pair.created_at,
-      updated_at: (pair as { updated_at?: Date }).updated_at ?? pair.created_at,
-    };
   }
 
   /**

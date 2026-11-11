@@ -1,6 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, } from '@nestjs/common';
 import { uuidv7 } from 'uuidv7';
-import { VilaoLlmClient, ChatMessage, ChatRequest } from '../../infrastructure/llm/vilao-llm.client';
+import {
+  VilaoLlmClient,
+  ChatMessage,
+  ChatRequest,
+} from '../../infrastructure/llm/vilao-llm.client';
+import type {
+  ChatResponse,
+} from '../../infrastructure/llm/vilao-llm.client';
+
 import { CONVERSATION_REPOSITORY } from '../../domain/ports';
 import { Inject } from '@nestjs/common';
 import type { AiConversationRepository } from '../../domain/ports';
@@ -32,12 +40,11 @@ const MAX_OUTPUT_TOKENS = 800;
 
 @Injectable()
 export class StreamChatUseCase {
-  private readonly logger = new Logger(StreamChatUseCase.name);
 
   constructor(
     private readonly llm: VilaoLlmClient,
     private readonly buildContext: BuildContextUseCase,
-    private readonly classifyIntent: ClassifyIntentUseCase,
+    readonly _classifyIntent: ClassifyIntentUseCase,
     private readonly quota: AiQuotaService,
     @Inject(CONVERSATION_REPOSITORY)
     private readonly repo: AiConversationRepository,
@@ -150,7 +157,7 @@ export class StreamChatUseCase {
             signal: input.signal,
           };
 
-          let response;
+          let response: ChatResponse;
           try {
             response = await this.llm.chat(req);
           } catch (err) {
@@ -264,7 +271,7 @@ function deriveTitle(text: string, maxLen = 50): string {
   const stripped = cleaned.replace(/[?.!,;:\u2026]+\s*$/u, '').trim();
   const candidate = stripped || cleaned;
   if (candidate.length <= maxLen) return capitalize(candidate);
-  return capitalize(candidate.slice(0, maxLen - 1).trimEnd()) + '…';
+  return `${capitalize(candidate.slice(0, maxLen - 1).trimEnd())}…`;
 }
 
 function capitalize(s: string): string {

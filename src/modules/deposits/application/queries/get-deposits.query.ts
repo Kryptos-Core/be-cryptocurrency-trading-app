@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { FiatDeposit } from '@/entities/fiat-deposit.entity';
+import type { FiatDepositRecord } from '../../contracts';
 import { DepositsService } from '../../deposits.service';
 
 export interface GetDepositsForAdminParams {
@@ -20,13 +20,13 @@ export class GetDepositsQuery {
   constructor(private readonly depositsService: DepositsService) {}
 
   /** Get deposits for the calling user. */
-  async getMyDeposits(userId: string): Promise<FiatDeposit[]> {
+  async getMyDeposits(userId: string): Promise<FiatDepositRecord[]> {
     return this.depositsService.getMyDeposits(userId);
   }
 
   /** Get all deposits for admin dashboard (paginated + filterable). */
   async getAllForAdmin(params: GetDepositsForAdminParams): Promise<{
-    items: FiatDeposit[];
+    items: FiatDepositRecord[];
     total: number;
     page: number;
     limit: number;

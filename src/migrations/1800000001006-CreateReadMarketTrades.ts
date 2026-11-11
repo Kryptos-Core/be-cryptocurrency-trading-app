@@ -1,4 +1,4 @@
-import { type MigrationInterface, type QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateReadMarketTrades1800000001006 implements MigrationInterface {
   name = 'CreateReadMarketTrades1800000001006';

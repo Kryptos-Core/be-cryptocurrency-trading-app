@@ -1,11 +1,11 @@
 import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '@/common/services';
-import type { Currency } from '@/entities/currency.entity';
+import type { CurrencyRecord } from '../../contracts';
 import { CURRENCY_REPOSITORY, type CurrencyRepositoryPort } from '../../domain/ports';
 import type { CreateCurrencyDto } from '../../dto';
 
 export interface CreateCurrencyResult {
-  currency: Currency;
+  currency: CurrencyRecord;
 }
 
 @Injectable()

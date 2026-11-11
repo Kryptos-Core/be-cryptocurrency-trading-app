@@ -8,7 +8,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import type { PaymentMethodType } from '@/entities/payment-method-config.entity';
+import type { PaymentMethodType } from '../contracts';
 
 export class CreatePaymentConfigDto {
   @IsEnum(['PAYOS', 'ETH', 'TRON', 'SOL', 'BSC'])

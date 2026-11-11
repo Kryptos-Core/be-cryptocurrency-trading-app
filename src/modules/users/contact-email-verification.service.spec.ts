@@ -1,5 +1,4 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@/common/exceptions';
 import { CacheService, MailService } from '@/common/services';
 import { ONCHAIN_TRANSACTION_REPOSITORY } from '@/modules/blockchain/domain/ports';
 import { SystemConfigService } from '@/modules/system-config/system-config.service';
@@ -11,7 +10,7 @@ describe('ContactEmailVerificationService', () => {
   let usersRepository: jest.Mocked<any>;
   let cacheService: jest.Mocked<CacheService>;
   let mailService: jest.Mocked<MailService>;
-  let onchainTxRepo: jest.Mocked<any>;
+  let _onchainTxRepo: jest.Mocked<any>;
   let systemConfigService: jest.Mocked<SystemConfigService>;
 
   const mockUser = {
@@ -59,7 +58,7 @@ describe('ContactEmailVerificationService', () => {
     usersRepository = module.get(USERS_REPOSITORY);
     cacheService = module.get(CacheService);
     mailService = module.get(MailService);
-    onchainTxRepo = module.get(ONCHAIN_TRANSACTION_REPOSITORY);
+    _onchainTxRepo = module.get(ONCHAIN_TRANSACTION_REPOSITORY);
     systemConfigService = module.get(SystemConfigService);
   });
 
@@ -119,7 +118,7 @@ describe('ContactEmailVerificationService', () => {
         .mockResolvedValueOnce(mockUser)
         .mockResolvedValueOnce(updatedUser);
 
-      const result = await service.verifyAndUpdateEmail('user-1', 'real@example.com', '123456');
+      const _result = await service.verifyAndUpdateEmail('user-1', 'real@example.com', '123456');
 
       expect(usersRepository.setEmailVerified).toHaveBeenCalledWith('user-1', true);
     });

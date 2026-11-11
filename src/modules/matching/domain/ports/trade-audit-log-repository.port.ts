@@ -1,9 +1,9 @@
-import type { TradeAuditLog } from '@/entities/trade-audit-log.entity';
+import type { TradeAuditLogInput } from '../../contracts';
 
 /**
  * Port: Trade audit log repository abstraction.
  * Visitors depend on this interface; infrastructure provides the implementation.
  */
 export interface TradeAuditLogRepositoryPort {
-  save(record: Partial<TradeAuditLog>): Promise<void>;
+  save(record: TradeAuditLogInput): Promise<void>;
 }

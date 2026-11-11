@@ -1,4 +1,4 @@
-import type { CircuitBreakerConfig } from '../../application/services/circuit-breaker.service';
+import type { CircuitBreakerConfig } from '../circuit-breaker.config';
 
 export interface CircuitBreakerPort {
   isHalted(pairId: string): Promise<boolean>;

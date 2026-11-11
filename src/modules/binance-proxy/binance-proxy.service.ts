@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BinanceRestClient } from '@/modules/binance-rest/binance-rest-client.service';
 import { UserBinanceCredentialsService } from '@/modules/user-binance-credentials/user-binance-credentials.service';
-import {
+import type {
   PlaceSpotOrderDto,
   CancelSpotOrderDto,
   BinanceBalanceDto,

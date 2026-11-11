@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type EntityManager } from 'typeorm';
+import { DataSource } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import type { DepositMatchRequestRepositoryPort } from '../../domain/ports/deposit-match-request-repository.port';
 import type {

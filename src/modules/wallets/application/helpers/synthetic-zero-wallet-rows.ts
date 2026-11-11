@@ -1,5 +1,7 @@
-import type { Currency } from '@/entities/currency.entity';
-import type { SyntheticWalletRow } from '../../domain/ports/synthetic-wallet-rows.port';
+import type {
+  SyntheticWalletRow,
+  SyntheticWalletSourceCurrency,
+} from '../../domain/ports/synthetic-wallet-rows.port';
 
 /** Cap rows so Binance-sized catalogs do not explode list endpoints. */
 export const SYNTHETIC_ZERO_WALLET_ROWS_LIMIT = 48;
@@ -19,7 +21,7 @@ export function syntheticWalletIdForCurrencyId(currencyId: string): string {
  * so GET /wallets + dashboard portfolio are not empty after a fresh DB bootstrap.
  */
 export function mapTradableCurrenciesToSyntheticWalletRows(
-  currencies: Currency[],
+  currencies: SyntheticWalletSourceCurrency[],
 ): SyntheticWalletRow[] {
   const sorted = [...currencies].sort((a, b) => String(a.symbol).localeCompare(String(b.symbol)));
   return sorted.slice(0, SYNTHETIC_ZERO_WALLET_ROWS_LIMIT).map((c) => ({
@@ -32,4 +34,3 @@ export function mapTradableCurrenciesToSyntheticWalletRows(
     currency_name: (c.name ?? c.symbol ?? '') as string,
   }));
 }
-

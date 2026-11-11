@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { NotFoundException } from '@/common/exceptions';
 import { CacheService } from '@/common/services';
-import type { Currency } from '@/entities/currency.entity';
+import type { CurrencyRecord } from '../../contracts';
 import { CURRENCY_REPOSITORY, type CurrencyRepositoryPort } from '../../domain/ports';
 
 const CACHE_KEY_PREFIX = 'currencies:';
@@ -15,7 +15,7 @@ export class GetCurrencyByIdQuery {
     private readonly cacheService: CacheService,
   ) {}
 
-  async execute(currencyId: string): Promise<Currency> {
+  async execute(currencyId: string): Promise<CurrencyRecord> {
     const cacheKey = `${CACHE_KEY_PREFIX}id:${currencyId}`;
 
     return this.cacheService.getOrSet(
@@ -31,7 +31,7 @@ export class GetCurrencyByIdQuery {
     );
   }
 
-  async executeBySymbol(symbol: string): Promise<Currency> {
+  async executeBySymbol(symbol: string): Promise<CurrencyRecord> {
     const cacheKey = `${CACHE_KEY_PREFIX}symbol:${symbol.toUpperCase()}`;
 
     return this.cacheService.getOrSet(

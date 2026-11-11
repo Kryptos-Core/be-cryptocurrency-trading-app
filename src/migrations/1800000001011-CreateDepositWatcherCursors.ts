@@ -1,4 +1,4 @@
-import { type MigrationInterface, type QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateDepositWatcherCursors1800000001011 implements MigrationInterface {
   name = 'CreateDepositWatcherCursors1800000001011';

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type EntityManager } from 'typeorm';
-import { BaseRepository } from '@/common/repositories';
-import { MarketPair } from '@/entities/market-pair.entity';
+import { DataSource } from 'typeorm';
+import type { EntityManager } from 'typeorm';
+import type { TransactionContext } from '@/common/types/transaction-context';
 import { Order } from '@/entities/order.entity';
-import { Wallet } from '@/entities/wallet.entity';
+import type { OrderRecord, OrderWithPairRecord } from '@/modules/orders/contracts';
 import type {
   CancelOrderProcedureResult,
   CreateOrderProcedureResult,
@@ -12,11 +12,14 @@ import type {
 } from '@/modules/orders/domain/ports';
 
 type DbExecutor = Pick<DataSource, 'query'> | Pick<EntityManager, 'query'>;
-type MarketPairRow = Pick<
-  MarketPair,
-  'pair_id' | 'base_currency_id' | 'quote_currency_id' | 'min_order_amount' | 'is_active'
->;
-type WalletRow = Pick<Wallet, 'wallet_id' | 'available' | 'frozen'>;
+type MarketPairRow = {
+  pair_id: string;
+  base_currency_id: string;
+  quote_currency_id: string;
+  min_order_amount: string;
+  is_active: boolean;
+};
+type WalletRow = { wallet_id: string; available: string; frozen: string };
 type OrderRow = Record<string, unknown>;
 
 function toNumeric(value: string | number | null | undefined): number {
@@ -24,12 +27,14 @@ function toNumeric(value: string | number | null | undefined): number {
 }
 
 @Injectable()
-export class OrderRepositoryImpl extends BaseRepository<Order> implements OrderRepositoryPort {
+export class OrderRepositoryImpl implements OrderRepositoryPort {
+  private readonly dataSource: DataSource;
+
   constructor(dataSource: DataSource) {
-    super(Order, dataSource);
+    this.dataSource = dataSource;
   }
 
-  override async findById(id: string): Promise<Order | null> {
+  async findById(id: string): Promise<OrderRecord | null> {
     const rows = await this.dataSource.query(
       `SELECT order_id, user_id, pair_id, side, type, price, amount, filled_amount, avg_price,
               status, time_in_force, reserved_quote, reserved_base, client_order_id, idempotency_key,
@@ -42,7 +47,7 @@ export class OrderRepositoryImpl extends BaseRepository<Order> implements OrderR
     return rows?.[0] ? this.mapRowToOrder(rows[0]) : null;
   }
 
-  async findByUserIdempotency(userId: string, idempotencyKey: string): Promise<Order | null> {
+  async findByUserIdempotency(userId: string, idempotencyKey: string): Promise<OrderRecord | null> {
     const rows = await this.dataSource.query(
       `SELECT order_id, user_id, pair_id, side, type, price, amount, filled_amount, avg_price,
               status, time_in_force, reserved_quote, reserved_base, client_order_id, idempotency_key,
@@ -289,7 +294,7 @@ export class OrderRepositoryImpl extends BaseRepository<Order> implements OrderR
     status: string | null,
     skip: number,
     limit: number,
-  ): Promise<Order[]> {
+  ): Promise<OrderRecord[]> {
     const normalizedStatus =
       status != null && String(status).trim() !== '' ? String(status).trim() : null;
 
@@ -341,7 +346,7 @@ export class OrderRepositoryImpl extends BaseRepository<Order> implements OrderR
     status?: string;
     skip: number;
     limit: number;
-  }): Promise<{ items: Order[]; total: number }> {
+  }): Promise<{ items: OrderWithPairRecord[]; total: number }> {
     const repo = this.dataSource.getRepository(Order);
     const qb = repo
       .createQueryBuilder('o')
@@ -352,8 +357,8 @@ export class OrderRepositoryImpl extends BaseRepository<Order> implements OrderR
     if (params.pairId) qb.andWhere('o.pair_id = :pairId', { pairId: params.pairId });
     if (params.status) qb.andWhere('o.status = :status', { status: params.status });
 
-    const [items, total] = await qb.skip(params.skip).take(params.limit).getManyAndCount();
-    return { items, total };
+    const [entities, total] = await qb.skip(params.skip).take(params.limit).getManyAndCount();
+    return { items: entities.map((entity) => this.mapEntityToOrderWithPair(entity)), total };
   }
 
   async findByUserForAdmin(
@@ -361,12 +366,12 @@ export class OrderRepositoryImpl extends BaseRepository<Order> implements OrderR
     skip: number,
     limit: number,
     status?: string,
-  ): Promise<{ items: Order[]; total: number }> {
+  ): Promise<{ items: OrderWithPairRecord[]; total: number }> {
     return this.findAllForAdmin({ userId, status, skip, limit });
   }
 
-  async findOpenByUserPair(userId: string, pairId: string): Promise<Order[]> {
-    return this.dataSource
+  async findOpenByUserPair(userId: string, pairId: string): Promise<OrderRecord[]> {
+    const entities = await this.dataSource
       .getRepository(Order)
       .createQueryBuilder('o')
       .where('o.user_id = :userId', { userId })
@@ -374,6 +379,13 @@ export class OrderRepositoryImpl extends BaseRepository<Order> implements OrderR
       .andWhere('o.status IN (:...statuses)', { statuses: ['OPEN', 'PARTIAL'] })
       .orderBy('o.created_at', 'ASC')
       .getMany();
+    return entities.map((entity) => this.mapEntityToOrder(entity));
+  }
+
+  async transaction<T>(work: (ctx: TransactionContext) => Promise<T>): Promise<T> {
+    return this.dataSource.transaction((manager: EntityManager) =>
+      work(manager as unknown as TransactionContext),
+    );
   }
 
   private createError(error_code: string, error_message: string): CreateOrderProcedureResult {
@@ -437,27 +449,63 @@ export class OrderRepositoryImpl extends BaseRepository<Order> implements OrderR
     return (rows?.[0] as OrderRow | undefined) ?? null;
   }
 
-  private mapRowToOrder(row: OrderRow): Order {
-    const order = new Order();
-    order.order_id = String(row.order_id ?? '');
-    order.user_id = String(row.user_id ?? '');
-    order.pair_id = String(row.pair_id ?? '');
-    order.side = row.side as Order['side'];
-    order.type = row.type as Order['type'];
-    order.price = row.price != null ? String(row.price) : null;
-    order.amount = String(row.amount ?? '0');
-    order.filled_amount = String(row.filled_amount ?? '0');
-    order.avg_price = row.avg_price != null ? String(row.avg_price) : null;
-    order.status = row.status as Order['status'];
-    order.time_in_force = (row.time_in_force as Order['time_in_force'] | null) ?? 'GTC';
-    order.reserved_quote = String(row.reserved_quote ?? '0');
-    order.reserved_base = String(row.reserved_base ?? '0');
-    order.client_order_id = row.client_order_id != null ? String(row.client_order_id) : null;
-    order.idempotency_key = String(row.idempotency_key ?? '');
-    order.slippage_tolerance =
-      row.slippage_tolerance != null ? String(row.slippage_tolerance) : null;
-    order.created_at = row.created_at as Date;
-    order.updated_at = row.updated_at as Date;
-    return order;
+  private mapRowToOrder(row: OrderRow): OrderRecord {
+    return {
+      order_id: String(row.order_id ?? ''),
+      user_id: String(row.user_id ?? ''),
+      pair_id: String(row.pair_id ?? ''),
+      side: row.side as OrderRecord['side'],
+      type: row.type as OrderRecord['type'],
+      price: row.price != null ? String(row.price) : null,
+      amount: String(row.amount ?? '0'),
+      filled_amount: String(row.filled_amount ?? '0'),
+      avg_price: row.avg_price != null ? String(row.avg_price) : null,
+      status: row.status as OrderRecord['status'],
+      time_in_force: (row.time_in_force as OrderRecord['time_in_force'] | null) ?? 'GTC',
+      reserved_quote: String(row.reserved_quote ?? '0'),
+      reserved_base: String(row.reserved_base ?? '0'),
+      client_order_id: row.client_order_id != null ? String(row.client_order_id) : null,
+      idempotency_key: String(row.idempotency_key ?? ''),
+      slippage_tolerance:
+        row.slippage_tolerance != null ? String(row.slippage_tolerance) : null,
+      created_at: row.created_at as Date,
+      updated_at: row.updated_at as Date,
+    };
+  }
+
+  private mapEntityToOrder(entity: Order): OrderRecord {
+    return {
+      order_id: entity.order_id,
+      user_id: entity.user_id,
+      pair_id: entity.pair_id,
+      side: entity.side,
+      type: entity.type,
+      price: entity.price,
+      amount: entity.amount,
+      filled_amount: entity.filled_amount,
+      avg_price: entity.avg_price,
+      status: entity.status,
+      time_in_force: entity.time_in_force,
+      reserved_quote: entity.reserved_quote,
+      reserved_base: entity.reserved_base,
+      client_order_id: entity.client_order_id,
+      idempotency_key: entity.idempotency_key,
+      slippage_tolerance: entity.slippage_tolerance,
+      created_at: entity.created_at,
+      updated_at: entity.updated_at,
+    };
+  }
+
+  private mapEntityToOrderWithPair(entity: Order): OrderWithPairRecord {
+    const pair = entity.pair;
+    return {
+      ...this.mapEntityToOrder(entity),
+      pair: {
+        pair_id: pair?.pair_id ?? entity.pair_id,
+        symbol: pair?.symbol ?? '',
+        base_currency_id: pair?.base_currency_id ?? '',
+        quote_currency_id: pair?.quote_currency_id ?? '',
+      },
+    };
   }
 }

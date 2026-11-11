@@ -1,4 +1,4 @@
-import { ConfigService } from '@nestjs/config';
+import type { ConfigService } from '@nestjs/config';
 import bs58 from 'bs58';
 
 /** Read Reown/WalletConnect project id from either accepted env var. */

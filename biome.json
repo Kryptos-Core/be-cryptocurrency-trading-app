@@ -36,7 +36,7 @@
       "style": {
         "noCommonJs": "off",
         "noNonNullAssertion": "warn",
-        "useImportType": "warn",
+        "useImportType": "off",
         "useExportType": "warn"
       },
       "suspicious": {
@@ -79,10 +79,10 @@
   "overrides": [
     {
       "includes": [
-        "src/modules/treasury/**/*.ts",
+        "src/modules/treasury/domain/**/*.ts",
         "src/modules/**/domain/**/*.ts",
         "src/common/ddd/**/*.ts",
-        "src/modules/blockchain/**/*.ts"
+        "src/modules/blockchain/domain/**/*.ts"
       ],
       "linter": {
         "rules": {
@@ -198,6 +198,9 @@
             "noUnusedImports": "warn",
             "noUnusedVariables": "warn"
           },
+          "complexity": {
+            "useLiteralKeys": "off"
+          },
           "style": {
             "noNonNullAssertion": "warn"
           },
@@ -209,6 +212,16 @@
     },
     {
       "includes": ["src/types/**/*.d.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExplicitAny": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/test/**/*.shim.ts"],
       "linter": {
         "rules": {
           "suspicious": {

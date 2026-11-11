@@ -1,4 +1,13 @@
-import type { Currency } from '@/entities/currency.entity';
+/**
+ * Minimal currency projection required to build synthetic zero-balance wallet
+ * rows. Declared structurally so the wallets domain stays free of any
+ * dependency on the currencies context or on TypeORM entities.
+ */
+export type SyntheticWalletSourceCurrency = {
+  currency_id: string;
+  symbol: string;
+  name: string;
+};
 
 /**
  * Synthetic zero-balance wallet row used as a fallback when a user has no
@@ -23,7 +32,7 @@ export type SyntheticWalletRow = {
  * wallets application layer directly.
  */
 export interface SyntheticWalletRowsPort {
-  build(currencies: Currency[]): SyntheticWalletRow[];
+  build(currencies: SyntheticWalletSourceCurrency[]): SyntheticWalletRow[];
 }
 
 export const SYNTHETIC_WALLET_ROWS = Symbol('SYNTHETIC_WALLET_ROWS');

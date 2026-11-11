@@ -1,5 +1,5 @@
 import type { TransactionContext } from '@/common/types/transaction-context';
-import type { Wallet } from '@/entities/wallet.entity';
+import type { WalletRecord, WalletWithCurrencyRecord } from '@/modules/wallets/contracts';
 
 /**
  * Port: Wallet Repository
@@ -7,29 +7,26 @@ import type { Wallet } from '@/entities/wallet.entity';
  * Infrastructure layer provides the concrete implementation.
  */
 export interface WalletRepositoryPort {
-  findByUser(
-    userId: string,
-    includeZero: boolean,
-  ): Promise<Array<Wallet & { currency_symbol: string; currency_name: string }>>;
+  findByUser(userId: string, includeZero: boolean): Promise<WalletWithCurrencyRecord[]>;
 
   findByUserCurrency(
     userId: string,
     currencyId: string,
     ctx?: TransactionContext,
-  ): Promise<Wallet | null>;
+  ): Promise<WalletRecord | null>;
 
   getOrCreateForUpdate(
     userId: string,
     currencyId: string,
     ctx: TransactionContext,
-  ): Promise<Wallet>;
+  ): Promise<WalletRecord>;
 
   applyBalanceDelta(
     walletId: string,
     deltaAvailable: string,
     deltaFrozen: string,
     ctx: TransactionContext,
-  ): Promise<Wallet>;
+  ): Promise<WalletRecord>;
 
   findWalletPairs(limit: number): Promise<Array<{ userId: string; currencyId: string }>>;
 

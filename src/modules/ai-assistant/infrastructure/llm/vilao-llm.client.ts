@@ -226,7 +226,7 @@ export class VilaoLlmClient {
         if (!retryable || attempt === MAX_RETRIES - 1) {
           throw err;
         }
-        const delay = RETRY_BASE_MS * Math.pow(2, attempt);
+        const delay = RETRY_BASE_MS * 2 ** attempt;
         this.logger.warn(`${SOFT_ERROR_LOG_PREFIX} retry ${attempt + 1}/${MAX_RETRIES} in ${delay}ms`);
         await this.sleep(delay, signal);
       }

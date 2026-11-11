@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import { createHash } from 'node:crypto';
 
 /**
  * Maximum length of the `aggregate_id` column in `integration_outbox`.

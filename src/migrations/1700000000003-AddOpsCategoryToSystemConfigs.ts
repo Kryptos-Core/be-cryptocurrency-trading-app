@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class AddOpsCategoryToSystemConfigs1700000000003 implements MigrationInterface {
   name = 'AddOpsCategoryToSystemConfigs1700000000003';

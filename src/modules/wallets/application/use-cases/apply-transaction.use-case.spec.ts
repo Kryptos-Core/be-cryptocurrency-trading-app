@@ -4,7 +4,6 @@ import { BadRequestException, BusinessException, ConflictException } from '@/com
 import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
 import { CacheInvalidationHelper } from '@/common/services';
 import type { TransactionContext } from '@/common/types/transaction-context';
-import { walletAggregateId } from '@/common/utils/aggregate-id.util';
 import {
   CURRENCY_LOOKUP,
   WALLET_EVENT_PUBLISHER,

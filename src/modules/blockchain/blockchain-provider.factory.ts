@@ -9,9 +9,9 @@ import {
   BC_TRON_SHASTA,
   EVM_PROVIDERS_MAP,
 } from './blockchain.tokens';
-import { EthereumProvider } from './infrastructure/providers/ethereum.provider';
-import { SolanaProvider } from './infrastructure/providers/solana.provider';
-import { TronProvider } from './infrastructure/providers/tron.provider';
+import type { EthereumProvider } from './infrastructure/providers/ethereum.provider';
+import type { SolanaProvider } from './infrastructure/providers/solana.provider';
+import type { TronProvider } from './infrastructure/providers/tron.provider';
 import type { IBlockchainProvider } from './interfaces';
 
 @Injectable()

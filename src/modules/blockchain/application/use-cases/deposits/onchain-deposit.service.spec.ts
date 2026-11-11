@@ -1,5 +1,4 @@
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 import {
   BlockchainNetwork,
   OnchainTxStatus,
@@ -23,11 +22,13 @@ describe('OnchainDepositService', () => {
     findByChainAndTxHash: jest.fn(),
     create: jest.fn(),
     createWithinTransaction: jest.fn(),
+    createUnmatchedDepositWithinTransaction: jest.fn(),
     updateCreditConversion: jest.fn(),
     updateCreditConversionWithinTransaction: jest.fn(),
     findByIdAndUserId: jest.fn(),
     updateStatus: jest.fn(),
     updateStatusWithinTransaction: jest.fn(),
+    hasLedgerEntry: jest.fn().mockResolvedValue(false),
   };
   const dataSource = {
     query: jest.fn(),
@@ -102,7 +103,6 @@ describe('OnchainDepositService', () => {
       providers: [
         OnchainDepositService,
         { provide: ONCHAIN_TRANSACTION_REPOSITORY, useValue: onchainTxRepo },
-        { provide: DataSource, useValue: dataSource },
         { provide: CacheService, useValue: cacheService },
         { provide: BlockchainProviderFactory, useValue: providerFactory },
         { provide: WalletLinkingService, useValue: walletLinkingService },
@@ -164,7 +164,7 @@ describe('OnchainDepositService', () => {
       creditAmount: '250',
       conversionRate: '100',
     });
-    dataSource.query.mockResolvedValue([]);
+    onchainTxRepo.hasLedgerEntry.mockResolvedValue(false);
 
     const result = await service.submitDeposit('user-2', {
       chain: BlockchainNetwork.ETH_MAINNET,
@@ -310,7 +310,7 @@ describe('OnchainDepositService', () => {
       creditAmount: '420',
       conversionRate: '100',
     });
-    dataSource.query.mockResolvedValue([]);
+    onchainTxRepo.hasLedgerEntry.mockResolvedValue(false);
 
     const result = await service.settleDepositByTxId('user-9', 'tx-ok');
 

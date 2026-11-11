@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type { SystemConfig } from '@/entities/system-config.entity';
+import type { SystemConfigRecord } from '@/modules/system-config/contracts';
 import { UpdateConfigUseCase } from './update-config.use-case';
 
 /**
@@ -37,4 +37,4 @@ export class UpdateConfigsBulkUseCase {
 export type BulkUpdateResult = { updated: string[] };
 
 /** Re-export for convenience. */
-export type { SystemConfig };
+export type { SystemConfigRecord };

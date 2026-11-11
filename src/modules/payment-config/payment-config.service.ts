@@ -6,9 +6,10 @@ import { uuidv7 } from 'uuidv7';
 import { WalletEncryptionService } from '@/common/services';
 import { RedisService } from '@/common/services/redis.service';
 import type {
-  PaymentMethodConfig,
+  PaymentMethodConfigRecord,
+  PaymentMethodConfigSummary,
   PaymentMethodType,
-} from '@/entities/payment-method-config.entity';
+} from './contracts';
 import { PAYMENT_CONFIG_REPOSITORY, type PaymentConfigRepositoryPort } from './domain/ports';
 import type {
   ActivatePaymentConfigDto,
@@ -107,7 +108,7 @@ export class PaymentConfigService {
     return config;
   }
 
-  async listConfigs(): Promise<Omit<PaymentMethodConfig, 'encrypted_config'>[]> {
+  async listConfigs(): Promise<PaymentMethodConfigSummary[]> {
     return this.repo.findAll();
   }
 
@@ -170,7 +171,10 @@ export class PaymentConfigService {
 
   // ── Public Write ─────────────────────────────────────────────────────────
 
-  async createConfig(dto: CreatePaymentConfigDto, userId: string): Promise<PaymentMethodConfig> {
+  async createConfig(
+    dto: CreatePaymentConfigDto,
+    userId: string,
+  ): Promise<PaymentMethodConfigRecord> {
     const env = resolvePaymentConfigFormOptionsEnv(this.configService);
     if (
       !isPaymentConfigTypeNetworkPairAllowed(
@@ -204,7 +208,7 @@ export class PaymentConfigService {
     configId: string,
     dto: UpdatePaymentConfigDto,
     userId: string,
-  ): Promise<PaymentMethodConfig> {
+  ): Promise<PaymentMethodConfigRecord> {
     const existing = await this.repo.findById(configId);
     if (!existing) throw new NotFoundException('PaymentMethodConfig', configId);
 

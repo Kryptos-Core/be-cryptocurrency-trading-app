@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { RedisService } from '@/common/services/redis.service';
-import type { SystemConfig } from '@/entities/system-config.entity';
+import type { SystemConfigRecord } from '@/modules/system-config/contracts';
 import {
   SYSTEM_CONFIG_REPOSITORY,
   type SystemConfigRepositoryPort,
@@ -34,7 +34,7 @@ export class UpdateConfigUseCase {
     private readonly configService: SystemConfigService,
   ) {}
 
-  async execute(key: string, newValue: string, userId?: string): Promise<SystemConfig> {
+  async execute(key: string, newValue: string, userId?: string): Promise<SystemConfigRecord> {
     this.assertRuntimeKey(key);
     if (key === 'BLOCKCHAIN_ALLOW_TEST_SIGNATURE') {
       this.assertCanEditTestSignatureInProduction();

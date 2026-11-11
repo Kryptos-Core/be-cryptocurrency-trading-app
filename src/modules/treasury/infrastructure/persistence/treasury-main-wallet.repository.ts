@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type DeepPartial, In, Not } from 'typeorm';
-import {
-  TreasuryMainWallet,
-  type TreasuryMainWalletChain,
-} from '@/entities/treasury-main-wallet.entity';
+import { DataSource, In, Not } from 'typeorm';
+import { TreasuryMainWallet } from '@/entities/treasury-main-wallet.entity';
+import type {
+  DomainPartial,
+  TreasuryMainWalletChain,
+  TreasuryMainWalletRecord,
+} from '../../contracts';
 import type { TreasuryMainWalletRepositoryPort } from '../../domain/ports';
 
 /**
@@ -22,46 +24,56 @@ export class TreasuryMainWalletRepository implements TreasuryMainWalletRepositor
     return this.repo().count();
   }
 
-  async findByChainForList(chain: TreasuryMainWalletChain): Promise<TreasuryMainWallet[]> {
-    return this.repo().find({
+  async findByChainForList(chain: TreasuryMainWalletChain): Promise<TreasuryMainWalletRecord[]> {
+    const rows = await this.repo().find({
       where: { chain, status: In(['ACTIVE', 'PENDING_DELETION']) },
       order: { is_default: 'DESC', created_at: 'ASC' },
     });
+    return rows.map((row) => this.mapEntityToRecord(row));
   }
 
-  async findPendingApprovalList(): Promise<TreasuryMainWallet[]> {
-    return this.repo().find({
+  async findPendingApprovalList(): Promise<TreasuryMainWalletRecord[]> {
+    const rows = await this.repo().find({
       where: { status: In(['PENDING_APPROVAL', 'PENDING_DELETION']) },
       order: { created_at: 'ASC' },
     });
+    return rows.map((row) => this.mapEntityToRecord(row));
   }
 
-  async findByMainWalletId(mainWalletId: string): Promise<TreasuryMainWallet | null> {
-    return this.repo().findOne({ where: { main_wallet_id: mainWalletId } });
+  async findByMainWalletId(mainWalletId: string): Promise<TreasuryMainWalletRecord | null> {
+    const row = await this.repo().findOne({ where: { main_wallet_id: mainWalletId } });
+    return row ? this.mapEntityToRecord(row) : null;
   }
 
   async findByChainAndAddress(
     chain: TreasuryMainWalletChain,
     address: string,
-  ): Promise<TreasuryMainWallet | null> {
-    return this.repo().findOne({ where: { chain, address } });
+  ): Promise<TreasuryMainWalletRecord | null> {
+    const row = await this.repo().findOne({ where: { chain, address } });
+    return row ? this.mapEntityToRecord(row) : null;
   }
 
   async findActiveDefaultOnChain(
     chain: TreasuryMainWalletChain,
-  ): Promise<TreasuryMainWallet | null> {
-    return this.repo().findOne({
+  ): Promise<TreasuryMainWalletRecord | null> {
+    const row = await this.repo().findOne({
       where: { chain, is_default: true, status: 'ACTIVE' },
     });
+    return row ? this.mapEntityToRecord(row) : null;
   }
 
-  async saveWallet(wallet: DeepPartial<TreasuryMainWallet>): Promise<TreasuryMainWallet> {
-    return this.repo().save(wallet as TreasuryMainWallet);
+  async saveWallet(
+    wallet: DomainPartial<TreasuryMainWalletRecord>,
+  ): Promise<TreasuryMainWalletRecord> {
+    const saved = await this.repo().save(wallet as Partial<TreasuryMainWallet>);
+    return this.mapEntityToRecord(saved);
   }
 
-  async saveNew(partial: DeepPartial<TreasuryMainWallet>): Promise<TreasuryMainWallet> {
-    const entity = this.repo().create(partial);
-    return this.repo().save(entity);
+  async saveNew(
+    partial: DomainPartial<TreasuryMainWalletRecord>,
+  ): Promise<TreasuryMainWalletRecord> {
+    const entity = this.repo().create(partial as Partial<TreasuryMainWallet>);
+    return this.mapEntityToRecord(await this.repo().save(entity));
   }
 
   async clearDefaultAndSetMainWallet(
@@ -99,9 +111,31 @@ export class TreasuryMainWalletRepository implements TreasuryMainWalletRepositor
     await this.repo().update({ main_wallet_id: mainWalletId }, { last_rotated_at: at });
   }
 
-  async findAllActiveDefaults(): Promise<TreasuryMainWallet[]> {
-    return this.repo().find({
+  async findAllActiveDefaults(): Promise<TreasuryMainWalletRecord[]> {
+    const rows = await this.repo().find({
       where: { is_default: true, status: 'ACTIVE' },
     });
+    return rows.map((row) => this.mapEntityToRecord(row));
+  }
+
+  private mapEntityToRecord(entity: TreasuryMainWallet): TreasuryMainWalletRecord {
+    return {
+      main_wallet_id: entity.main_wallet_id,
+      chain: entity.chain,
+      address: entity.address,
+      encrypted_private_key: entity.encrypted_private_key,
+      label: entity.label ?? null,
+      is_default: entity.is_default,
+      status: entity.status,
+      created_by: entity.created_by ?? null,
+      approved_by: entity.approved_by ?? null,
+      approved_at: entity.approved_at ?? null,
+      rejected_by: entity.rejected_by ?? null,
+      rejected_at: entity.rejected_at ?? null,
+      last_rotated_at: entity.last_rotated_at ?? null,
+      rotation_interval_days: entity.rotation_interval_days ?? null,
+      created_at: entity.created_at,
+      updated_at: entity.updated_at,
+    };
   }
 }

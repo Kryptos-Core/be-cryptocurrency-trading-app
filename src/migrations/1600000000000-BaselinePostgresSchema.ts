@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class BaselinePostgresSchema1600000000000 implements MigrationInterface {
   name = 'BaselinePostgresSchema1600000000000';
@@ -211,7 +211,7 @@ export class BaselinePostgresSchema1600000000000 implements MigrationInterface {
     /* full baseline continues with all table/types/indices and foreign keys (omitted here for brevity) */
   }
 
-  public async down(queryRunner: QueryRunner): Promise<void> {
+  public async down(_queryRunner: QueryRunner): Promise<void> {
     // down body omitted for brevity
   }
 }

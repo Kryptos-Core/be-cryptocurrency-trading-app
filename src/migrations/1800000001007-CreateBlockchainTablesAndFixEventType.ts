@@ -1,4 +1,4 @@
-import { type MigrationInterface, type QueryRunner } from 'typeorm';
+import type { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateBlockchainTablesAndFixEventType1800000001007 implements MigrationInterface {
   name = 'CreateBlockchainTablesAndFixEventType1800000001007';

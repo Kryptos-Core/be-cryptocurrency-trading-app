@@ -4,7 +4,7 @@ import { unwrapCanonicalIntegrationEventPayload } from '@/common/integration-eve
 import { OutboxIntegrationEventType } from '@/common/integration-events/integration-event-catalog';
 import type { OnchainDepositOutboxPayloadV1 } from '@/common/integration-events/onchain-deposit-outbox-payload';
 import { isOnchainDepositOutboxPayloadV1 } from '@/common/integration-events/onchain-deposit-outbox-payload';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import type { IntegrationOutbox } from '@/entities/integration-outbox.entity';
 import { ReadOnchainDeposit } from '@/entities/read-onchain-deposit.entity';
 
 function parsePayload(row: IntegrationOutbox): OnchainDepositOutboxPayloadV1 | null {

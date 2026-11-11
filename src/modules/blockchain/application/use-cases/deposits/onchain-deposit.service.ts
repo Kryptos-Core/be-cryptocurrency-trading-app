@@ -1,9 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import Decimal from 'decimal.js';
-import { DataSource, type EntityManager } from 'typeorm';
 import { uuidv7 } from 'uuidv7';
 import {
-  BlockchainNetwork,
+  type BlockchainNetwork,
   OnchainTxStatus,
   WalletReferenceType,
   WalletTransactionAction,
@@ -37,7 +36,6 @@ export class OnchainDepositService {
   constructor(
     @Inject(ONCHAIN_TRANSACTION_REPOSITORY)
     private readonly onchainTxRepo: OnchainTransactionRepositoryPort,
-    private readonly dataSource: DataSource,
     private readonly cacheService: CacheService,
     private readonly providerFactory: BlockchainProviderFactory,
     private readonly walletLinkingService: WalletLinkingService,
@@ -152,14 +150,10 @@ export class OnchainDepositService {
     direction: 'CREDIT' | 'DEBIT',
     joinTransaction?: TransactionContext,
   ): Promise<boolean> {
-    const runner = joinTransaction
-      ? (joinTransaction as unknown as EntityManager)
-      : this.dataSource;
-    const rows = await runner.query(
-      `SELECT ledger_id FROM wallet_ledger WHERE user_id = ? AND currency_id = ? AND ref_type = ? AND ref_id = ? AND direction = ? LIMIT 1`,
-      [userId, currencyId, refType, String(refId), direction],
+    return this.onchainTxRepo.hasLedgerEntry(
+      { userId, currencyId, refType, refId, direction },
+      joinTransaction,
     );
-    return Array.isArray(rows) && rows.length > 0;
   }
 
   private async settleDepositLedgerIfNeeded(
@@ -385,8 +379,6 @@ export class OnchainDepositService {
       const txId = uuidv7();
 
       await this.unitOfWork.run(async (ctx) => {
-        const em = ctx as unknown as EntityManager;
-
         await this.onchainTxRepo.createWithinTransaction(ctx, {
           tx_id: txId,
           user_id: userId,
@@ -422,7 +414,7 @@ export class OnchainDepositService {
           }
         }
 
-        await this.outboxAppender.append(em, {
+        await this.outboxAppender.append(ctx as never, {
           aggregateType: 'OnchainTransaction',
           aggregateId: txId,
           eventType: OutboxIntegrationEventType.OnchainDepositSubmittedV1,
@@ -556,8 +548,6 @@ export class OnchainDepositService {
     let settled = false;
 
     await this.unitOfWork.run(async (ctx) => {
-      const em = ctx as unknown as EntityManager;
-
       await this.onchainTxRepo.updateStatusWithinTransaction(ctx, txId, OnchainTxStatus.COMPLETED, {
         confirmations,
         confirmed_at: new Date(),
@@ -582,7 +572,7 @@ export class OnchainDepositService {
         };
       }
 
-      await this.outboxAppender.append(em, {
+      await this.outboxAppender.append(ctx as never, {
         aggregateType: 'OnchainTransaction',
         aggregateId: txId,
         eventType: OutboxIntegrationEventType.OnchainDepositSettledV1,
@@ -629,28 +619,8 @@ export class OnchainDepositService {
    * Emits UnmatchedDepositDetectedV1 for admin notification.
    */
   async ingestUnmatchedDeposit(resolved: ResolvedDepositTransfer): Promise<void> {
-    const txId = uuidv7();
-
-    await this.dataSource.transaction(async (em: EntityManager) => {
-      // Check unique constraint before insert to give a clean ConflictException.
-      const existing = await em.getRepository('onchain_transactions').findOne({
-        where: {
-          chain: resolved.chain,
-          tx_hash: resolved.txHash,
-          log_index: resolved.logIndex ?? 0,
-        },
-        select: ['tx_id'],
-      });
-
-      if (existing) {
-        throw new ConflictException(
-          `Onchain tx ${resolved.txHash}:${resolved.logIndex ?? 0} already recorded`,
-          'DEPOSIT_ALREADY_RECORDED',
-        );
-      }
-
-      await em.getRepository('onchain_transactions').save({
-        tx_id: txId,
+    await this.unitOfWork.run(async (ctx) => {
+      const created = await this.onchainTxRepo.createUnmatchedDepositWithinTransaction(ctx, {
         user_id: null,
         linked_wallet_id: null,
         treasury_operation_id: null,
@@ -669,7 +639,16 @@ export class OnchainDepositService {
         conversion_rate: null,
       });
 
-      await this.outboxAppender.append(em, {
+      if (!created) {
+        throw new ConflictException(
+          `Onchain tx ${resolved.txHash}:${resolved.logIndex ?? 0} already recorded`,
+          'DEPOSIT_ALREADY_RECORDED',
+        );
+      }
+
+      const txId = created.tx_id;
+
+      await this.outboxAppender.append(ctx as never, {
         aggregateType: 'OnchainTransaction',
         aggregateId: txId,
         eventType: OutboxIntegrationEventType.UnmatchedDepositDetectedV1,

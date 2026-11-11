@@ -1,5 +1,3 @@
-import { Logger } from '@nestjs/common';
-import { CircuitBreakerState } from './circuit-breaker';
 import { KafkaProducerCircuitBreakerService } from './kafka-producer-circuit-breaker.service';
 import type { OutboxEventPublisher, PublishOutboxRowInput } from './outbox-event-publisher.port';
 

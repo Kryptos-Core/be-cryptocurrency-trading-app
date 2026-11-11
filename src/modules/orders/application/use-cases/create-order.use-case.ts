@@ -5,7 +5,7 @@ import type { OrderLifecycleOutboxPayloadV1 } from '@/common/integration-events/
 import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
 import { CacheInvalidationHelper, CacheService } from '@/common/services';
 import { newUuid } from '@/common/utils/uuid.util';
-import { Order } from '@/entities/order.entity';
+import type { OrderRecord } from '@/modules/orders/contracts';
 import { PrepareCreateOrderContextService } from '@/modules/orders/application/services/prepare-create-order-context.service';
 import { CreateOrderCommand } from '@/modules/orders/commands/create-order.command';
 import {
@@ -21,26 +21,7 @@ import { OrderValidationService } from '@/modules/orders/domain/services/order-v
 const IDEMPOTENCY_CACHE_PREFIX = 'order:idempotency:';
 const IDEMPOTENCY_TTL_SEC = 86400;
 
-export type PlainOrderResponse = {
-  order_id: string;
-  user_id: string;
-  pair_id: string;
-  side: Order['side'];
-  type: Order['type'];
-  price: Order['price'];
-  amount: string;
-  filled_amount: string;
-  avg_price: Order['avg_price'];
-  status: Order['status'];
-  time_in_force: Order['time_in_force'];
-  reserved_quote: string;
-  reserved_base: string;
-  client_order_id: Order['client_order_id'];
-  idempotency_key: string;
-  slippage_tolerance: string | null;
-  created_at: Date;
-  updated_at: Date;
-};
+export type PlainOrderResponse = OrderRecord;
 
 @Injectable()
 export class CreateOrderUseCase {
@@ -59,13 +40,13 @@ export class CreateOrderUseCase {
     private readonly outboxAppender: OutboxAppender,
   ) {}
 
-  async execute(command: CreateOrderCommand): Promise<Order> {
+  async execute(command: CreateOrderCommand): Promise<OrderRecord> {
     const { userId, dto } = command;
     const cacheKey = `${IDEMPOTENCY_CACHE_PREFIX}${userId}:${dto.idempotencyKey}`;
 
-    const cached = await this.cacheService.get<Order>(cacheKey);
+    const cached = await this.cacheService.get<OrderRecord>(cacheKey);
     if (cached) {
-      return this.mapToOrder(cached);
+      return cached;
     }
 
     const existing = await this.orderRepository.findByUserIdempotency(userId, dto.idempotencyKey);
@@ -157,7 +138,7 @@ export class CreateOrderUseCase {
     return order;
   }
 
-  private async appendOrderCreatedEvent(order: Order): Promise<void> {
+  private async appendOrderCreatedEvent(order: OrderRecord): Promise<void> {
     const payload: OrderLifecycleOutboxPayloadV1 = {
       orderId: order.order_id,
       userId: order.user_id,
@@ -242,7 +223,7 @@ export class CreateOrderUseCase {
   }
 
   private async enqueueMatching(
-    order: Order,
+    order: OrderRecord,
     feeCurrencyId: string,
     makerFeeRate?: string | null,
     takerFeeRate?: string | null,
@@ -298,7 +279,7 @@ export class CreateOrderUseCase {
     }
   }
 
-  private orderToPlain(o: Order): PlainOrderResponse {
+  private orderToPlain(o: OrderRecord): PlainOrderResponse {
     return {
       order_id: o.order_id,
       user_id: o.user_id,
@@ -321,13 +302,7 @@ export class CreateOrderUseCase {
     };
   }
 
-  private mapToOrder(plain: PlainOrderResponse): Order {
-    const order = new Order();
-    Object.assign(order, plain);
-    return order;
-  }
-
-  private orderToOrderBookOrder(o: Order): OrderBookOrderSnapshot {
+  private orderToOrderBookOrder(o: OrderRecord): OrderBookOrderSnapshot {
     const filled = parseFloat(o.filled_amount ?? '0');
     const amount = parseFloat(o.amount ?? '0');
     return {

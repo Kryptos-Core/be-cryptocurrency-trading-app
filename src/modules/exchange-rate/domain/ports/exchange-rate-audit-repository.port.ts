@@ -1,6 +1,9 @@
-import type { ExchangeRateAuditLog } from '@/entities/exchange-rate-audit-log.entity';
+import type {
+  ExchangeRateAuditInput,
+  ExchangeRateAuditRecord,
+} from '../../contracts';
 
 export interface ExchangeRateAuditRepositoryPort {
-  save(audit: Partial<ExchangeRateAuditLog>): Promise<ExchangeRateAuditLog>;
-  findLatest(limit: number): Promise<ExchangeRateAuditLog[]>;
+  save(audit: ExchangeRateAuditInput): Promise<ExchangeRateAuditRecord>;
+  findLatest(limit: number): Promise<ExchangeRateAuditRecord[]>;
 }

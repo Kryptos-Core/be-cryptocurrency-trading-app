@@ -1,15 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { BaseRepository } from '@/common/repositories';
-import { TreasuryE2EConfig } from '@/entities/treasury-e2e-config.entity';
+import type {
+  TreasuryE2EConfigEnvironment,
+  TreasuryE2EConfigRecord,
+  TreasuryE2EConfigStatus,
+  TreasuryE2EConfigSummary,
+  TreasuryE2EConfigUpsertPayload,
+} from '../contracts';
+import type { TreasuryE2EConfigRepositoryPort } from '../domain/ports';
 
 @Injectable()
-export class TreasuryE2EConfigRepository extends BaseRepository<TreasuryE2EConfig> {
-  constructor(dataSource: DataSource) {
-    super(TreasuryE2EConfig, dataSource);
-  }
+export class TreasuryE2EConfigRepository implements TreasuryE2EConfigRepositoryPort {
+  constructor(private readonly dataSource: DataSource) {}
 
-  async findAll(): Promise<Omit<TreasuryE2EConfig, 'encrypted_secrets'>[]> {
+  async findAll(): Promise<TreasuryE2EConfigSummary[]> {
     const rows = await this.dataSource.query(
       `SELECT treasury_e2e_config_id, environment, display_name, api_base_url, chain, linked_wallet_id,
               withdraw_amount_auto, withdraw_amount_manual, deposit_tx_hash, deposit_amount,
@@ -20,40 +24,31 @@ export class TreasuryE2EConfigRepository extends BaseRepository<TreasuryE2EConfi
          FROM treasury_e2e_configs
         ORDER BY environment ASC, status ASC, updated_at DESC`,
     );
-    return rows as Array<Omit<TreasuryE2EConfig, 'encrypted_secrets'>>;
+    return (rows ?? []).map((row: Record<string, unknown>) => {
+      const { encrypted_secrets: _secrets, ...summary } = this.mapRowToRecord(row);
+      return summary;
+    });
   }
 
-  async findActiveByEnvironment(environment: string): Promise<TreasuryE2EConfig | null> {
+  async findById(id: string | number): Promise<TreasuryE2EConfigRecord | null> {
+    const rows = await this.dataSource.query(
+      `SELECT * FROM treasury_e2e_configs WHERE treasury_e2e_config_id = $1 LIMIT 1`,
+      [id],
+    );
+    const row = rows?.[0];
+    return row ? this.mapRowToRecord(row) : null;
+  }
+
+  async findActiveByEnvironment(environment: string): Promise<TreasuryE2EConfigRecord | null> {
     const rows = await this.dataSource.query(
       `SELECT * FROM treasury_e2e_configs WHERE environment = $1 AND status = 'ACTIVE' LIMIT 1`,
       [environment],
     );
-    return (rows?.[0] as TreasuryE2EConfig | undefined) ?? null;
+    const row = rows?.[0];
+    return row ? this.mapRowToRecord(row) : null;
   }
 
-  async upsert(payload: {
-    configId: string;
-    environment: string;
-    displayName: string;
-    apiBaseUrl: string;
-    chain: string;
-    linkedWalletId: string | null;
-    withdrawAmountAuto: string;
-    withdrawAmountManual: string;
-    depositTxHash: string | null;
-    depositAmount: string | null;
-    allowSkip: boolean;
-    healthFailOnCritical: boolean;
-    staleManualMinutes: number;
-    staleConfirmingMinutes: number;
-    failedWithdrawals24h: number;
-    reconcilePairLimit: number;
-    reconciliationThreshold: string;
-    encryptedSecrets: string | null;
-    traderUserId: string | null;
-    riskUserId: string | null;
-    userId: string;
-  }): Promise<TreasuryE2EConfig> {
+  async upsert(payload: TreasuryE2EConfigUpsertPayload): Promise<TreasuryE2EConfigRecord> {
     const existing = await this.findById(payload.configId);
     if (existing) {
       const rows = await this.dataSource.query(
@@ -106,7 +101,7 @@ export class TreasuryE2EConfigRepository extends BaseRepository<TreasuryE2EConfi
           payload.userId,
         ],
       );
-      return rows[0] as TreasuryE2EConfig;
+      return this.mapRowToRecord(rows[0]);
     }
 
     const rows = await this.dataSource.query(
@@ -149,14 +144,14 @@ export class TreasuryE2EConfigRepository extends BaseRepository<TreasuryE2EConfi
         payload.userId,
       ],
     );
-    return rows[0] as TreasuryE2EConfig;
+    return this.mapRowToRecord(rows[0]);
   }
 
   async activate(
     configId: string,
     environment: string,
     userId: string,
-  ): Promise<TreasuryE2EConfig> {
+  ): Promise<TreasuryE2EConfigRecord> {
     await this.dataSource.transaction(async (manager) => {
       await manager.query(
         `UPDATE treasury_e2e_configs
@@ -176,7 +171,7 @@ export class TreasuryE2EConfigRepository extends BaseRepository<TreasuryE2EConfi
     return updated;
   }
 
-  async deactivate(configId: string, userId: string): Promise<TreasuryE2EConfig> {
+  async deactivate(configId: string, userId: string): Promise<TreasuryE2EConfigRecord> {
     const rows = await this.dataSource.query(
       `UPDATE treasury_e2e_configs
           SET status = 'INACTIVE', updated_by = $2, updated_at = NOW(), config_version = config_version + 1
@@ -184,10 +179,10 @@ export class TreasuryE2EConfigRepository extends BaseRepository<TreasuryE2EConfi
         RETURNING *`,
       [configId, userId],
     );
-    return rows[0] as TreasuryE2EConfig;
+    return this.mapRowToRecord(rows[0]);
   }
 
-  async archive(configId: string, userId: string): Promise<TreasuryE2EConfig> {
+  async archive(configId: string, userId: string): Promise<TreasuryE2EConfigRecord> {
     const rows = await this.dataSource.query(
       `UPDATE treasury_e2e_configs
           SET status = 'ARCHIVED', archived_at = NOW(), updated_by = $2, updated_at = NOW(), config_version = config_version + 1
@@ -195,6 +190,39 @@ export class TreasuryE2EConfigRepository extends BaseRepository<TreasuryE2EConfi
         RETURNING *`,
       [configId, userId],
     );
-    return rows[0] as TreasuryE2EConfig;
+    return this.mapRowToRecord(rows[0]);
+  }
+
+  private mapRowToRecord(row: Record<string, unknown>): TreasuryE2EConfigRecord {
+    return {
+      treasury_e2e_config_id: String(row.treasury_e2e_config_id ?? ''),
+      environment: row.environment as TreasuryE2EConfigEnvironment,
+      display_name: String(row.display_name ?? ''),
+      api_base_url: String(row.api_base_url ?? ''),
+      chain: row.chain as TreasuryE2EConfigRecord['chain'],
+      linked_wallet_id: row.linked_wallet_id != null ? String(row.linked_wallet_id) : null,
+      withdraw_amount_auto: String(row.withdraw_amount_auto ?? '0'),
+      withdraw_amount_manual: String(row.withdraw_amount_manual ?? '0'),
+      deposit_tx_hash: row.deposit_tx_hash != null ? String(row.deposit_tx_hash) : null,
+      deposit_amount: row.deposit_amount != null ? String(row.deposit_amount) : null,
+      allow_skip: row.allow_skip === true,
+      health_fail_on_critical: row.health_fail_on_critical === true,
+      stale_manual_minutes: Number(row.stale_manual_minutes ?? 0),
+      stale_confirming_minutes: Number(row.stale_confirming_minutes ?? 0),
+      failed_withdrawals_24h: Number(row.failed_withdrawals_24h ?? 0),
+      reconcile_pair_limit: Number(row.reconcile_pair_limit ?? 0),
+      reconciliation_threshold: String(row.reconciliation_threshold ?? '0'),
+      encrypted_secrets: row.encrypted_secrets != null ? String(row.encrypted_secrets) : null,
+      trader_user_id: row.trader_user_id != null ? String(row.trader_user_id) : null,
+      risk_user_id: row.risk_user_id != null ? String(row.risk_user_id) : null,
+      config_version: Number(row.config_version ?? 1),
+      status: row.status as TreasuryE2EConfigStatus,
+      created_by: String(row.created_by ?? ''),
+      updated_by: String(row.updated_by ?? ''),
+      created_at: row.created_at as Date,
+      updated_at: row.updated_at as Date,
+      activated_at: (row.activated_at as Date | null) ?? null,
+      archived_at: (row.archived_at as Date | null) ?? null,
+    };
   }
 }

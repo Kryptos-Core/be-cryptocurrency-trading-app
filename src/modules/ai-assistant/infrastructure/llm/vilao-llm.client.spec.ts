@@ -1,5 +1,5 @@
 import { VilaoLlmClient } from './vilao-llm.client';
-import { ConfigService } from '@nestjs/config';
+import type { ConfigService } from '@nestjs/config';
 
 describe('VilaoLlmClient', () => {
   const buildConfig = (env: Record<string, string | undefined>): ConfigService =>

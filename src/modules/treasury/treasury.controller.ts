@@ -34,6 +34,7 @@ import {
   UnsetDefaultUserDepositUseCase,
   UpdateMainWalletLabelUseCase,
 } from './application';
+
 import type {
   CreateTransactionWalletDto,
   FundWalletDto,
@@ -51,6 +52,7 @@ import {
   ManualRetryTreasuryOperationDto,
   ManualSettleTreasuryOperationDto,
 } from './dto';
+
 import { OnchainChainPickerService } from './onchain-chain-picker.service';
 import type { SupportedTreasuryChain } from './treasury-main-wallet.service';
 import { TreasuryOperationsService } from './treasury-operations.service';

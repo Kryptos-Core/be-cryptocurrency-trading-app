@@ -1,19 +1,24 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type FindManyOptions } from 'typeorm';
-import { BaseRepository } from '@/common/repositories';
+import { DataSource } from 'typeorm';
 import { calcSkip } from '@/common/utils/pagination.util';
 import { newUuid } from '@/common/utils/uuid.util';
 import { Currency } from '@/entities/currency.entity';
+import type {
+  CurrencyCreateInput,
+  CurrencyPage,
+  CurrencyRecord,
+  CurrencySearchPage,
+  CurrencyUpdateInput,
+} from '../../contracts';
+import type { CurrencyRepositoryPort } from '../../domain/ports';
 
 type CurrencyRow = Record<string, unknown>;
 
 @Injectable()
-export class CurrencyRepository extends BaseRepository<Currency> {
-  constructor(dataSource: DataSource) {
-    super(Currency, dataSource);
-  }
+export class CurrencyRepository implements CurrencyRepositoryPort {
+  constructor(private readonly dataSource: DataSource) {}
 
-  async findById(id: number | string): Promise<Currency | null> {
+  async findById(id: number | string): Promise<CurrencyRecord | null> {
     const rows = await this.dataSource.query(
       `SELECT currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active
        FROM currencies
@@ -21,10 +26,10 @@ export class CurrencyRepository extends BaseRepository<Currency> {
        LIMIT 1`,
       [id],
     );
-    return this.mapRowToEntity(rows?.[0]);
+    return this.mapRowToRecord(rows?.[0]);
   }
 
-  async findBySymbol(symbol: string): Promise<Currency | null> {
+  async findBySymbol(symbol: string): Promise<CurrencyRecord | null> {
     const rows = await this.dataSource.query(
       `SELECT currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active
        FROM currencies
@@ -32,10 +37,10 @@ export class CurrencyRepository extends BaseRepository<Currency> {
        LIMIT 1`,
       [symbol.toUpperCase()],
     );
-    return this.mapRowToEntity(rows?.[0]);
+    return this.mapRowToRecord(rows?.[0]);
   }
 
-  async findActive(): Promise<Currency[]> {
+  async findActive(): Promise<CurrencyRecord[]> {
     const rows = await this.dataSource.query(
       `SELECT currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active
        FROM currencies
@@ -43,12 +48,12 @@ export class CurrencyRepository extends BaseRepository<Currency> {
        ORDER BY symbol ASC`,
     );
     return (rows ?? []).flatMap((row: CurrencyRow) => {
-      const mapped = this.mapRowToEntity(row);
+      const mapped = this.mapRowToRecord(row);
       return mapped ? [mapped] : [];
     });
   }
 
-  async findTradable(): Promise<Currency[]> {
+  async findTradable(): Promise<CurrencyRecord[]> {
     const rows = await this.dataSource.query(
       `SELECT currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active
        FROM currencies
@@ -56,7 +61,7 @@ export class CurrencyRepository extends BaseRepository<Currency> {
        ORDER BY symbol ASC`,
     );
     return (rows ?? []).flatMap((row: CurrencyRow) => {
-      const mapped = this.mapRowToEntity(row);
+      const mapped = this.mapRowToRecord(row);
       return mapped ? [mapped] : [];
     });
   }
@@ -74,7 +79,7 @@ export class CurrencyRepository extends BaseRepository<Currency> {
     return rows?.[0]?.exists === true;
   }
 
-  async create(entity: Partial<Currency>): Promise<Currency> {
+  async create(entity: CurrencyCreateInput): Promise<CurrencyRecord> {
     const currencyId = entity.currency_id ?? newUuid();
     const rows = await this.dataSource.query(
       `INSERT INTO currencies (
@@ -93,12 +98,12 @@ export class CurrencyRepository extends BaseRepository<Currency> {
         entity.is_active ?? true,
       ],
     );
-    const created = this.mapRowToEntity(rows?.[0]);
+    const created = this.mapRowToRecord(rows?.[0]);
     if (!created) throw new Error('Failed to fetch created currency');
     return created;
   }
 
-  async update(id: number | string, entity: Partial<Currency>): Promise<Currency> {
+  async update(id: number | string, entity: CurrencyUpdateInput): Promise<CurrencyRecord> {
     const updates: string[] = [];
     const params: unknown[] = [id];
 
@@ -140,7 +145,7 @@ export class CurrencyRepository extends BaseRepository<Currency> {
        RETURNING currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active`,
       params,
     );
-    const updated = this.mapRowToEntity(rows?.[0]);
+    const updated = this.mapRowToRecord(rows?.[0]);
     if (!updated) throw new Error(`Currency with ID ${id} not found after update`);
     return updated;
   }
@@ -152,8 +157,8 @@ export class CurrencyRepository extends BaseRepository<Currency> {
   async findWithPagination(
     page: number = 1,
     limit: number = 10,
-    options?: FindManyOptions<Currency> & { includeInactive?: boolean },
-  ): Promise<{ data: Currency[]; total: number; page: number; limit: number }> {
+    options?: { includeInactive?: boolean },
+  ): Promise<CurrencyPage> {
     const skip = calcSkip(page, limit);
     const includeInactive = options?.includeInactive ?? false;
 
@@ -176,7 +181,7 @@ export class CurrencyRepository extends BaseRepository<Currency> {
 
     return {
       data: (rows ?? []).flatMap((row: CurrencyRow) => {
-        const mapped = this.mapRowToEntity(row);
+        const mapped = this.mapRowToRecord(row);
         return mapped ? [mapped] : [];
       }),
       total,
@@ -192,7 +197,7 @@ export class CurrencyRepository extends BaseRepository<Currency> {
     includeInactive?: boolean;
     page: number;
     limit: number;
-  }): Promise<{ currencies: Currency[]; total: number; page: number; limit: number }> {
+  }): Promise<CurrencySearchPage> {
     const skip = calcSkip(params.page, params.limit);
     const qb = this.dataSource
       .getRepository(Currency)
@@ -217,23 +222,35 @@ export class CurrencyRepository extends BaseRepository<Currency> {
     const [rows, total] = await qb.skip(skip).take(params.limit).getManyAndCount();
 
     return {
-      currencies: rows,
+      currencies: rows.map((row) => this.mapEntityToRecord(row)),
       total,
       page: params.page,
       limit: params.limit,
     };
   }
 
-  private mapRowToEntity(row: CurrencyRow | null | undefined): Currency | null {
+  private mapRowToRecord(row: CurrencyRow | null | undefined): CurrencyRecord | null {
     if (!row) return null;
-    const currency = new Currency();
-    currency.currency_id = String(row.currency_id ?? '');
-    currency.symbol = String(row.symbol ?? '');
-    currency.name = String(row.name ?? '');
-    currency.precision_scale = Number(row.precision_scale ?? 8);
-    currency.min_withdraw = String(row.min_withdraw ?? '0');
-    currency.is_tradable = row.is_tradable === true || row.is_tradable === 1;
-    currency.is_active = row.is_active === true || row.is_active === 1;
-    return currency;
+    return {
+      currency_id: String(row.currency_id ?? ''),
+      symbol: String(row.symbol ?? ''),
+      name: String(row.name ?? ''),
+      precision_scale: Number(row.precision_scale ?? 8),
+      min_withdraw: String(row.min_withdraw ?? '0'),
+      is_tradable: row.is_tradable === true || row.is_tradable === 1,
+      is_active: row.is_active === true || row.is_active === 1,
+    };
+  }
+
+  private mapEntityToRecord(entity: Currency): CurrencyRecord {
+    return {
+      currency_id: String(entity.currency_id),
+      symbol: entity.symbol,
+      name: entity.name,
+      precision_scale: Number(entity.precision_scale),
+      min_withdraw: entity.min_withdraw,
+      is_tradable: entity.is_tradable === true,
+      is_active: entity.is_active === true,
+    };
   }
 }

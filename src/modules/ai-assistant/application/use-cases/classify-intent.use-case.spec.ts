@@ -1,5 +1,5 @@
 import { ClassifyIntentUseCase } from './classify-intent.use-case';
-import type { VilaoLlmClient, ChatRequest, ChatResponse } from '../../infrastructure/llm/vilao-llm.client';
+import type { VilaoLlmClient, ChatResponse } from '../../infrastructure/llm/vilao-llm.client';
 
 describe('ClassifyIntentUseCase', () => {
   const buildLlm = (overrides: Partial<VilaoLlmClient> = {}) => {

@@ -1,4 +1,4 @@
-import { DynamicModule, Module } from '@nestjs/common';
+import { type DynamicModule, Module } from '@nestjs/common';
 import type { WorkerPoolOptions } from './worker-pool.service';
 import { WorkerPoolService } from './worker-pool.service';
 
