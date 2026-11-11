@@ -104,7 +104,7 @@ docker compose --env-file docker/.env.fresh.development \
 ```
 
 `NODE_ENV=development` (từ `docker/.env.fresh.development`) → Swagger UI bật tại `http://localhost:8081/api/docs`,
-TypeORM auto-run migrations khi boot (không cần chạy thủ công).
+Drizzle migrations chạy qua script riêng (`npm run db:migrate`) trước khi boot app.
 
 ### Smoke test
 

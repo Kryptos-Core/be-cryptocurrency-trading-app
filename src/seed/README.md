@@ -56,10 +56,38 @@ npm run db:seed:development
 npm run db:seed:staging
 ```
 
-Cần file **`.env.development`** hợp lệ (`CORE_DB_HOST`, `CORE_DB_PORT`, `CORE_DB_USERNAME`, `CORE_DB_PASSWORD`, `CORE_DB_NAME` (hoặc fallback `DB_*`)) — `npm run db:seed:development` đặt `NODE_ENV=development`. Nên chạy `npm run db:migrate` trước lần đầu seed.
+Cần file **`.env.development`** hợp lệ (`CORE_DB_HOST`, `CORE_DB_PORT`, `CORE_DB_USERNAME`, `CORE_DB_PASSWORD`, `CORE_DB_NAME` (hoặc fallback `DB_*`)) — `npm run db:seed:development` đặt `NODE_ENV=development`.
 
 > **Cảnh báo:** `db:seed` **TRUNCATE** các bảng `wallet_ledger`, `wallets`, `orders`,
 > `trades`, `deposits`, `withdrawals`, `users`, `transaction_wallet` (RESTART IDENTITY CASCADE).
+
+### Migration & reset
+
+Schema được quản lý bằng **Drizzle ORM** (`drizzle-orm/node-postgres/migrator`),
+không còn dùng TypeORM CLI:
+
+```bash
+# Áp dụng migration (đọc .env.development)
+npm run db:migrate
+
+# Áp dụng migration cho staging (đọc .env.staging, dùng bản build trong dist/)
+npm run db:migrate:staging
+
+# Reset toàn bộ: clean → migrate → seed
+npm run db:reset
+```
+
+`npm run db:clean` dùng `pg` pool trực tiếp và **yêu cầu** biến môi trường
+`ALLOW_DB_CLEAN` — thiếu biến này thì script dừng ngay.
+
+Khi sửa `src/db/schema/`, sinh migration mới bằng:
+
+```bash
+npm run db:generate   # sinh SQL + snapshot vào drizzle/
+npm run db:studio     # mở Drizzle Studio để inspect schema
+```
+
+Chi tiết về schema mapping và quy ước raw SQL: [docs/DRIZZLE_MIGRATION.md](../../docs/DRIZZLE_MIGRATION.md).
 
 ## Sau khi seed
 

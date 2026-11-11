@@ -106,8 +106,8 @@ Nếu `CORE_DB_*` thiếu nhưng `DB_*` có, hệ thống tự fallback sang `DB
 | `MARKET_TS_USERNAME` | Như trên | User TimescaleDB | `market_user` |
 | `MARKET_TS_PASSWORD` | Như trên | Password TimescaleDB | *(secret)* |
 | `MARKET_TS_DB` | Như trên | Tên DB market analytics | `market_analytics` |
-| `MARKET_TS_ENABLED` | `false` | Bật DataSource TimescaleDB | `true` |
-| `MARKET_TS_DRIVER` | `postgres` | Driver TypeORM cho Timescale | `postgres` |
+| `MARKET_TS_ENABLED` | `false` | Bật provider `MARKET_TS_DB` (TimescaleDB read store) | `true` |
+| `MARKET_TS_DRIVER` | `postgres` | Driver cho Timescale | `postgres` |
 | `MARKET_TS_TIMESCALE_ENABLED` | `false` | Bật extension timescale | `true` |
 | `MARKET_TS_RETENTION_ENABLED` | `false` | Bật retention policy | `true` |
 | `MARKET_TS_RETENTION_DAYS` | `30` | Số ngày giữ dữ liệu | `30` |
@@ -118,7 +118,7 @@ Nếu `CORE_DB_*` thiếu nhưng `DB_*` có, hệ thống tự fallback sang `DB
 | `CLICKHOUSE_USER` | Như trên | User ClickHouse | `default` |
 | `CLICKHOUSE_PASSWORD` | Như trên | Password ClickHouse | *(secret)* |
 | `CLICKHOUSE_DB` | Như trên | Database ClickHouse chứa bảng audit | `analytics` |
-| `TYPEORM_DEBUG_SQL` | — | Log SQL (bị bỏ qua ở `production`) | `true` |
+| `DB_DEBUG_SQL` | — | Log SQL (bị bỏ qua ở `production`) | `true` |
 
 ## ClickHouse
 

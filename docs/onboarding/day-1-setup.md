@@ -34,7 +34,7 @@ docker compose --env-file docker/.env.fresh.development \
 # Cài dependencies
 npm install
 
-# Chạy migrations (TypeORM)
+# Chạy migrations (Drizzle)
 npm run db:migrate
 
 # (Tùy chọn) Kiểm tra ranh giới import giữa các module — CI / trước PR lớn
@@ -97,7 +97,7 @@ src/
 │ ├── auth/ # ✓ Clean Architecture: domain/, application/, infrastructure/
 │ ├── orders/ # ✓ Clean Architecture + CQRS (use-cases, queries, commands)
 │ ├── matching/ # ⚠ SENSITIVE — đọc docs/security-zones.md trước khi sửa
-│ ├── wallets/ # Hybrid: BaseRepository + transactional PostgreSQL repositories
+│ ├── wallets/ # Hybrid: Drizzle query builder + transactional PostgreSQL repositories
 │ ├── users/ # Hybrid
 │ ├── user-binance-credentials/ # AES-256-GCM credential storage (mirror FE binance_trading)
 │ ├── treasury/ # ⚠ SENSITIVE
@@ -111,14 +111,12 @@ src/
 │ ├── outbox/ # outbox + Bull relay → OutboxIntegrationSyncService (sync read model)
 │ ├── unit-of-work/ # UnitOfWork — transaction bọc ghi + outbox
 │ ├── read-model/ # applier read model (markets, on-chain deposits)
-│ ├── repositories/ # BaseRepository
 │ ├── services/ # RedisService, CloudinaryService, MailService, …
 │ ├── integration-events/ # event catalog (`integration-event-catalog.ts`)
 │ ├── types/ # TransactionContext (opaque interface)
 │ └── utils/ # Pagination, base-units helpers
 ├── config/ # Env validation (thêm biến mới vào env.validation.ts)
-├── migrations/ # TypeORM migrations (KHÔNG xóa migration đã chạy)
-└── entities/ # Shared database entities (typed relations ✓)
+├── db/ # Drizzle schema (src/db/schema/) + providers (CORE_DB / MARKET_TS_DB)
 ```
 
 ### Clean Architecture — module tham chiếu

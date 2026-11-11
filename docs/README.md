@@ -1,6 +1,6 @@
 # Tài liệu — be-cryptocurrency-trading-app
 
-> Last reviewed: 2026-11-07 — verified against `package.json`, `docker/.env.fresh.development.example`, `docker/.env.fresh.staging.example`, `.env.development.example`, `src/modules/`, `src/migrations/`, `src/common/`, `docker/docker-compose.infrastructure.yml`, `docker/docker-compose.infrastructure.yml`, `docker/docker-compose.app.yml`, `docker/docker-compose.app.yml`.
+> Last reviewed: 2026-11-11 — verified against `package.json`, `docker/.env.fresh.development.example`, `docker/.env.fresh.staging.example`, `.env.development.example`, `src/modules/`, `src/db/schema/`, `drizzle/`, `src/common/`, `docker/docker-compose.infrastructure.yml`, `docker/docker-compose.app.yml`.
 >
 > Phạm vi: repo NestJS backend (`be-cryptocurrency-trading-app`). Team BE dùng repo này làm workspace độc lập (xem `.claude/AGENTS.md`); FE Flutter (`fe-cryptocurrency-trading-app`) là repo riêng.
 
@@ -22,8 +22,9 @@
 | [`docs/DDD_ARCHITECTURE.md`](DDD_ARCHITECTURE.md) | Hybrid DDD + Clean Architecture: layers, patterns, port/aggregate/event/UnitOfWork/Outbox/CQRS. |
 | [`docs/bounded-contexts.md`](bounded-contexts.md) | Bảng bounded contexts ↔ Nest module (27 modules). |
 | [`docs/ubiquitous-language.md`](ubiquitous-language.md) | Thuật ngữ trading / outbox / read model / UoW. |
-| [`docs/DATA_ACCESS_PATTERNS.md`](DATA_ACCESS_PATTERNS.md) | Repository + ORM + Raw SQL; `TransactionContext`; SP/QB/ORM matrix; transaction placement. |
-| [`docs/BASE_REPOSITORY_USAGE.md`](BASE_REPOSITORY_USAGE.md) | `BaseRepository` method list (find/save/transaction/query). |
+| [`docs/DATA_ACCESS_PATTERNS.md`](DATA_ACCESS_PATTERNS.md) | Repository + Drizzle + Raw SQL; `TransactionContext`; builder/raw matrix; transaction placement. |
+| [`docs/BASE_REPOSITORY_USAGE.md`](BASE_REPOSITORY_USAGE.md) | Mẫu repository hiện tại (Drizzle query builder + raw SQL). |
+| [`docs/DRIZZLE_MIGRATION.md`](DRIZZLE_MIGRATION.md) | Mapping entity → table, quy ước kiểu dữ liệu, quyết định giữ raw SQL, migration workflow. |
 | [`docs/REDIS_USAGE.md`](REDIS_USAGE.md) | Cache, lock khớp lệnh, lock relay outbox, idempotency, WC session, circuit breaker. |
 | [`docs/worker-pool-inventory.md`](worker-pool-inventory.md) | Piscina tasks CPU-bound; matching single-thread; outbox scale consumers. |
 | [`docs/ALGORITHMS_AUDIT.md`](ALGORITHMS_AUDIT.md) | Audit 6 nhóm thuật toán: matching, OHLC, indicators, risk, consistency, security. |
@@ -139,7 +140,6 @@ src/common/                            Shared infrastructure (31 sub-folders):
 ├── outbox/                            Outbox + Bull relay → OutboxIntegrationSyncService
 ├── unit-of-work/                      UnitOfWork.run — transaction wrapper
 ├── read-model/                        Read model applier (markets, on-chain)
-├── repositories/                      BaseRepository
 ├── integration-events/                event catalog (canonical envelope)
 ├── kafka/                             Consumer runner (scaffold)
 ├── bull-board/                        Bull Board UI at /admin/queues (ADMIN)
@@ -155,7 +155,7 @@ Xem chi tiết: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`bounded-contexts.md`](bo
 ```bash
 npm install
 npm run docker:infra:up          # PostgreSQL + Redis (dev)
-npm run db:migrate               # TypeORM migrations (development)
+npm run db:migrate               # Drizzle migrations (development)
 npm run db:seed:development      # seed users (dev)
 npm run dev                      # nest start --watch (dev)
 npm run lint                     # Biome

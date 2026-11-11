@@ -41,7 +41,7 @@ Sau đó điền thông tin và chạy ứng dụng (đảm bảo `NODE_ENV` kh�
 | Biến | Mô tả |
 |---|---|
 | `CORE_DB_SOURCE` | Source alias (luôn `postgres` cho runtime hiện tại). |
-| `CORE_DB_TYPE` | `postgres` (TypeORM driver). |
+| `CORE_DB_TYPE` | `postgres` (driver PostgreSQL cho Drizzle). |
 | `CORE_DB_HOST` / `CORE_DB_PORT` / `CORE_DB_USERNAME` / `CORE_DB_PASSWORD` / `CORE_DB_NAME` | PostgreSQL connection — **nguồn dữ liệu chính** (source of truth) cho orders, wallets, on-chain deposits, treasury, users. |
 | `DB_HOST` / `DB_PORT` / `DB_USERNAME` / `DB_PASSWORD` / `DB_NAME` | Alias legacy — fallback cho PostgreSQL nếu `CORE_DB_*` chưa khai báo. |
 | `MARKET_READ_SOURCE` | `postgres` (mặc định) \| `redis` \| `timescale` — chọn nguồn cho market read path. |

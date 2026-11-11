@@ -1,6 +1,6 @@
 # Hướng dẫn Seed Users vào Production Database (VPS)
 
-> **Last reviewed: 2026-11-08** — verified against `src/seed/`, `src/migrations/*Seed*.ts`. Seed data là **plaintext JSON** (không còn mã hoá); password được hash bcrypt lúc seed.
+> **Last reviewed: 2026-11-11** — verified against `src/seed/`, `drizzle/`. Seed data là **plaintext JSON** (không còn mã hoá); password được hash bcrypt lúc seed.
 
 > **Phạm vi:** Seed dữ liệu người dùng từ file `users.json` vào database PostgreSQL production trên VPS.
 >

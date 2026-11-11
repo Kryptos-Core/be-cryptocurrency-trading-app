@@ -1,6 +1,6 @@
 # Full architecture rollout
 
-> Last reviewed: 2026-09-07 — verified against `src/common/outbox/`, `src/common/integration-events/`, `src/modules/blockchain/deposit-watcher/`, `src/migrations/1800000001007-CreateBlockchainTablesAndFixEventType.ts`, `src/migrations/1800000001011-CreateDepositWatcherCursors.ts`, `src/migrations/1800000001014-AddFraudRiskFlagsAndThresholds.ts`, `src/migrations/1800000001018-CreateAdminWalletAdjustmentsPostgres.ts`, `src/migrations/1800000001019-CreateAiAssistantTables.ts`, `src/migrations/1800000001020-AddOutboxDlqRetryCounter.ts`.
+> Last reviewed: 2026-11-11 — verified against `src/common/outbox/`, `src/common/integration-events/`, `src/modules/blockchain/deposit-watcher/`, `src/db/schema/blockchain.ts`, `src/db/schema/outbox.ts`.
 
 Checklist và ghi chép **cross-cutting**: UoW, transactional outbox + relay, read model, worker pool — bổ sung cho [ARCHITECTURE.md](./ARCHITECTURE.md).
 

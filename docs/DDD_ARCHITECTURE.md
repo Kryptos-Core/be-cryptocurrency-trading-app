@@ -47,7 +47,7 @@ Dự án sử dụng **Hybrid DDD** kết hợp:
 ┌─────────────────────────────────────────────────────────────┐
 │                  INFRASTRUCTURE LAYER                       │
 │        (Repository Implementations, External Adapters)      │
-│                   (TypeORM, Redis, External APIs)            │
+│                   (Drizzle ORM, Redis, External APIs)            │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -66,8 +66,7 @@ src/
 ├── main.ts                           # Entry point
 ├── app.module.ts                     # Root module
 ├── config/                          # Configuration
-├── entities/                        # TypeORM entities (34 files)
-├── migrations/                      # Database migrations
+├── db/                             # Drizzle schema + providers (CORE_DB / MARKET_TS_DB)
 ├── modules/                         # Bounded Contexts (25 modules)
 │   ├── auth/
 │   ├── users/
@@ -201,7 +200,7 @@ src/modules/<module-name>/
 ┌──────────────────────────────────────────────────────────────┐
 │  INFRASTRUCTURE LAYER (Repository Impl, Adapters)            │
 │  ├── Implement ports/interfaces                            │
-│  ├── Database operations (TypeORM)                         │
+│  ├── Database operations (Drizzle ORM)                        │
 │  ├── External API calls                                     │
 │  └── Third-party SDK integration                           │
 └──────────────────────────────────────────────────────────────┘
@@ -229,26 +228,25 @@ export interface OrderRepositoryPort {
 **Implementation:** Trong `infrastructure/persistence/`
 
 ```typescript
-// src/modules/wallets/infrastructure/persistence/wallet.repository.impl.ts
-export class WalletRepositoryImpl extends BaseRepository<Wallet> implements WalletRepositoryPort {
-  constructor(dataSource: DataSource) {
-    super(Wallet, dataSource);
-  }
+// src/modules/wallets/infrastructure/persistence/wallet-repository.impl.ts
+@Injectable()
+export class WalletRepositoryImpl implements WalletRepositoryPort {
+  constructor(@Inject(CORE_DB) private readonly db: CoreDb) {}
+
   // Implement các methods từ Port
 }
 ```
 
-**Base Repository:** Cung cấp CRUD + transaction + pagination
+**Không còn BaseRepository dùng chung:** mỗi repository implement trực tiếp domain port
+và inject `CORE_DB`. Transaction được truyền qua `TransactionContext` opaque, infrastructure
+ép về handle transaction thật của Drizzle bằng `resolveExecutor(this.db, ctx)`.
 
 ```typescript
-// src/common/repositories/base.repository.ts
-export abstract class BaseRepository<T extends ObjectLiteral> implements IRepository<T> {
-  protected _repository: Repository<T> | null = null;
-  protected readonly dataSource: DataSource;
+// src/db/transaction-context.ts
+export type DbExecutor = NodePgDatabase<typeof schema> | DbTransaction;
 
-  async findById(id: number | string): Promise<T | null> { ... }
-  async findWithPagination(...): Promise<{ data: T[]; total: number; page: number; limit: number }> { ... }
-  async transaction<R>(fn: (ctx: TransactionContext) => Promise<R>): Promise<R> { ... }
+export function resolveExecutor(db: NodePgDatabase<typeof schema>, ctx?: TransactionContext): DbExecutor {
+  return ctx ? getTransaction(ctx) : db;
 }
 ```
 
@@ -359,8 +357,8 @@ export class UnitOfWork {
     const tracer = trace.getTracer('be-cryptocurrency-trading-app');
     return await tracer.startActiveSpan('UnitOfWork.run', async (span) => {
       try {
-        return await this.dataSource.transaction(async (manager) => {
-          const ctx: TransactionContext = manager as unknown as TransactionContext;
+        return await this.db.transaction(async (tx) => {
+          const ctx: TransactionContext = tx as unknown as TransactionContext;
           return await callback(ctx);
         });
       } finally { span.end(); }
@@ -377,19 +375,18 @@ export class UnitOfWork {
 // src/common/outbox/outbox-appender.service.ts
 @Injectable()
 export class OutboxAppender {
-  async append(manager: EntityManager, input: AppendIntegrationOutboxInput): Promise<void> {
+  async append(executor: DbExecutor, input: AppendIntegrationOutboxInput): Promise<void> {
     const envelope = buildCanonicalIntegrationEventEnvelope({
       eventType: input.eventType,
       payload: input.payload,
     });
-    const row = manager.create(IntegrationOutbox, {
-      eventId: envelope.id,
-      eventType: envelope.eventType,
+    await executor.insert(integrationOutbox).values({
+      id: envelope.eventId,
+      event_type: envelope.eventType,
       payload: envelope.payload,
-      partitionKey: input.partitionKey,
-      createdAt: new Date(),
+      partition_key: input.partitionKey,
+      occurred_at: new Date(),
     });
-    await manager.save(IntegrationOutbox, row);
   }
 }
 ```
@@ -498,7 +495,7 @@ export interface ReadModelProjector<TPayload = unknown> {
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │ 1. MarketsService.write() (within UnitOfWork.run)                   │
-│    └── TransactionContext with EntityManager                         │
+│    └── TransactionContext with Drizzle transaction handle             │
 │        ├── MarketsRepository.createWithinTransaction()              │
 │        └── OutboxAppender.append()                                  │
 │            └── integration_outbox row created (same transaction)    │
@@ -684,40 +681,24 @@ export const NOTIFICATION_REPOSITORY = Symbol('NOTIFICATION_REPOSITORY');
 **Bước 4: Implement Repository**
 
 ```typescript
-// src/modules/notifications/infrastructure/persistence/notification.repository.impl.ts
+// src/modules/notifications/repositories/notification.repository.ts
 @Injectable()
-export class NotificationRepositoryImpl 
-  extends BaseRepository<NotificationEntity> 
-  implements NotificationRepositoryPort {
-  
-  constructor(dataSource: DataSource) {
-    super(NotificationEntity, dataSource);
-  }
+export class NotificationRepository implements NotificationRepositoryPort {
+  constructor(@Inject(CORE_DB) private readonly db: CoreDb) {}
 
   async findByUserId(
-    userId: string, 
+    userId: string,
     options?: { limit?: number; offset?: number }
-  ): Promise<Notification[]> {
-    const repo = this.getRepository();
-    const entities = await repo.find({
-      where: { userId },
-      order: { createdAt: 'DESC' },
-      take: options?.limit,
-      skip: options?.offset,
-    });
-    return entities.map(this.toDomain);
-  }
-
-  private toDomain(entity: NotificationEntity): Notification {
-    return new Notification(
-      entity.id,
-      entity.userId,
-      entity.title,
-      entity.body,
-      entity.type,
-      entity.read,
-      entity.createdAt,
-    );
+  ): Promise<NotificationRecord[]> {
+    const executor = resolveExecutor(this.db);
+    const rows = await executor
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt))
+      .limit(options?.limit ?? 20)
+      .offset(options?.offset ?? 0);
+    return rows.map(toNotificationRecord);
   }
 }
 ```
@@ -827,7 +808,7 @@ export const NOTIFICATION_PROVIDERS: Provider[] = [
 ### 9.3 Best Practices
 
 1. **Domain Layer phải "sạch":**
-   - Không import TypeORM decorators
+   - Không import Drizzle ORM
    - Không import NestJS decorators
    - Không gọi trực tiếp infrastructure
 
@@ -855,7 +836,6 @@ export const NOTIFICATION_PROVIDERS: Provider[] = [
 |-----------|----------|---------|
 | `AggregateRoot` | `common/ddd/aggregate-root.base.ts` | Domain events collection |
 | `DomainEvent` | `common/domain-events/base.event.ts` | Base event class |
-| `BaseRepository` | `common/repositories/base.repository.ts` | CRUD + pagination |
 | `UnitOfWork` | `common/unit-of-work/unit-of-work.ts` | Transaction wrapper |
 | `OutboxAppender` | `common/outbox/outbox-appender.service.ts` | Outbox writes |
 | `ReadModelProjector` | `common/read-model/read-model-projector.port.ts` | CQRS read side |
@@ -897,22 +877,20 @@ npm run lint:all
 - **Domain layer override** (`src/modules/**/domain/**`, `src/common/ddd/**`, `src/modules/blockchain/**`, `src/modules/treasury/**`):
   - `noNonNullAssertion: error`
   - `useImportType: error`, `useExportType: error`
-  - `noRestrictedImports: error` — cấm `@/entities`, `@/entities/*`, `@/modules/*/infrastructure`, `@nestjs/*`, `typeorm`, `rxjs`, `reflect-metadata`.
+  - `noRestrictedImports: error` — cấm `@/modules/*/infrastructure`, `@nestjs/*`, `drizzle-orm`, `rxjs`, `reflect-metadata`.
 
 #### dependency-cruiser (xem `.dependency-cruiser.cjs`)
 
-- `no-domain-import-typeorm-entities` — domain không import từ `src/entities/`.
 - `no-domain-import-other-domain` — domain không import domain context khác.
 - `no-domain-import-application` — domain không import application.
 - `no-domain-import-infrastructure` — domain không import infrastructure.
 - `no-domain-import-controllers` — domain không import controllers.
 - `no-domain-import-nestjs-decorators` — domain không dùng `@nestjs/*`.
-- `no-domain-import-typeorm` — domain không dùng package `typeorm`.
+- `no-domain-import-drizzle` — domain không dùng package `drizzle-orm`.
 - `no-application-import-other-application` — application layer không được gọi chéo qua `application/`.
 - `no-application-import-infrastructure-of-other-context` — không được inject infrastructure của context khác.
 - `no-controller-import-other-controller` — controllers không depend lẫn nhau.
 - `no-common-import-modules` — `src/common/**` không được depend `src/modules/**`.
-- `no-typeorm-entity-import-in-application-or-controllers` (warn) — application/controllers nên nhận domain model, không phải TypeORM entity.
 
 #### AST script (xem `scripts/check-eda-ddd-patterns.mjs`)
 
@@ -990,7 +968,7 @@ Khi muốn thêm rule mới:
 
 ┌────────────────────────────────────────────────────────────────────┐
 │ REPOSITORY IMPL                                                    │
-│ • TypeORM operations                                               │
+│ • Drizzle ORM operations                                          │
 │ • Entity-Domain mapping                                            │
 └────────────────────────────────────────────────────────────────────┘
 ```

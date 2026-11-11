@@ -28,7 +28,7 @@ File này là **tài liệu track** cho các exception đó, không phải confi
     path: '^src/modules/[^/]+/domain/',
     pathNot: '^src/modules/matching/domain/services/.*\\.ts$', // legacy, expires 2026-12-31
   },
-  to: { path: '@nestjs/(common|core|platform-.*|typeorm|config|cqrs|event-emitter|websockets|bull|schedule|jwt|passport|swagger|terminus|throttler|microservices|testing)' },
+  to: { path: '@nestjs/(common|core|platform-.*|config|cqrs|event-emitter|websockets|bull|schedule|jwt|passport|swagger|terminus|throttler|microservices|testing)' },
 },
 ```
 
@@ -54,8 +54,6 @@ nợ kỹ thuật đã biết, cần thêm `pathNot` khi sẵn sàng nới lỏn
 | `src/common/bull-board/*` | `no-common-import-modules` | tightly coupled to bull queues | 2026-12-31 | PROJ-1236 |
 | `src/common/outbox/*` | `no-common-import-modules` | uses outbox wiring from modules | 2026-12-31 | PROJ-1237 |
 | `src/common/reconciliation/*` | `no-common-import-modules` | reconciliation cron reads blockchain module | 2026-12-31 | PROJ-1238 |
-| `src/modules/orders/application/use-cases/create-order.use-case.ts` | `no-typeorm-entity-import-in-application-or-controllers` | still returns ORM entity; refactor planned | 2026-12-31 | PROJ-1239 |
-| `src/modules/markets/application/queries/get-market-pair.query.ts` | `no-typeorm-entity-import-in-application-or-controllers` | read-model uses ORM entity directly | 2026-12-31 | PROJ-1240 |
 
 ## Review checklist (quarterly)
 

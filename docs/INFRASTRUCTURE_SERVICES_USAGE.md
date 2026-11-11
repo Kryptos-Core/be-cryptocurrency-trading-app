@@ -238,7 +238,7 @@ Database `analytics` (cùng `order_stats`, `order_stats_mv`, `balance_aggregates
 
 1. **Wiring tồn tại nhưng chưa active**: `DatabaseProvidersModule` đã được **import** trong `app.module.ts` nhưng **chưa được thêm vào `imports: []`** (verified — provider `MARKET_TS_DB` không bao giờ chạy). Hệ quả: tất cả consumer dùng `@Optional() @Inject(MARKET_TS_DB)` đều nhận `null` → fallback về core Postgres.
 2. **Code path tồn tại nhưng unreachable**: `MarketReadModelRepository` đã viết sẵn để query từ `MARKET_TS_DB`, nhưng `shouldUseReadModel()` luôn trả `false` vì `MARKET_TS_DB` = `null`.
-3. **Hypertables CHƯA deployed**: chỉ có 1 SQL migration manual `1800000001006-EnableTimescaleHypertable.sql` (idempotent, `RAISE NOTICE` nếu extension missing). **TypeORM migration runner không pick up `.sql`** → phải chạy tay.
+3. **Hypertables CHƯA deployed**: bảng projection vẫn nằm trong core Postgres. **Drizzle migration runner không apply lệnh `CREATE EXTENSION` tự động** → nếu bật Timescale phải chạy SQL thủ công một lần trước khi tạo hypertable.
 
 ### 3 bảng projection (currently trong core Postgres)
 
@@ -248,7 +248,7 @@ Database `analytics` (cùng `order_stats`, `order_stats_mv`, `balance_aggregates
 | `read_market_tickers` | `ReadMarketTicker` | 24h ticker (ticker_timestamp) |
 | `read_market_ohlcv` | `ReadMarketOhlcv` | OHLCV candles 6 intervals (open_time) |
 
-Hiện tại 3 bảng này **nằm trong core Postgres** — `typeorm.config.ts` register entities và migrations `CreateReadMarketTrades.ts` / `CreateReadMarketOhlcv.ts` chạy trên `CORE_DB`. Bật Timescale = swap read path sang `MARKET_TS_DB`, projection vẫn ghi vào entity tương tự.
+Hiện tại 3 bảng này **nằm trong core Postgres** — schema khai báo trong `src/db/schema/read-models.ts`, migration `drizzle/0000_baseline.sql` chạy trên `CORE_DB`. Bật Timescale = swap read path sang `MARKET_TS_DB`, projection vẫn ghi vào cùng schema.
 
 ### Read path orchestration (`markets.service.ts`)
 
@@ -297,10 +297,10 @@ MARKET_TS_COMPRESSION_ENABLED=false
 
 ### Tài liệu liên quan
 
-- `src/common/timescale/timescale.module.ts` — module (chưa import vào AppModule).
-- `src/common/timescale/timescale-benchmark.service.ts` — benchmark + hypertable helpers.
+- `src/db/db.provider.ts` — provider `MARKET_TS_DB` (TimescaleDB read store, bật qua `MARKET_TS_ENABLED`).
+- `src/db/schema/read-models.ts` — schema các bảng projection (`read_market_*`, `read_onchain_deposits`).
 - `src/modules/markets/` — read API + reconciliation.
-- `src/migrations/1800000001006-EnableTimescaleHypertable.sql` — manual SQL.
+- `drizzle/` — migration do drizzle-kit sinh (thay cho `src/migrations/` cũ).
 - `docker/docker-compose.infrastructure.yml` — `timescaledb` service dưới profile `timescale`.
 
 ---

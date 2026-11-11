@@ -1,12 +1,12 @@
 # Kiến trúc backend — trạng thái hiện tại
 
-> Last reviewed: 2026-09-07 — verified against `src/modules/system-config/`, `src/modules/ai-assistant/`, `src/modules/treasury-e2e-config/`, `src/modules/blockchain/deposit-watcher/`, `src/config/data-source.ts`, `src/migrations/1700000002000-AddAuthSecurityCategoryToSystemConfigs.ts`, `src/migrations/1800000001014-AddFraudRiskFlagsAndThresholds.ts`, `src/migrations/1800000001020-AddOutboxDlqRetryCounter.ts`, `src/common/outbox/`.
+> Last reviewed: 2026-11-11 — verified against `src/modules/system-config/`, `src/modules/ai-assistant/`, `src/modules/treasury-e2e-config/`, `src/modules/blockchain/deposit-watcher/`, `src/db/schema/`, `drizzle/`, `src/common/outbox/`.
 
 Tài liệu này mô tả **những gì đã có trong mã nguồn** (outbox relay, CQRS bus, read model, UoW, ranh giới module, runtime settings). Biến env: [ENV_CONFIG_USAGE.md](ENV_CONFIG_USAGE.md). Checklist rollout: [ARCHITECTURE_FULL_ROLLOUT.md](ARCHITECTURE_FULL_ROLLOUT.md). Còn lại: [DATA_ACCESS_PATTERNS.md](DATA_ACCESS_PATTERNS.md), [REDIS_USAGE.md](REDIS_USAGE.md), [worker-pool-inventory.md](worker-pool-inventory.md), [DDD_ARCHITECTURE.md](DDD_ARCHITECTURE.md), [ALGORITHMS_AUDIT.md](ALGORITHMS_AUDIT.md).
 
 ## Tổng quan
 
-- **NestJS + TypeORM + PostgreSQL** cho persistence chính; **Redis** cho cache, distributed lock, pub/sub và outbox relay coordination; **Bull** queue cho outbox relay; **ClickHouse** (profile clickhouse) cho analytics; **TimescaleDB** (profile timescale) cho market read store.
+- **NestJS + Drizzle ORM + PostgreSQL** cho persistence chính; **Redis** cho cache, distributed lock, pub/sub và outbox relay coordination; **Bull** queue cho outbox relay; **ClickHouse** (profile clickhouse) cho analytics; **TimescaleDB** (profile timescale) cho market read store.
 - **Clean Architecture** đầy đủ: `auth`, `orders` (và các module hybrid đang được tách lớp `application/queries` dần).
 - **Transactional outbox** (`integration_outbox`): ghi cùng transaction với thay đổi nghiệp vụ; **Bull** (`outbox-relay`) + Redis lock gọi `OutboxRelayService.flushOnce`, mỗi dòng xử lý trong transaction riêng và gọi **`OutboxIntegrationSyncService.dispatchRow`** (đồng bộ read model + notification — không fire-and-forget qua `EventBus` cho luồng này).
   - **Bounded DLQ retry** (mục §9 trong [kafka-kraft.md](kafka-kraft.md)): cột `integration_outbox.dlq_retry_count` + `EVENT_OUTBOX_DLQ_MAX_RETRIES` (default 3) chặn poisoned message retry vô hạn.
@@ -17,7 +17,7 @@ Tài liệu này mô tả **những gì đã có trong mã nguồn** (outbox rel
 - **AI Help Desk** (`ai-assistant`): Vilao LLM + per-user rate limit + daily token budget; không đi vào critical path trading.
 - **Treasury E2E config**: config trong DB (`treasury_e2e_configs`) + admin UI; runner `treasury:daily` ưu tiên DB, fallback env. Plan + deviation: [TREASURY_E2E_CONFIG_DB_UI_PLAN.md](TREASURY_E2E_CONFIG_DB_UI_PLAN.md).
 - **Ranh giới module**: `npm run lint:boundaries` (`scripts/check-module-boundaries.mjs` + allowlist tạm).
-- **Direct `dataSource.transaction` guard**: `npm run lint:uow` (`scripts/check-uow-policy.mjs` + allowlist tạm).
+- **Direct `db.transaction` guard**: `npm run lint:uow` (`scripts/check-uow-policy.mjs` + allowlist tạm).
 - **Env keys audit**: `npm run audit:config` (`scripts/audit-config-keys.mjs`) — so sánh `.env.*.example` ↔ `env.validation.ts`, bắt biến "có trong file nhưng không vào whitelist" (đã gặp với `WALLETCONNECT_*`, `VILAO_*`).
 
 ## Luồng ghi markets + outbox
@@ -27,9 +27,9 @@ Tài liệu này mô tả **những gì đã có trong mã nguồn** (outbox rel
 3. **`OutboxAppender`** chèn hàng `integration_outbox` trong cùng transaction.
 4. **`OutboxRelayService`** (Bull + Redis lock `outbox:relay:lock`, TTL 45s) khóa từng dòng outbox, gọi **`OutboxIntegrationSyncService`**, rồi mới gán `published_at`. Đồng bộ `read_market_pairs` nằm trong dispatch (cùng pattern với pilot markets trong code).
 
-Migration tạo bảng: `src/migrations/1800000001004-CreateIntegrationOutboxAndReadMarketPairs.ts`.
+Migration tạo bảng: `drizzle/0000_baseline.sql` (sinh bằng `drizzle-kit` từ `src/db/schema/`).
 
-**Cột giá của projection:** `read_market_pairs` ban đầu chỉ có identity + `is_active`, nên read-model path phải hardcode `price_scale`/`amount_scale`/fee rate và dùng `updated_at` cho `created_at` — lệch so với bảng ghi `market_pairs`. Migration `src/migrations/1800000001021-AddReadMarketPairsPricingColumns.ts` bổ sung `price_scale`, `amount_scale`, `min_order_amount`, `maker_fee_rate`, `taker_fee_rate`, `created_at` (backfill từ `market_pairs`). Payload outbox `MarketPair.Created@v1` / `MarketPair.Updated@v1` giờ mang theo các trường này, và `MarketPairReadModelSyncApplierService` upsert xuống projection — nhờ đó `MarketReadModelRepository.findPairsPaginated` trả payload giống hệt nguồn ghi.
+**Cột giá của projection:** `read_market_pairs` ban đầu chỉ có identity + `is_active`, nên read-model path phải hardcode `price_scale`/`amount_scale`/fee rate và dùng `updated_at` cho `created_at` — lệch so với bảng ghi `market_pairs`. Migration `src/migrations/1800000001021-AddReadMarketPairsPricingColumns.ts` (nay nằm trong `drizzle/0000_baseline.sql`) bổ sung `price_scale`, `amount_scale`, `min_order_amount`, `maker_fee_rate`, `taker_fee_rate`, `created_at` (backfill từ `market_pairs`). Payload outbox `MarketPair.Created@v1` / `MarketPair.Updated@v1` giờ mang theo các trường này, và `MarketPairReadModelSyncApplierService` upsert xuống projection — nhờ đó `MarketReadModelRepository.findPairsPaginated` trả payload giống hệt nguồn ghi.
 
 ### Outbox relay (semantics)
 
@@ -70,7 +70,7 @@ Các category runtime đang được seed:
 | `TREASURY_WALLET_TOTP_REQUIRED` | `treasury.wallet.totp_required` (bool, mặc định `false`) | `TREASURY:MANAGE` |
 | `KAFKA_DLQ_TOPIC_ENABLED` | `kafka.dlq_topic_enabled` (mirror env) | `OPS:MANAGE` |
 
-Chi tiết whitelist + mặc định: `src/modules/system-config/runtime-settings.definitions.ts`. Migration thêm enum `auth_security`: `src/migrations/1700000002000-AddAuthSecurityCategoryToSystemConfigs.ts`.
+Chi tiết whitelist + mặc định: `src/modules/system-config/runtime-settings.definitions.ts`. Migration thêm enum `auth_security` được phản ánh trong `src/db/schema/enums.ts` (`systemConfigsCategoryEnum`).
 
 ### Email verification runtime setting
 
@@ -80,7 +80,13 @@ Khi giá trị là `false`, backend bỏ qua toàn bộ email-OTP gate cho đổ
 
 ### PostgreSQL enum migration ngoài transaction
 
-`src/config/data-source.ts` và migration runner dùng `migrationsTransactionMode: 'each'`, nhưng PostgreSQL không cho phép `ALTER TYPE ... ADD VALUE` chạy trong transaction. Migration thêm `auth_security` vì vậy phải kiểm tra `queryRunner.isTransactionActive`, commit transaction do TypeORM mở (nếu có), chạy `ALTER TYPE "public"."system_configs_category_enum" ADD VALUE IF NOT EXISTS 'auth_security'` trên connection không có transaction, rồi mở transaction mới để phần migration tiếp theo vẫn an toàn. Xem `src/migrations/1700000002000-AddAuthSecurityCategoryToSystemConfigs.ts` làm reference implementation; không thay đổi migration này sau khi đã deploy.
+PostgreSQL không cho phép `ALTER TYPE ... ADD VALUE` chạy bên trong transaction. Với Drizzle,
+migration runner (`src/seed/run-migrations.ts`) chạy file SQL trong `drizzle/` theo thứ tự
+journal; file SQL chứa `ALTER TYPE ... ADD VALUE` phải được viết sao cho Postgres áp dụng được
+(`drizzle-kit` tách statement, không bọc trong transaction khi statement đó yêu cầu).
+
+Enum hiện tại được khai báo tập trung trong `src/db/schema/enums.ts` — sửa ở đó rồi chạy
+`npm run db:generate` để sinh migration tương ứng. Xem [DRIZZLE_MIGRATION.md §9](./DRIZZLE_MIGRATION.md#9-migration-workflow).
 
 ## AI Help Desk (ai-assistant)
 

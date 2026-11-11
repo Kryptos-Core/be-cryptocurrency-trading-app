@@ -78,9 +78,9 @@ sudo docker compose --env-file docker/.env.fresh.staging \
   -f docker/docker-compose.app.yml exec app npm run db:migrate:staging
 ```
 
-## TypeORM `ALTER TYPE ... ADD VALUE`
+## PostgreSQL `ALTER TYPE ... ADD VALUE`
 
-Backend cấu hình `migrationsTransactionMode: 'each'` trong `src/config/data-source.ts`, trong khi PostgreSQL cấm `ALTER TYPE ... ADD VALUE` bên trong transaction. Với migration thêm enum value, dùng pattern trong `src/migrations/1700000002000-AddAuthSecurityCategoryToSystemConfigs.ts`: nếu `queryRunner.isTransactionActive` thì commit, chạy `ALTER TYPE` trên connection không có transaction, rồi `startTransaction()` lại. Migration mẫu thêm `auth_security` vào `system_configs_category_enum`; không sửa migration đã deploy.
+Backend cấu hình migration runner chạy SQL theo journal của drizzle-kit, trong khi PostgreSQL cấm `ALTER TYPE ... ADD VALUE` bên trong transaction. Enum hiện tại được khai báo tập trung trong `src/db/schema/enums.ts`; sau khi sửa, chạy `npm run db:generate` để sinh migration tương ứng. Xem [DRIZZLE_MIGRATION.md §9](./DRIZZLE_MIGRATION.md#9-migration-workflow).
 
 ## 5) (Removed) Bring up monitoring stack
 

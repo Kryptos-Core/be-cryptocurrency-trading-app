@@ -58,7 +58,7 @@ Path: `src/modules/**/domain/**`, `src/common/ddd/**`, `src/modules/blockchain/*
 | `useImportType` | **error** | Tách rõ type-only imports để tree-shaking. |
 | `useExportType` | **error** | Tương tự. |
 | `noExplicitAny` | **error** | Domain code phải strongly-typed. |
-| `noRestrictedImports` | **error** | Cấm: `@/entities`, `@/entities/*`, `@/modules/*/infrastructure`, `@nestjs/common`, `@nestjs/core`, `@nestjs/platform-*`, `@nestjs/typeorm`, `@nestjs/config`, `@nestjs/cqrs`, `@nestjs/event-emitter`, `typeorm`, `rxjs`, `reflect-metadata`. |
+| `noRestrictedImports` | **error** | Cấm: `@/modules/*/infrastructure`, `@/modules/*/infrastructure/*`, `@nestjs/common`, `@nestjs/core`, `@nestjs/platform-*`, `@nestjs/config`, `@nestjs/cqrs`, `@nestjs/event-emitter`, `drizzle-orm`, `drizzle-orm/*`, `rxjs`, `reflect-metadata`. |
 
 **Lý do**:
 - Domain layer phải **pure** - không phụ thuộc framework.
@@ -67,7 +67,7 @@ Path: `src/modules/**/domain/**`, `src/common/ddd/**`, `src/modules/blockchain/*
 
 **Cách sửa**:
 - Thay `@Injectable()` ở `domain/services/` bằng plain function/class.
-- Move TypeORM entity từ `src/entities/` sang `domain/entities/<name>.entity.ts` (pure TS).
+- Định nghĩa record type thuần TypeScript trong `domain/entities/<name>.ts` hoặc `contracts.ts`.
 - Thay `import { Foo } from '@nestjs/common'` bằng pure-TS equivalent.
 
 ---
@@ -80,18 +80,16 @@ File config: [`.dependency-cruiser.cjs`](../.dependency-cruiser.cjs)
 
 | Rule | From | To | Severity |
 |---|---|---|---|
-| `no-domain-import-typeorm-entities` | `src/modules/<ctx>/domain/` | `src/entities/` | error |
 | `no-domain-import-other-domain` | `src/modules/<ctx>/domain/` | `src/modules/<other>/domain/` | error |
 | `no-domain-import-application` | `src/modules/<ctx>/domain/` | `src/modules/<ctx>/application/` | error |
 | `no-domain-import-infrastructure` | `src/modules/<ctx>/domain/` | `src/modules/<ctx>/infrastructure/` | error |
 | `no-domain-import-controllers` | `src/modules/<ctx>/domain/` | `src/modules/<ctx>/controllers/` | error |
 | `no-domain-import-nestjs-decorators` | `src/modules/<ctx>/domain/` | `@nestjs/*` | error |
-| `no-domain-import-typeorm` | `src/modules/<ctx>/domain/` | `typeorm` | error |
+| `no-domain-import-drizzle` | `src/modules/<ctx>/domain/` | `drizzle-orm` | error |
 | `no-application-import-other-application` | `src/modules/<ctx>/application/` | `src/modules/<other>/application/` | error |
 | `no-application-import-infrastructure-of-other-context` | `src/modules/<ctx>/application/` | `src/modules/<other>/infrastructure/` | error |
 | `no-controller-import-other-controller` | `src/modules/<ctx>/controllers/` | `src/modules/<other>/controllers/` | error |
 | `no-common-import-modules` | `src/common/` | `src/modules/` | error |
-| `no-typeorm-entity-import-in-application-or-controllers` | `src/modules/<ctx>/application|controllers/` | `src/entities/*.entity.ts` | warn |
 
 ### 3.2. Cách suppress một rule cho 1 file
 
@@ -102,10 +100,10 @@ Không khuyến khích, nhưng trong trường hợp cần thiết:
 forbidden: [
   // ...
   {
-    name: 'no-domain-import-typeorm-entities',
+    name: 'no-domain-import-drizzle',
     severity: 'error',
     from: { path: '^src/modules/[^/]+/domain/' },
-    to: { path: '^src/entities(/|$)' },
+    to: { path: '^drizzle-orm$|^drizzle-orm/.*' },
     pathNot: '^src/modules/legacy/domain/some-file\\.ts$', // exclude one file
   },
 ]
@@ -429,3 +427,4 @@ Sau đó cập nhật section 4.1 của file này.
 - [dependency-cruiser](https://github.com/sverweij/dependency-cruiser)
 - [TypeScript Compiler API](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API)
 - [DDD_ARCHITECTURE.md](./DDD_ARCHITECTURE.md)
+- [DRIZZLE_MIGRATION.md](./DRIZZLE_MIGRATION.md)

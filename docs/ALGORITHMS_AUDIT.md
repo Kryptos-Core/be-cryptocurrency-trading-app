@@ -1705,7 +1705,7 @@ sequenceDiagram
 | `src/modules/users/infrastructure/persistence/users.repository.ts` | 417 |
 | `src/modules/wallets/infrastructure/persistence/wallet.repository.impl.ts` | 144 |
 
-**Best-effort optimistic**: order entity có `version` column (xem `src/entities/order.entity.ts`) — check version khi update. Khi conflict → retry hoặc trả lỗi `OPTIMISTIC_LOCK_FAILED`.
+**Best-effort optimistic**: bảng `orders` có cột `version` (xem `src/db/schema/orders.ts`) — check version khi update. Khi conflict → retry hoặc trả lỗi `OPTIMISTIC_LOCK_FAILED`.
 
 **Migration**: đang dần chuyển từ MySQL sang Postgres (xem `docs/MIGRATION_CHECKLIST.md`). Postgres có `SELECT … FOR UPDATE` tương đương + `SERIALIZABLE` isolation nếu cần strict hơn.
 

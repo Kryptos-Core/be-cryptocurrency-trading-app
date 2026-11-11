@@ -1,6 +1,6 @@
 # Kafka KRaft Mode (KIP-500)
 
-> Last reviewed: 2026-09-07 — verified against `docker/docker-compose.infrastructure.{development,staging,prod}.yml`, `docker/docker-compose.{staging,prod}.yml`, `src/common/outbox/{outbox-relay,kafka-outbox-event-publisher,kafka-producer-circuit-breaker}.ts`, `src/migrations/1800000001020-AddOutboxDlqRetryCounter.ts`.
+> Last reviewed: 2026-11-11 — verified against `docker/docker-compose.infrastructure.{development,staging,prod}.yml`, `docker/docker-compose.{staging,prod}.yml`, `src/common/outbox/{outbox-relay,kafka-outbox-event-publisher,kafka-producer-circuit-breaker}.ts`, `src/db/schema/outbox.ts`.
 
 This document describes how the project runs Apache Kafka in **KRaft combined mode** (Kafka Raft metadata) instead of the legacy ZooKeeper-based metadata quorum. It captures the rationale, the exact configuration we ship, the operational commands that verify it works, and how to recover or roll back.
 

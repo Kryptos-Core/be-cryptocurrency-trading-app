@@ -23,8 +23,8 @@ Backend xử lý giao dịch tài chính thực. Các zone dưới đây có r�
 | `src/modules/system-config/` | HIGH | DB+Redis runtime config cache; pub/sub invalidate |
 | `src/modules/auth/` | HIGH | JWT, RBAC, 2FA |
 | `src/modules/deposits/` | HIGH | Fiat và crypto deposits, payment webhook |
-| `src/migrations/` | HIGH | Database schema changes — không reversible khi production |
-| `src/entities/` | MEDIUM | Data model — thay đổi phải có migration tương ứng |
+| `drizzle/` | HIGH | Database schema changes — không reversible khi production |
+| `src/db/schema/` | MEDIUM | Data model — thay đổi phải có migration tương ứng |
 | `src/config/env.validation.ts` | HIGH | Env schema — missing validation = runtime crash |
 
 ## Quy Trình Bắt Buộc Theo Risk Level

@@ -76,7 +76,7 @@ Danh sách đầy đủ biến env: **[docs/ENV.md](docs/ENV.md)**.
 
 ```bash
 npm install
-npm run db:migrate            # TypeORM migrations (development)
+npm run db:migrate            # Drizzle migrations (development)
 npm run db:seed:development   # seed users (development)
 npm run dev                   # nest start --watch với NODE_ENV=development
 ```
@@ -92,13 +92,13 @@ npm run dev                   # nest start --watch với NODE_ENV=development
 | `npm run start:staging` | Staging (`nest start` không watch) |
 | `npm run lint` / `lint:fix` | **Biome** (không còn ESLint/Prettier) |
 | `npm run lint:boundaries` | Module boundary guard (`scripts/check-module-boundaries.mjs`) |
-| `npm run lint:uow` | Direct `dataSource.transaction` guard (`scripts/check-uow-policy.mjs`) |
+| `npm run lint:uow` | Direct `db.transaction` guard (`scripts/check-uow-policy.mjs`) |
 | `npm run lint:depcruise` / `lint:depcruise:graph` | Dependency-cruiser rule + HTML graph (`reports/depcruise-graph.html`) |
 | `npm run lint:eda-ddd` | AST check EDA/DDD patterns (thêm `:verbose`, `:json`) |
 | `npm run lint:all` | `lint` → `lint:boundaries` → `lint:depcruise` → `lint:eda-ddd` |
 | `npm run audit:config` | Audit runtime settings (`system_configs`) — key định nghĩa nhưng không dùng / key dùng nhưng chưa định nghĩa |
-| `npm run db:migrate` | TypeORM migrations (development) |
-| `npm run db:migrate:staging` | TypeORM migrations (staging, chạy trong container) |
+| `npm run db:migrate` | Drizzle migrations (development) |
+| `npm run db:migrate:staging` | Drizzle migrations (staging, chạy trong container) |
 | `npm run db:seed:development` / `db:seed:staging` | Seed users |
 | `npm run db:clean` | Truncate dữ liệu |
 | `npm run db:reset` | `db:clean` → `db:migrate` → `db:seed` |
