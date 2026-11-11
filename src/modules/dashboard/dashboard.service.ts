@@ -1,13 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { RedisService } from '@/common/services';
 import { runInSpan } from '@/common/telemetry';
-import type { Wallet } from '@/entities/wallet.entity';
 import {
   CURRENCY_REPOSITORY,
   type CurrencyRepositoryPort,
 } from '@/modules/currencies/domain/ports';
 import type { MarketPairRecord } from '@/modules/markets';
 import { MarketsService } from '@/modules/markets/markets.service';
+import type { WalletWithCurrencyRecord } from '@/modules/wallets/contracts';
 import {
   SYNTHETIC_WALLET_ROWS,
   type SyntheticWalletRow,
@@ -34,7 +34,7 @@ const STABLE_QUOTE_SUFFIXES = ['/USDT', '/USDC', '/FDUSD', '/BUSD'] as const;
  */
 const CANDIDATE_LIMIT = TOP_MARKETS_LIMIT * 5; // 50 candidates → top 10
 
-type WalletListRow = Wallet & { currency_symbol: string; currency_name: string };
+type WalletListRow = WalletWithCurrencyRecord;
 type DashboardPortfolioWalletSource = WalletListRow | SyntheticWalletRow;
 
 /**

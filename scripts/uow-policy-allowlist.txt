@@ -27,3 +27,4 @@ modules/treasury/infrastructure/persistence/treasury-operation.repository.ts
 modules/treasury/infrastructure/persistence/treasury-transaction-wallet.repository.ts
 modules/treasury-e2e-config/repositories/treasury-e2e-config.repository.ts
 modules/users/infrastructure/persistence/users.repository.ts
+modules/wallets/infrastructure/persistence/wallet-repository.impl.ts

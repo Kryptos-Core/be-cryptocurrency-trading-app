@@ -1,9 +1,5 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { OutboxModule } from '@/common/outbox/outbox.module';
-import { AdminWalletAdjustment } from '@/entities/admin-wallet-adjustment.entity';
-import { Wallet } from '@/entities/wallet.entity';
-import { WalletLedger } from '@/entities/wallet-ledger.entity';
 import { CurrenciesModule } from '@/modules/currencies/currencies.module';
 import { ExchangeModule } from '@/modules/exchange/exchange.module';
 import { PriceOracleModule } from '@/modules/price-oracle/price-oracle.module';
@@ -46,7 +42,6 @@ import { WalletsService } from './wallets.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Wallet, WalletLedger, AdminWalletAdjustment]),
     forwardRef(() => OutboxModule),
     forwardRef(() => CurrenciesModule),
     ExchangeModule,

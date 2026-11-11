@@ -1,54 +1,44 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import type { EntityManager } from 'typeorm';
-import { BaseRepository } from '@/common/repositories';
+import { Inject, Injectable } from '@nestjs/common';
+import { desc, eq } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { TransactionContext } from '@/common/types/transaction-context';
-import { AdminWalletAdjustment } from '@/entities/admin-wallet-adjustment.entity';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { adminWalletAdjustments } from '@/db/schema/config';
+import { currencies } from '@/db/schema/currencies';
+import { users } from '@/db/schema/users';
+import { getTransaction } from '@/db/transaction-context';
 import type {
   AdminAdjustmentRepositoryPort,
   CreateAdjustmentParams,
 } from '@/modules/wallets/domain/ports';
 import type { AdminAdjustWalletResponseDto } from '@/modules/wallets/dto/admin-adjust-wallet.dto';
 
-function toEntityManager(ctx: TransactionContext): EntityManager {
-  return ctx as unknown as EntityManager;
-}
-
-type QueryRunnerLike = Pick<DataSource, 'query'> | Pick<EntityManager, 'query'>;
-type AdjustmentRow = Record<string, unknown>;
-
+/**
+ * Infrastructure: Admin wallet adjustment persistence on Drizzle.
+ */
 @Injectable()
-export class AdminWalletAdjustmentRepositoryImpl
-  extends BaseRepository<AdminWalletAdjustment>
-  implements AdminAdjustmentRepositoryPort
-{
-  constructor(dataSource: DataSource) {
-    super(AdminWalletAdjustment, dataSource);
-  }
+export class AdminWalletAdjustmentRepositoryImpl implements AdminAdjustmentRepositoryPort {
+  constructor(@Inject(CORE_DB) private readonly db: CoreDb) {}
 
   async createAdjustment(
     params: CreateAdjustmentParams,
     ctx?: TransactionContext,
   ): Promise<AdminAdjustWalletResponseDto> {
-    const runner: QueryRunnerLike = ctx ? toEntityManager(ctx) : this.dataSource;
-    const rows = await runner.query(
-      `INSERT INTO admin_wallet_adjustments (
-         adjustment_id, actor_user_id, target_user_id, currency_id, amount, type, note, created_at
-       ) VALUES (
-         $1, $2, $3, $4, $5, $6, $7, NOW()
-       )
-       RETURNING adjustment_id, actor_user_id, target_user_id, currency_id, amount, type, note, created_at`,
-      [
-        params.adjustmentId,
-        params.actorUserId,
-        params.targetUserId,
-        params.currencyId,
-        params.amount,
-        params.type,
-        params.note ?? null,
-      ],
-    );
-    const row = rows?.[0] as AdjustmentRow | undefined;
+    const executor = ctx ? getTransaction(ctx) : this.db;
+    const created = await executor
+      .insert(adminWalletAdjustments)
+      .values({
+        adjustment_id: params.adjustmentId,
+        actor_user_id: params.actorUserId,
+        target_user_id: params.targetUserId,
+        currency_id: params.currencyId,
+        amount: params.amount,
+        type: params.type,
+        note: params.note ?? null,
+      })
+      .returning();
+
+    const row = created[0];
     if (!row) {
       throw new Error('create admin wallet adjustment returned no row');
     }
@@ -62,23 +52,39 @@ export class AdminWalletAdjustmentRepositoryImpl
   ): Promise<AdminAdjustWalletResponseDto[]> {
     const safeLimit = Math.min(Math.max(limit, 1), 200);
     const safeOffset = Math.max(offset, 0);
-    const rows = await this.dataSource.query(
-      `SELECT a.adjustment_id, a.actor_user_id, a.target_user_id, a.currency_id, a.amount, a.type,
-              a.note, a.created_at, actor.email AS actor_email, target.email AS target_email,
-              c.symbol AS currency_symbol
-       FROM admin_wallet_adjustments a
-       LEFT JOIN users actor ON actor.user_id = a.actor_user_id
-       LEFT JOIN users target ON target.user_id = a.target_user_id
-       LEFT JOIN currencies c ON c.currency_id = a.currency_id
-       WHERE a.target_user_id = $1
-       ORDER BY a.created_at DESC
-       LIMIT $2 OFFSET $3`,
-      [targetUserId, safeLimit, safeOffset],
-    );
-    return (rows ?? []).map((row: AdjustmentRow) => this.mapRow(row));
+
+    // The actor and the target are both users, so the table is joined twice
+    // through explicit aliases.
+    const actorUsers = alias(users, 'actor_users');
+    const targetUsers = alias(users, 'target_users');
+
+    const rows = await this.db
+      .select({
+        adjustment_id: adminWalletAdjustments.adjustment_id,
+        actor_user_id: adminWalletAdjustments.actor_user_id,
+        target_user_id: adminWalletAdjustments.target_user_id,
+        currency_id: adminWalletAdjustments.currency_id,
+        amount: adminWalletAdjustments.amount,
+        type: adminWalletAdjustments.type,
+        note: adminWalletAdjustments.note,
+        created_at: adminWalletAdjustments.created_at,
+        actor_email: actorUsers.email,
+        target_email: targetUsers.email,
+        currency_symbol: currencies.symbol,
+      })
+      .from(adminWalletAdjustments)
+      .leftJoin(actorUsers, eq(actorUsers.user_id, adminWalletAdjustments.actor_user_id))
+      .leftJoin(targetUsers, eq(targetUsers.user_id, adminWalletAdjustments.target_user_id))
+      .leftJoin(currencies, eq(currencies.currency_id, adminWalletAdjustments.currency_id))
+      .where(eq(adminWalletAdjustments.target_user_id, targetUserId))
+      .orderBy(desc(adminWalletAdjustments.created_at))
+      .limit(safeLimit)
+      .offset(safeOffset);
+
+    return rows.map((row) => this.mapRow(row));
   }
 
-  private mapRow(row: AdjustmentRow): AdminAdjustWalletResponseDto {
+  private mapRow(row: Record<string, unknown>): AdminAdjustWalletResponseDto {
     return {
       adjustmentId: String(row.adjustment_id ?? ''),
       actorUserId: String(row.actor_user_id ?? ''),

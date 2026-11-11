@@ -66,6 +66,7 @@ export const walletLedgerRefTypeEnum = pgEnum('wallet_ledger_ref_type_enum', [
   'EXTERNAL_DEPOSIT',
   'EXTERNAL_WITHDRAWAL',
   'EXTERNAL_SYNC',
+  'RECONCILIATION',
 ]);
 
 export const walletLedgerDirectionEnum = pgEnum('wallet_ledger_direction_enum', [

@@ -1,0 +1,1 @@
+ALTER TYPE "public"."wallet_ledger_ref_type_enum" ADD VALUE 'RECONCILIATION';

@@ -8,6 +8,7 @@ import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
 import { CacheInvalidationHelper } from '@/common/services';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { walletAggregateId } from '@/common/utils/aggregate-id.util';
+import { getTransaction } from '@/db/transaction-context';
 import {
   CURRENCY_LOOKUP,
   type CurrencyLookupPort,
@@ -190,7 +191,7 @@ export class ApplyTransactionUseCase {
       updatedAt: new Date().toISOString(),
     };
 
-    await this.outboxAppender.append(manager as never, {
+    await this.outboxAppender.append(getTransaction(manager), {
       aggregateType: 'wallet',
       aggregateId: walletAggregateId(userId, currencyId),
       eventType: OutboxIntegrationEventType.WalletBalanceChangedV1,

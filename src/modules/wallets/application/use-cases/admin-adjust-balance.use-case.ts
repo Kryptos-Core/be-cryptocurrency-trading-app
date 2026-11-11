@@ -8,6 +8,7 @@ import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { newUuid } from '@/common/utils/uuid.util';
 import { walletAggregateId } from '@/common/utils/aggregate-id.util';
+import { getTransaction } from '@/db/transaction-context';
 import {
   ADMIN_ADJUSTMENT_REPOSITORY,
   type AdminAdjustmentRepositoryPort,
@@ -172,7 +173,7 @@ export class AdminAdjustBalanceUseCase {
     };
 
     await this.walletRepo.transaction(async (manager) => {
-      await this.outboxAppender.append(manager as never, {
+      await this.outboxAppender.append(getTransaction(manager), {
         aggregateType: 'wallet',
         aggregateId: walletAggregateId(userId, currencyId),
         eventType: OutboxIntegrationEventType.WalletBalanceChangedV1,

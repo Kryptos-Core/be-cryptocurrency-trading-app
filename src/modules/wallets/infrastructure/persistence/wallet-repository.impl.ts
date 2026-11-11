@@ -1,39 +1,54 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import type { EntityManager } from 'typeorm';
-import { BaseRepository } from '@/common/repositories';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { and, eq, gt, or, sql } from 'drizzle-orm';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { newUuid } from '@/common/utils/uuid.util';
-import { Wallet } from '@/entities/wallet.entity';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { currencies } from '@/db/schema/currencies';
+import { wallets } from '@/db/schema/wallets';
+import { type DbExecutor, getTransaction } from '@/db/transaction-context';
 import type { WalletRecord, WalletWithCurrencyRecord } from '@/modules/wallets/contracts';
 import type { WalletRepositoryPort } from '@/modules/wallets/domain/ports';
 
-function toEntityManager(ctx: TransactionContext): EntityManager {
-  return ctx as unknown as EntityManager;
-}
-
-type QueryRunnerLike = Pick<DataSource, 'query'> | Pick<EntityManager, 'query'>;
 type WalletRow = Record<string, unknown>;
 
+/**
+ * Infrastructure: Wallet persistence on Drizzle.
+ *
+ * The balance write path stays in raw SQL because the `FOR UPDATE` lock plus
+ * the `available + delta >= 0` guard are load-bearing invariants: the
+ * conditional `UPDATE ... RETURNING` is what makes concurrent debits safe.
+ */
 @Injectable()
-export class WalletRepositoryImpl extends BaseRepository<Wallet> implements WalletRepositoryPort {
-  constructor(dataSource: DataSource) {
-    super(Wallet, dataSource);
-  }
+export class WalletRepositoryImpl implements WalletRepositoryPort {
+  private readonly logger = new Logger(WalletRepositoryImpl.name);
+
+  constructor(@Inject(CORE_DB) private readonly db: CoreDb) {}
 
   async findByUser(userId: string, includeZero: boolean = true): Promise<WalletWithCurrencyRecord[]> {
-    const rows = await this.dataSource.query(
-      `SELECT w.wallet_id, w.user_id, w.currency_id, w.available, w.frozen, w.updated_at,
-              c.symbol AS currency_symbol, c.name AS currency_name
-       FROM wallets w
-       INNER JOIN currencies c ON c.currency_id = w.currency_id
-       WHERE w.user_id = $1
-         AND ($2::boolean = true OR (w.available > 0 OR w.frozen > 0))
-       ORDER BY c.symbol`,
-      [userId, includeZero],
-    );
+    const rows = await this.db
+      .select({
+        wallet_id: wallets.wallet_id,
+        user_id: wallets.user_id,
+        currency_id: wallets.currency_id,
+        available: wallets.available,
+        frozen: wallets.frozen,
+        updated_at: wallets.updated_at,
+        currency_symbol: currencies.symbol,
+        currency_name: currencies.name,
+      })
+      .from(wallets)
+      .innerJoin(currencies, eq(currencies.currency_id, wallets.currency_id))
+      .where(
+        and(
+          eq(wallets.user_id, userId),
+          includeZero
+            ? sql`TRUE`
+            : or(gt(wallets.available, '0'), gt(wallets.frozen, '0')),
+        ),
+      )
+      .orderBy(currencies.symbol);
 
-    return (rows || []).map((row: WalletRow) => ({
+    return (rows as unknown as WalletRow[]).map((row) => ({
       ...this.mapRowToWallet(row),
       currency_symbol: String(row.currency_symbol ?? ''),
       currency_name: String(row.currency_name ?? ''),
@@ -45,15 +60,21 @@ export class WalletRepositoryImpl extends BaseRepository<Wallet> implements Wall
     currencyId: string,
     ctx?: TransactionContext,
   ): Promise<WalletRecord | null> {
-    const runner = ctx ? toEntityManager(ctx) : this.dataSource;
-    const rows = await runner.query(
-      `SELECT wallet_id, user_id, currency_id, available, frozen, updated_at
-       FROM wallets
-       WHERE user_id = $1 AND currency_id = $2
-       LIMIT 1`,
-      [userId, currencyId],
-    );
-    return rows?.[0] ? this.mapRowToWallet(rows[0]) : null;
+    const executor = ctx ? getTransaction(ctx) : this.db;
+    const rows = await executor
+      .select({
+        wallet_id: wallets.wallet_id,
+        user_id: wallets.user_id,
+        currency_id: wallets.currency_id,
+        available: wallets.available,
+        frozen: wallets.frozen,
+        updated_at: wallets.updated_at,
+      })
+      .from(wallets)
+      .where(and(eq(wallets.user_id, userId), eq(wallets.currency_id, currencyId)))
+      .limit(1);
+
+    return rows[0] ? this.mapRowToWallet(rows[0]) : null;
   }
 
   async getOrCreateForUpdate(
@@ -61,17 +82,21 @@ export class WalletRepositoryImpl extends BaseRepository<Wallet> implements Wall
     currencyId: string,
     ctx: TransactionContext,
   ): Promise<WalletRecord> {
-    const manager = toEntityManager(ctx);
-    let row = await this.selectForUpdate(manager, userId, currencyId);
+    const executor = getTransaction(ctx);
+    let row = await this.selectForUpdate(executor, userId, currencyId);
 
     if (!row) {
-      await manager.query(
-        `INSERT INTO wallets (wallet_id, user_id, currency_id, available, frozen, updated_at)
-         VALUES ($1, $2, $3, 0, 0, NOW())
-         ON CONFLICT (user_id, currency_id) DO NOTHING`,
-        [newUuid(), userId, currencyId],
-      );
-      row = await this.selectForUpdate(manager, userId, currencyId);
+      await executor
+        .insert(wallets)
+        .values({
+          wallet_id: newUuid(),
+          user_id: userId,
+          currency_id: currencyId,
+          available: '0',
+          frozen: '0',
+        })
+        .onConflictDoNothing();
+      row = await this.selectForUpdate(executor, userId, currencyId);
     }
 
     if (!row) {
@@ -90,20 +115,22 @@ export class WalletRepositoryImpl extends BaseRepository<Wallet> implements Wall
     deltaFrozen: string,
     ctx: TransactionContext,
   ): Promise<WalletRecord> {
-    const manager = toEntityManager(ctx);
-    const rows = await manager.query(
-      `UPDATE wallets
-       SET available = available + $2::numeric,
-           frozen = frozen + $3::numeric,
-           updated_at = NOW()
-       WHERE wallet_id = $1
-         AND available + $2::numeric >= 0
-         AND frozen + $3::numeric >= 0
-       RETURNING wallet_id, user_id, currency_id, available, frozen, updated_at`,
-      [walletId, deltaAvailable, deltaFrozen],
-    );
+    const executor = getTransaction(ctx);
+    // The conditional update is the anti-negative-balance guard: if the
+    // resulting balance would drop below zero, no row is updated and the
+    // statement returns nothing.
+    const result = await executor.execute<WalletRow>(sql`
+      UPDATE wallets
+      SET available = available + ${deltaAvailable}::numeric,
+          frozen = frozen + ${deltaFrozen}::numeric,
+          updated_at = NOW()
+      WHERE wallet_id = ${walletId}
+        AND available + ${deltaAvailable}::numeric >= 0
+        AND frozen + ${deltaFrozen}::numeric >= 0
+      RETURNING wallet_id, user_id, currency_id, available, frozen, updated_at
+    `);
 
-    const updated = rows?.[0];
+    const updated = result.rows[0];
     if (!updated) {
       throw new Error('Insufficient balance or wallet not found');
     }
@@ -115,35 +142,39 @@ export class WalletRepositoryImpl extends BaseRepository<Wallet> implements Wall
     limit: number = 100,
   ): Promise<Array<{ userId: string; currencyId: string }>> {
     const safeLimit = Math.min(Math.max(limit, 1), 1000);
-    const rows = await this.dataSource.query(
-      `SELECT user_id, currency_id
-       FROM wallets
-       GROUP BY user_id, currency_id
-       ORDER BY MAX(updated_at) DESC
-       LIMIT $1`,
-      [safeLimit],
-    );
+    const rows = await this.db
+      .select({ user_id: wallets.user_id, currency_id: wallets.currency_id })
+      .from(wallets)
+      .groupBy(wallets.user_id, wallets.currency_id)
+      .orderBy(sql`MAX(${wallets.updated_at}) DESC`)
+      .limit(safeLimit);
 
-    return (rows || []).map((row: WalletRow) => ({
+    return (rows as unknown as WalletRow[]).map((row) => ({
       userId: String(row.user_id ?? ''),
       currencyId: String(row.currency_id ?? ''),
     }));
   }
 
+  async transaction<R>(fn: (ctx: TransactionContext) => Promise<R>): Promise<R> {
+    return await this.db.transaction(async (tx) => {
+      const ctx: TransactionContext = tx as unknown as TransactionContext;
+      return await fn(ctx);
+    });
+  }
+
   private async selectForUpdate(
-    runner: QueryRunnerLike,
+    executor: DbExecutor,
     userId: string,
     currencyId: string,
   ): Promise<WalletRow | null> {
-    const rows = await runner.query(
-      `SELECT wallet_id, user_id, currency_id, available, frozen, updated_at
-       FROM wallets
-       WHERE user_id = $1 AND currency_id = $2
-       LIMIT 1
-       FOR UPDATE`,
-      [userId, currencyId],
-    );
-    return (rows?.[0] as WalletRow | undefined) ?? null;
+    const result = await executor.execute<WalletRow>(sql`
+      SELECT wallet_id, user_id, currency_id, available, frozen, updated_at
+      FROM wallets
+      WHERE user_id = ${userId} AND currency_id = ${currencyId}
+      LIMIT 1
+      FOR UPDATE
+    `);
+    return result.rows[0] ?? null;
   }
 
   private mapRowToWallet(row: WalletRow): WalletRecord {

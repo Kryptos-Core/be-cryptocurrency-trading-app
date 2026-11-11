@@ -1,10 +1,10 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import type { EntityManager } from 'typeorm';
-import { BaseRepository } from '@/common/repositories';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, desc, eq } from 'drizzle-orm';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { newUuid } from '@/common/utils/uuid.util';
-import { WalletLedger } from '@/entities/wallet-ledger.entity';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { walletLedgers, wallets } from '@/db/schema/wallets';
+import { getTransaction } from '@/db/transaction-context';
 import type {
   WalletLedgerDirection,
   WalletLedgerRecord,
@@ -12,63 +12,47 @@ import type {
 } from '@/modules/wallets/contracts';
 import type { LedgerEntryInput, WalletLedgerRepositoryPort } from '@/modules/wallets/domain/ports';
 
-function toEntityManager(ctx: TransactionContext): EntityManager {
-  return ctx as unknown as EntityManager;
-}
-
-type QueryRunnerLike = Pick<DataSource, 'query'> | Pick<EntityManager, 'query'>;
-type WalletLedgerRow = Record<string, unknown>;
-
+/**
+ * Infrastructure: Wallet ledger persistence on Drizzle.
+ */
 @Injectable()
-export class WalletLedgerRepositoryImpl
-  extends BaseRepository<WalletLedger>
-  implements WalletLedgerRepositoryPort
-{
-  constructor(dataSource: DataSource) {
-    super(WalletLedger, dataSource);
-  }
+export class WalletLedgerRepositoryImpl implements WalletLedgerRepositoryPort {
+  constructor(@Inject(CORE_DB) private readonly db: CoreDb) {}
 
   async createEntry(entry: LedgerEntryInput, ctx?: TransactionContext): Promise<WalletLedgerRecord> {
-    const runner: QueryRunnerLike = ctx ? toEntityManager(ctx) : this.dataSource;
+    const executor = ctx ? getTransaction(ctx) : this.db;
 
-    const walletRows = await runner.query(
-      `SELECT wallet_id
-       FROM wallets
-       WHERE user_id = $1 AND currency_id = $2
-       LIMIT 1`,
-      [entry.userId, entry.currencyId],
-    );
-    const walletId = walletRows?.[0]?.wallet_id;
+    const walletRows = await executor
+      .select({ wallet_id: wallets.wallet_id })
+      .from(wallets)
+      .where(and(eq(wallets.user_id, entry.userId), eq(wallets.currency_id, entry.currencyId)))
+      .limit(1);
+    const walletId = walletRows[0]?.wallet_id;
     if (!walletId) {
       throw new Error('Failed to create wallet ledger entry');
     }
 
-    const rows = await runner.query(
-      `INSERT INTO wallet_ledger (
-         ledger_id, user_id, currency_id, wallet_id, ref_type, ref_id, direction, amount, balance_after, created_at
-       ) VALUES (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9, NOW()
-       )
-       RETURNING ledger_id, user_id, currency_id, wallet_id, ref_type, ref_id, direction, amount, balance_after, created_at`,
-      [
-        newUuid(),
-        entry.userId,
-        entry.currencyId,
-        walletId,
-        entry.refType,
-        String(entry.refId),
-        entry.direction,
-        entry.amount,
-        entry.balanceAfter,
-      ],
-    );
+    const created = await executor
+      .insert(walletLedgers)
+      .values({
+        ledger_id: newUuid(),
+        user_id: entry.userId,
+        currency_id: entry.currencyId,
+        wallet_id: walletId,
+        ref_type: entry.refType as WalletLedgerRefType,
+        ref_id: String(entry.refId),
+        direction: entry.direction,
+        amount: entry.amount,
+        balance_after: entry.balanceAfter,
+      })
+      .returning();
 
-    const created = rows?.[0] as WalletLedgerRow | undefined;
-    if (!created) {
+    const row = created[0];
+    if (!row) {
       throw new Error('Failed to create wallet ledger entry');
     }
 
-    return this.mapRowToLedger(created);
+    return this.mapRowToLedger(row);
   }
 
   async findRecentByUserAndCurrency(
@@ -84,15 +68,20 @@ export class WalletLedgerRepositoryImpl
       created_at: Date;
     }>
   > {
-    const rows = await this.dataSource.query(
-      `SELECT ref_type, ref_id, direction, amount, created_at
-       FROM wallet_ledger
-       WHERE user_id = $1 AND currency_id = $2
-       ORDER BY created_at DESC
-       LIMIT $3`,
-      [userId, currencyId, limit],
-    );
-    return (rows || []).map((r: WalletLedgerRow) => ({
+    const rows = await this.db
+      .select({
+        ref_type: walletLedgers.ref_type,
+        ref_id: walletLedgers.ref_id,
+        direction: walletLedgers.direction,
+        amount: walletLedgers.amount,
+        created_at: walletLedgers.created_at,
+      })
+      .from(walletLedgers)
+      .where(and(eq(walletLedgers.user_id, userId), eq(walletLedgers.currency_id, currencyId)))
+      .orderBy(desc(walletLedgers.created_at))
+      .limit(limit);
+
+    return rows.map((r) => ({
       ref_type: String(r.ref_type ?? '') as WalletLedgerRefType,
       ref_id: Number(r.ref_id ?? 0),
       direction: String(r.direction ?? '') as WalletLedgerDirection,
@@ -111,7 +100,7 @@ export class WalletLedgerRepositoryImpl
     return [credit, debit];
   }
 
-  private mapRowToLedger(row: WalletLedgerRow): WalletLedgerRecord {
+  private mapRowToLedger(row: Record<string, unknown>): WalletLedgerRecord {
     return {
       ledger_id: String(row.ledger_id ?? ''),
       user_id: String(row.user_id ?? ''),
