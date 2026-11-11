@@ -1,5 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, eq, sql } from 'drizzle-orm';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { linkedWallets } from '@/db/schema/blockchain';
+import type { ChainDbValue } from '@/db/schema/chain-values';
+import { users } from '@/db/schema/users';
 import type { AuthRepositoryPort } from '@/modules/auth/domain/ports';
 import type { UserRecord } from '@/modules/users';
 
@@ -9,22 +13,24 @@ import type { UserRecord } from '@/modules/users';
  */
 @Injectable()
 export class AuthRepositoryImpl implements AuthRepositoryPort {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(@Inject(CORE_DB) private readonly db: CoreDb) {}
 
   async findByLinkedWallet(chain: string, address: string): Promise<UserRecord | null> {
-    const rows = await this.dataSource.query(
-      `SELECT u.*
-         FROM users u
-         INNER JOIN linked_wallets lw ON lw.user_id = u.user_id
-        WHERE lw.chain = $1
-          AND lw.address = $2
-          AND lw.status = 'VERIFIED'
-        ORDER BY lw.linked_at ASC NULLS LAST, lw.created_at ASC
-        LIMIT 1`,
-      [chain, address],
-    );
+    const rows = await this.db
+      .select()
+      .from(users)
+      .innerJoin(linkedWallets, eq(linkedWallets.user_id, users.user_id))
+      .where(
+        and(
+          eq(linkedWallets.chain, chain as ChainDbValue),
+          eq(linkedWallets.address, address),
+          eq(linkedWallets.status, 'VERIFIED'),
+        ),
+      )
+      .orderBy(sql`${linkedWallets.linked_at} ASC NULLS LAST, ${linkedWallets.created_at} ASC`)
+      .limit(1);
 
-    return (rows?.[0] as UserRecord | undefined) ?? null;
+    return (rows[0] as unknown as UserRecord | undefined) ?? null;
   }
 
   async createWalletOnlyUser(
@@ -34,47 +40,38 @@ export class AuthRepositoryImpl implements AuthRepositoryPort {
     chain: string,
     address: string,
   ): Promise<UserRecord> {
-    return this.dataSource.transaction(async (manager) => {
-      await manager.query(
-        `INSERT INTO users (
-            user_id,
-            email,
-            password_hash,
-            status,
-            role,
-            avatar_url,
-            avatar_public_id,
-            fcm_token,
-            two_fa_enabled,
-            identity_verified,
-            email_verified,
-            created_at
-          )
-          VALUES ($1, $2, $3, 'ACTIVE', 'TRADER', NULL, NULL, NULL, 0, 0, 0, NOW())`,
-        [userId, email.toLowerCase(), passwordHash],
-      );
+    return this.db.transaction(async (tx) => {
+      await tx.insert(users).values({
+        user_id: userId,
+        email: email.toLowerCase(),
+        password_hash: passwordHash,
+        status: 'ACTIVE',
+        role: 'TRADER',
+        two_fa_enabled: 0,
+        identity_verified: 0,
+        email_verified: 0,
+      });
 
-      await manager.query(
-        `INSERT INTO linked_wallets (
-            link_id,
-            user_id,
-            chain,
-            address,
-            label,
-            status,
-            linked_at,
-            created_at
-          )
-          VALUES ($1, $2, $3, $4, NULL, 'VERIFIED', NOW(), NOW())
-          ON CONFLICT (user_id, chain, address)
-          DO UPDATE
-            SET status = 'VERIFIED',
-                linked_at = EXCLUDED.linked_at`,
-        [userId, userId, chain, address],
-      );
+      await tx
+        .insert(linkedWallets)
+        .values({
+          link_id: userId,
+          user_id: userId,
+          chain: chain as ChainDbValue,
+          address,
+          status: 'VERIFIED',
+          linked_at: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: [linkedWallets.user_id, linkedWallets.chain, linkedWallets.address],
+          set: {
+            status: 'VERIFIED',
+            linked_at: new Date(),
+          },
+        });
 
-      const rows = await manager.query(`SELECT * FROM users WHERE user_id = $1 LIMIT 1`, [userId]);
-      const createdUser = (rows?.[0] as UserRecord | undefined) ?? null;
+      const created = await tx.select().from(users).where(eq(users.user_id, userId)).limit(1);
+      const createdUser = (created[0] as unknown as UserRecord | undefined) ?? null;
       if (!createdUser) {
         throw new Error(`Created wallet-only user ${userId} was not found`);
       }
@@ -83,21 +80,23 @@ export class AuthRepositoryImpl implements AuthRepositoryPort {
   }
 
   async updatePassword(userId: string, passwordHash: string): Promise<void> {
-    await this.dataSource.query('UPDATE users SET password_hash = $1 WHERE user_id = $2', [
-      passwordHash,
-      userId,
-    ]);
+    await this.db
+      .update(users)
+      .set({ password_hash: passwordHash })
+      .where(eq(users.user_id, userId));
   }
 
   async setTwoFaEnabled(userId: string, enabled: boolean): Promise<number> {
-    const result = await this.dataSource.query(
-      `UPDATE users
-          SET two_fa_enabled = $2,
-              email_verified = CASE WHEN $2 = 1 THEN 1 ELSE email_verified END
-        WHERE user_id = $1
-      RETURNING user_id`,
-      [userId, enabled ? 1 : 0],
-    );
-    return Array.isArray(result) ? result.length : 0;
+    // `email_verified` is only promoted when 2FA is switched on — the legacy
+    // `CASE WHEN $2 = 1 THEN 1 ELSE email_verified END` semantics.
+    const rows = await this.db
+      .update(users)
+      .set({
+        two_fa_enabled: enabled ? 1 : 0,
+        email_verified: enabled ? 1 : sql`${users.email_verified}`,
+      })
+      .where(eq(users.user_id, userId))
+      .returning({ user_id: users.user_id });
+    return rows.length;
   }
 }

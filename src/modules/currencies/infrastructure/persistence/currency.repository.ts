@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, asc, count, eq, ilike, or, sql } from 'drizzle-orm';
 import { calcSkip } from '@/common/utils/pagination.util';
 import { newUuid } from '@/common/utils/uuid.util';
-import { Currency } from '@/entities/currency.entity';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { currencies } from '@/db/schema/currencies';
 import type {
   CurrencyCreateInput,
   CurrencyPage,
@@ -12,146 +13,107 @@ import type {
 } from '../../contracts';
 import type { CurrencyRepositoryPort } from '../../domain/ports';
 
-type CurrencyRow = Record<string, unknown>;
+type CurrencyRow = typeof currencies.$inferSelect;
 
 @Injectable()
 export class CurrencyRepository implements CurrencyRepositoryPort {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(@Inject(CORE_DB) private readonly db: CoreDb) {}
 
   async findById(id: number | string): Promise<CurrencyRecord | null> {
-    const rows = await this.dataSource.query(
-      `SELECT currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active
-       FROM currencies
-       WHERE currency_id = $1
-       LIMIT 1`,
-      [id],
-    );
-    return this.mapRowToRecord(rows?.[0]);
+    const rows = await this.db
+      .select()
+      .from(currencies)
+      .where(eq(currencies.currency_id, String(id)))
+      .limit(1);
+    return rows[0] ? this.mapRowToRecord(rows[0]) : null;
   }
 
   async findBySymbol(symbol: string): Promise<CurrencyRecord | null> {
-    const rows = await this.dataSource.query(
-      `SELECT currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active
-       FROM currencies
-       WHERE UPPER(symbol) = $1
-       LIMIT 1`,
-      [symbol.toUpperCase()],
-    );
-    return this.mapRowToRecord(rows?.[0]);
+    const rows = await this.db
+      .select()
+      .from(currencies)
+      .where(sql`UPPER(${currencies.symbol}) = ${symbol.toUpperCase()}`)
+      .limit(1);
+    return rows[0] ? this.mapRowToRecord(rows[0]) : null;
   }
 
   async findActive(): Promise<CurrencyRecord[]> {
-    const rows = await this.dataSource.query(
-      `SELECT currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active
-       FROM currencies
-       WHERE is_active = true
-       ORDER BY symbol ASC`,
-    );
-    return (rows ?? []).flatMap((row: CurrencyRow) => {
-      const mapped = this.mapRowToRecord(row);
-      return mapped ? [mapped] : [];
-    });
+    const rows = await this.db
+      .select()
+      .from(currencies)
+      .where(eq(currencies.is_active, true))
+      .orderBy(asc(currencies.symbol));
+    return rows.map((row) => this.mapRowToRecord(row));
   }
 
   async findTradable(): Promise<CurrencyRecord[]> {
-    const rows = await this.dataSource.query(
-      `SELECT currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active
-       FROM currencies
-       WHERE is_active = true AND is_tradable = true
-       ORDER BY symbol ASC`,
-    );
-    return (rows ?? []).flatMap((row: CurrencyRow) => {
-      const mapped = this.mapRowToRecord(row);
-      return mapped ? [mapped] : [];
-    });
+    const rows = await this.db
+      .select()
+      .from(currencies)
+      .where(and(eq(currencies.is_active, true), eq(currencies.is_tradable, true)))
+      .orderBy(asc(currencies.symbol));
+    return rows.map((row) => this.mapRowToRecord(row));
   }
 
   async symbolExists(symbol: string, excludeCurrencyId?: string): Promise<boolean> {
-    const rows = await this.dataSource.query(
-      `SELECT EXISTS(
-         SELECT 1
-         FROM currencies
-         WHERE UPPER(symbol) = $1
-           AND ($2::text IS NULL OR currency_id <> $2)
-       ) AS exists`,
-      [symbol.toUpperCase(), excludeCurrencyId ?? null],
-    );
-    return rows?.[0]?.exists === true;
+    const rows = await this.db
+      .select({
+        exists: sql<boolean>`EXISTS(
+          SELECT 1
+            FROM currencies
+           WHERE UPPER(symbol) = ${symbol.toUpperCase()}
+             AND (${excludeCurrencyId ?? null}::text IS NULL OR currency_id <> ${excludeCurrencyId ?? null})
+        )`,
+      })
+      .from(currencies)
+      .limit(1);
+    return rows[0]?.exists === true;
   }
 
   async create(entity: CurrencyCreateInput): Promise<CurrencyRecord> {
     const currencyId = entity.currency_id ?? newUuid();
-    const rows = await this.dataSource.query(
-      `INSERT INTO currencies (
-         currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active
-       ) VALUES (
-         $1, $2, $3, $4, $5, $6, $7
-       )
-       RETURNING currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active`,
-      [
-        currencyId,
-        entity.symbol?.toUpperCase(),
-        entity.name,
-        entity.precision_scale ?? 8,
-        entity.min_withdraw ?? '0',
-        entity.is_tradable ?? true,
-        entity.is_active ?? true,
-      ],
-    );
-    const created = this.mapRowToRecord(rows?.[0]);
+    const [created] = await this.db
+      .insert(currencies)
+      .values({
+        currency_id: currencyId,
+        symbol: entity.symbol?.toUpperCase() ?? '',
+        name: entity.name ?? '',
+        precision_scale: entity.precision_scale ?? 8,
+        min_withdraw: entity.min_withdraw ?? '0',
+        is_tradable: entity.is_tradable ?? true,
+        is_active: entity.is_active ?? true,
+      })
+      .returning();
     if (!created) throw new Error('Failed to fetch created currency');
-    return created;
+    return this.mapRowToRecord(created);
   }
 
   async update(id: number | string, entity: CurrencyUpdateInput): Promise<CurrencyRecord> {
-    const updates: string[] = [];
-    const params: unknown[] = [id];
+    const patch: Partial<CurrencyRow> = {};
+    if (entity.symbol !== undefined) patch.symbol = entity.symbol?.toUpperCase() ?? '';
+    if (entity.name !== undefined) patch.name = entity.name;
+    if (entity.precision_scale !== undefined) patch.precision_scale = entity.precision_scale;
+    if (entity.min_withdraw !== undefined) patch.min_withdraw = entity.min_withdraw;
+    if (entity.is_tradable !== undefined) patch.is_tradable = entity.is_tradable;
+    if (entity.is_active !== undefined) patch.is_active = entity.is_active;
 
-    if (entity.symbol !== undefined) {
-      params.push(entity.symbol?.toUpperCase() ?? null);
-      updates.push(`symbol = $${params.length}`);
-    }
-    if (entity.name !== undefined) {
-      params.push(entity.name);
-      updates.push(`name = $${params.length}`);
-    }
-    if (entity.precision_scale !== undefined) {
-      params.push(entity.precision_scale);
-      updates.push(`precision_scale = $${params.length}`);
-    }
-    if (entity.min_withdraw !== undefined) {
-      params.push(entity.min_withdraw);
-      updates.push(`min_withdraw = $${params.length}`);
-    }
-    if (entity.is_tradable !== undefined) {
-      params.push(entity.is_tradable);
-      updates.push(`is_tradable = $${params.length}`);
-    }
-    if (entity.is_active !== undefined) {
-      params.push(entity.is_active);
-      updates.push(`is_active = $${params.length}`);
-    }
-
-    if (updates.length === 0) {
+    if (Object.keys(patch).length === 0) {
       const existing = await this.findById(id);
       if (!existing) throw new Error(`Currency with ID ${id} not found after update`);
       return existing;
     }
 
-    const rows = await this.dataSource.query(
-      `UPDATE currencies
-       SET ${updates.join(', ')}
-       WHERE currency_id = $1
-       RETURNING currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active`,
-      params,
-    );
-    const updated = this.mapRowToRecord(rows?.[0]);
+    const [updated] = await this.db
+      .update(currencies)
+      .set(patch)
+      .where(eq(currencies.currency_id, String(id)))
+      .returning();
     if (!updated) throw new Error(`Currency with ID ${id} not found after update`);
-    return updated;
+    return this.mapRowToRecord(updated);
   }
 
   async delete(id: number | string): Promise<void> {
-    await this.dataSource.query(`DELETE FROM currencies WHERE currency_id = $1`, [id]);
+    await this.db.delete(currencies).where(eq(currencies.currency_id, String(id)));
   }
 
   async findWithPagination(
@@ -162,29 +124,24 @@ export class CurrencyRepository implements CurrencyRepositoryPort {
     const skip = calcSkip(page, limit);
     const includeInactive = options?.includeInactive ?? false;
 
-    const rows = await this.dataSource.query(
-      `SELECT currency_id, symbol, name, precision_scale, min_withdraw, is_tradable, is_active
-       FROM currencies
-       WHERE ($1::boolean = true OR is_active = true)
-       ORDER BY symbol ASC
-       OFFSET $2 LIMIT $3`,
-      [includeInactive, skip, limit],
-    );
+    const where = includeInactive ? undefined : eq(currencies.is_active, true);
 
-    const totalRows = await this.dataSource.query(
-      `SELECT COUNT(*)::int AS total
-       FROM currencies
-       WHERE ($1::boolean = true OR is_active = true)`,
-      [includeInactive],
-    );
-    const total = Number(totalRows?.[0]?.total ?? 0);
+    const rows = await this.db
+      .select()
+      .from(currencies)
+      .where(where)
+      .orderBy(asc(currencies.symbol))
+      .offset(skip)
+      .limit(limit);
+
+    const totalRows = await this.db
+      .select({ value: count() })
+      .from(currencies)
+      .where(where);
 
     return {
-      data: (rows ?? []).flatMap((row: CurrencyRow) => {
-        const mapped = this.mapRowToRecord(row);
-        return mapped ? [mapped] : [];
-      }),
-      total,
+      data: rows.map((row) => this.mapRowToRecord(row)),
+      total: Number(totalRows[0]?.value ?? 0),
       page,
       limit,
     };
@@ -199,58 +156,61 @@ export class CurrencyRepository implements CurrencyRepositoryPort {
     limit: number;
   }): Promise<CurrencySearchPage> {
     const skip = calcSkip(params.page, params.limit);
-    const qb = this.dataSource
-      .getRepository(Currency)
-      .createQueryBuilder('c')
-      .orderBy('c.symbol', 'ASC');
+    const conditions = [];
 
-    if (params.search?.trim()) {
-      const q = `%${params.search.trim().toUpperCase()}%`;
-      qb.andWhere('(UPPER(c.symbol) LIKE :q OR UPPER(c.name) LIKE :q)', { q });
+    const search = params.search?.trim();
+    if (search) {
+      const pattern = `%${search.toUpperCase()}%`;
+      conditions.push(
+        or(
+          ilike(sql`UPPER(${currencies.symbol})`, pattern),
+          ilike(sql`UPPER(${currencies.name})`, pattern),
+        ),
+      );
     }
 
     if (params.isTradable !== undefined) {
-      qb.andWhere('c.is_tradable = :isTradable', { isTradable: params.isTradable });
+      conditions.push(eq(currencies.is_tradable, params.isTradable));
     }
 
     if (params.isActive !== undefined) {
-      qb.andWhere('c.is_active = :isActive', { isActive: params.isActive });
+      conditions.push(eq(currencies.is_active, params.isActive));
     } else if (!params.includeInactive) {
-      qb.andWhere('c.is_active = :isActive', { isActive: true });
+      conditions.push(eq(currencies.is_active, true));
     }
 
-    const [rows, total] = await qb.skip(skip).take(params.limit).getManyAndCount();
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const rows = await this.db
+      .select()
+      .from(currencies)
+      .where(where)
+      .orderBy(asc(currencies.symbol))
+      .offset(skip)
+      .limit(params.limit);
+
+    const totalRows = await this.db
+      .select({ value: count() })
+      .from(currencies)
+      .where(where);
 
     return {
-      currencies: rows.map((row) => this.mapEntityToRecord(row)),
-      total,
+      currencies: rows.map((row) => this.mapRowToRecord(row)),
+      total: Number(totalRows[0]?.value ?? 0),
       page: params.page,
       limit: params.limit,
     };
   }
 
-  private mapRowToRecord(row: CurrencyRow | null | undefined): CurrencyRecord | null {
-    if (!row) return null;
+  private mapRowToRecord(row: CurrencyRow): CurrencyRecord {
     return {
       currency_id: String(row.currency_id ?? ''),
       symbol: String(row.symbol ?? ''),
       name: String(row.name ?? ''),
       precision_scale: Number(row.precision_scale ?? 8),
       min_withdraw: String(row.min_withdraw ?? '0'),
-      is_tradable: row.is_tradable === true || row.is_tradable === 1,
-      is_active: row.is_active === true || row.is_active === 1,
-    };
-  }
-
-  private mapEntityToRecord(entity: Currency): CurrencyRecord {
-    return {
-      currency_id: String(entity.currency_id),
-      symbol: entity.symbol,
-      name: entity.name,
-      precision_scale: Number(entity.precision_scale),
-      min_withdraw: entity.min_withdraw,
-      is_tradable: entity.is_tradable === true,
-      is_active: entity.is_active === true,
+      is_tradable: row.is_tradable === true,
+      is_active: row.is_active === true,
     };
   }
 }

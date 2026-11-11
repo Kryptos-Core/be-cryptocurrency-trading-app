@@ -1,19 +1,93 @@
+import { getTableName } from 'drizzle-orm';
+import { readMarketOhlcv, readMarketTickers, readMarketTrades } from '@/db/schema/read-models';
 import { MarketReadModelReconciliationService } from './market-read-model-reconciliation.service';
+
+/**
+ * Drizzle mock for the reconciliation service.
+ *
+ * `db.execute` serves the raw-SQL statements (core side + projection lag),
+ * while `db.select().from(<table>)` serves the projection reads. The mock
+ * resolves a different row set per table so the ticker and OHLCV projections
+ * can be exercised independently.
+ */
+type ExecuteRows = Record<string, unknown>[];
+
+/**
+ * Row sets per table. A table may map to a single row set or to a queue of
+ * row sets consumed one per query — needed when the same projection is read
+ * twice (e.g. two OHLCV intervals).
+ */
+type TableRows = ExecuteRows | ExecuteRows[];
+
+function createDbMock(options: {
+  execute?: jest.Mock;
+  selectRows?: ExecuteRows;
+  rowsByTable?: Record<string, TableRows>;
+}) {
+  const execute = options.execute ?? jest.fn().mockResolvedValue({ rows: [] });
+  const selectRows = options.selectRows ?? [];
+  const rowsByTable = options.rowsByTable ?? {};
+  const queues = new Map<string, ExecuteRows[]>();
+
+  const takeRows = (key: string | undefined): ExecuteRows => {
+    if (!key) return selectRows;
+    const configured = rowsByTable[key];
+    if (!configured) return selectRows;
+    if (Array.isArray(configured[0])) {
+      const queue = queues.get(key) ?? (configured as ExecuteRows[]).slice();
+      queues.set(key, queue);
+      return queue.shift() ?? [];
+    }
+    return configured as ExecuteRows;
+  };
+
+  let activeRows = selectRows;
+
+  /**
+   * A chainable, awaitable query-builder stand-in.
+   *
+   * The returned object is a resolved promise decorated with the Drizzle
+   * builder methods, so `await db.select().from(t)` yields the rows while
+   * `db.select().from(t).where(...).orderBy(...)` still chains.
+   */
+  const chainable = (rows: ExecuteRows) => {
+    const chain = Promise.resolve(rows) as unknown as Record<string, unknown>;
+    chain.from = jest.fn((table: unknown) => {
+      const key = getTableName(table as Parameters<typeof getTableName>[0]);
+      activeRows = takeRows(key);
+      return chainable(activeRows);
+    });
+    chain.where = jest.fn(() => chain);
+    chain.orderBy = jest.fn(() => chain);
+    chain.limit = jest.fn(() => chain);
+    chain.offset = jest.fn(() => chain);
+    return chain;
+  };
+
+  const builder = chainable(selectRows);
+
+  const db = {
+    execute,
+    select: jest.fn(() => builder),
+    where: jest.fn(() => builder),
+    orderBy: jest.fn(() => builder),
+  };
+
+  return { db, execute };
+}
 
 describe('MarketReadModelReconciliationService', () => {
   it('compares core trades with read model trades', async () => {
-    const service = new MarketReadModelReconciliationService({
-      query: jest.fn().mockResolvedValue([{ trade_id: 'trade-1' }, { trade_id: 'trade-2' }]),
-      getRepository: jest.fn(() => ({
-        createQueryBuilder: jest.fn(() => ({
-          where: jest.fn().mockReturnThis(),
-          andWhere: jest.fn().mockReturnThis(),
-          orderBy: jest.fn().mockReturnThis(),
-          getMany: jest.fn().mockResolvedValue([{ trade_id: 'trade-1' }]),
-        })),
-        find: jest.fn().mockResolvedValue([]),
-      })),
-    } as never);
+    const { db, execute } = createDbMock({
+      execute: jest
+        .fn()
+        .mockResolvedValueOnce({ rows: [{ trade_id: 'trade-1' }, { trade_id: 'trade-2' }] }),
+      rowsByTable: {
+        [getTableName(readMarketTrades)]: [{ trade_id: 'trade-1' }],
+      },
+    });
+
+    const service = new MarketReadModelReconciliationService(db as never);
 
     const report = await service.reconcileTrades(24);
 
@@ -24,28 +98,25 @@ describe('MarketReadModelReconciliationService', () => {
       drift: 1,
       windowHours: 24,
     });
+    expect(execute).toHaveBeenCalled();
   });
 
   it('compares ticker projection freshness against core trades', async () => {
-    const service = new MarketReadModelReconciliationService({
-      query: jest.fn().mockResolvedValue([
-        { pair_id: 'pair-1', last_trade_at: '2026-04-25T10:10:00.000Z' },
-        { pair_id: 'pair-2', last_trade_at: '2026-04-25T10:10:00.000Z' },
-      ]),
-      getRepository: jest.fn(() => ({
-        createQueryBuilder: jest.fn(() => ({
-          where: jest.fn().mockReturnThis(),
-          andWhere: jest.fn().mockReturnThis(),
-          orderBy: jest.fn().mockReturnThis(),
-          getMany: jest.fn().mockResolvedValue([]),
-        })),
-        find: jest
-          .fn()
-          .mockResolvedValue([
-            { pair_id: 'pair-1', ticker_timestamp: new Date('2026-04-25T10:09:30.000Z') },
-          ]),
-      })),
-    } as never);
+    const { db } = createDbMock({
+      execute: jest.fn().mockResolvedValue({
+        rows: [
+          { pair_id: 'pair-1', last_trade_at: '2026-04-25T10:10:00.000Z' },
+          { pair_id: 'pair-2', last_trade_at: '2026-04-25T10:10:00.000Z' },
+        ],
+      }),
+      rowsByTable: {
+        [getTableName(readMarketTickers)]: [
+          { pair_id: 'pair-1', ticker_timestamp: new Date('2026-04-25T10:09:30.000Z') },
+        ],
+      },
+    });
+
+    const service = new MarketReadModelReconciliationService(db as never);
 
     const report = await service.reconcileTickers(24);
 
@@ -60,35 +131,33 @@ describe('MarketReadModelReconciliationService', () => {
   });
 
   it('reconciles OHLCV projection against derived core candles', async () => {
-    const service = new MarketReadModelReconciliationService({
-      query: jest.fn().mockResolvedValue([
-        {
-          pair_id: 'pair-1',
-          open_time: '2026-04-25T10:00:00.000Z',
-          last_trade_at: '2026-04-25T10:00:20.000Z',
-        },
-        {
-          pair_id: 'pair-2',
-          open_time: '2026-04-25T10:01:00.000Z',
-          last_trade_at: '2026-04-25T10:01:10.000Z',
-        },
-      ]),
-      getRepository: jest.fn(() => ({
-        createQueryBuilder: jest.fn(() => ({
-          where: jest.fn().mockReturnThis(),
-          andWhere: jest.fn().mockReturnThis(),
-          orderBy: jest.fn().mockReturnThis(),
-          getMany: jest.fn().mockResolvedValue([
-            {
-              pair_id: 'pair-1',
-              open_time: new Date('2026-04-25T10:00:00.000Z'),
-              last_trade_id: 'trade-1',
-            },
-          ]),
-        })),
-        find: jest.fn().mockResolvedValue([]),
-      })),
-    } as never);
+    const { db } = createDbMock({
+      execute: jest.fn().mockResolvedValue({
+        rows: [
+          {
+            pair_id: 'pair-1',
+            open_time: '2026-04-25T10:00:00.000Z',
+            last_trade_at: '2026-04-25T10:00:20.000Z',
+          },
+          {
+            pair_id: 'pair-2',
+            open_time: '2026-04-25T10:01:00.000Z',
+            last_trade_at: '2026-04-25T10:01:10.000Z',
+          },
+        ],
+      }),
+      rowsByTable: {
+        [getTableName(readMarketOhlcv)]: [
+          {
+            pair_id: 'pair-1',
+            open_time: new Date('2026-04-25T10:00:00.000Z'),
+            last_trade_id: 'trade-1',
+          },
+        ],
+      },
+    });
+
+    const service = new MarketReadModelReconciliationService(db as never);
 
     const report = await service.reconcileOhlcv(24, 60);
 
@@ -104,52 +173,30 @@ describe('MarketReadModelReconciliationService', () => {
   });
 
   it('reconciles multiple OHLCV intervals', async () => {
-    const query = jest
+    const execute = jest
       .fn()
-      .mockResolvedValueOnce([
-        {
-          pair_id: 'pair-1',
-          open_time: '2026-04-25T10:00:00.000Z',
-          last_trade_at: '2026-04-25T10:00:20.000Z',
-        },
-      ])
-      .mockResolvedValueOnce([
-        {
-          pair_id: 'pair-1',
-          open_time: '2026-04-25T10:00:00.000Z',
-          last_trade_at: '2026-04-25T10:04:50.000Z',
-        },
-      ]);
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            pair_id: 'pair-1',
+            open_time: '2026-04-25T10:00:00.000Z',
+            last_trade_at: '2026-04-25T10:00:20.000Z',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            pair_id: 'pair-1',
+            open_time: '2026-04-25T10:04:00.000Z',
+            last_trade_at: '2026-04-25T10:04:50.000Z',
+          },
+        ],
+      });
 
-    const getMany = jest
-      .fn()
-      .mockResolvedValueOnce([
-        {
-          pair_id: 'pair-1',
-          open_time: new Date('2026-04-25T10:00:00.000Z'),
-          last_trade_id: 'trade-1',
-        },
-      ])
-      .mockResolvedValueOnce([
-        {
-          pair_id: 'pair-1',
-          open_time: new Date('2026-04-25T10:00:00.000Z'),
-          last_trade_id: 'trade-2',
-        },
-      ]);
+    const { db } = createDbMock({ execute });
 
-    const service = new MarketReadModelReconciliationService({
-      query,
-      getRepository: jest.fn(() => ({
-        createQueryBuilder: jest.fn(() => ({
-          where: jest.fn().mockReturnThis(),
-          andWhere: jest.fn().mockReturnThis(),
-          orderBy: jest.fn().mockReturnThis(),
-          getMany,
-        })),
-        find: jest.fn().mockResolvedValue([]),
-      })),
-    } as never);
+    const service = new MarketReadModelReconciliationService(db as never);
 
     const reports = await service.reconcileOhlcvIntervals(24, [60, 300]);
 
@@ -158,67 +205,64 @@ describe('MarketReadModelReconciliationService', () => {
   });
 
   it('builds projection health summary with lag details', async () => {
-    const query = jest
+    const execute = jest
       .fn()
-      .mockResolvedValueOnce([{ trade_id: 'trade-1' }])
-      .mockResolvedValueOnce([{ pair_id: 'pair-1', last_trade_at: '2026-04-25T10:10:00.000Z' }])
-      .mockResolvedValueOnce([
-        {
-          pair_id: 'pair-1',
-          open_time: '2026-04-25T10:10:00.000Z',
-          last_trade_at: '2026-04-25T10:10:20.000Z',
-        },
-      ])
-      .mockResolvedValueOnce([
-        {
-          pair_id: 'pair-1',
-          open_time: '2026-04-25T10:10:00.000Z',
-          last_trade_at: '2026-04-25T10:14:20.000Z',
-        },
-      ])
-      .mockResolvedValueOnce([{ latest_core_at: '2026-04-25T10:10:30.000Z' }])
-      .mockResolvedValueOnce([{ latest_projection_at: '2026-04-25T10:10:10.000Z' }])
-      .mockResolvedValueOnce([{ latest_core_at: '2026-04-25T10:10:30.000Z' }])
-      .mockResolvedValueOnce([{ latest_projection_at: '2026-04-25T10:10:20.000Z' }])
-      .mockResolvedValueOnce([{ latest_core_at: '2026-04-25T10:10:30.000Z' }])
-      .mockResolvedValueOnce([{ latest_projection_at: '2026-04-25T10:10:00.000Z' }]);
+      .mockResolvedValueOnce({ rows: [{ trade_id: 'trade-1' }] })
+      .mockResolvedValueOnce({
+        rows: [{ pair_id: 'pair-1', last_trade_at: '2026-04-25T10:10:00.000Z' }],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            pair_id: 'pair-1',
+            open_time: '2026-04-25T10:10:00.000Z',
+            last_trade_at: '2026-04-25T10:10:20.000Z',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            pair_id: 'pair-1',
+            open_time: '2026-04-25T10:14:00.000Z',
+            last_trade_at: '2026-04-25T10:14:20.000Z',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [{ latest_core_at: '2026-04-25T10:10:30.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ latest_projection_at: '2026-04-25T10:10:10.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ latest_core_at: '2026-04-25T10:10:30.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ latest_projection_at: '2026-04-25T10:10:20.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ latest_core_at: '2026-04-25T10:10:30.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ latest_projection_at: '2026-04-25T10:10:00.000Z' }] });
 
-    const getMany = jest
-      .fn()
-      .mockResolvedValueOnce([{ trade_id: 'trade-1' }])
-      .mockResolvedValueOnce([
-        {
-          pair_id: 'pair-1',
-          open_time: new Date('2026-04-25T10:10:00.000Z'),
-          last_trade_id: 'trade-1',
-        },
-      ])
-      .mockResolvedValueOnce([
-        {
-          pair_id: 'pair-1',
-          open_time: new Date('2026-04-25T10:10:00.000Z'),
-          last_trade_id: 'trade-2',
-        },
-      ]);
+    const { db } = createDbMock({
+      execute,
+      rowsByTable: {
+        [getTableName(readMarketTrades)]: [{ trade_id: 'trade-1' }],
+        [getTableName(readMarketTickers)]: [
+          { pair_id: 'pair-1', ticker_timestamp: new Date('2026-04-25T10:10:20.000Z') },
+        ],
+        [getTableName(readMarketOhlcv)]: [
+          [
+            {
+              pair_id: 'pair-1',
+              open_time: new Date('2026-04-25T10:10:00.000Z'),
+              last_trade_id: 'trade-1',
+            },
+          ],
+          [
+            {
+              pair_id: 'pair-1',
+              open_time: new Date('2026-04-25T10:14:00.000Z'),
+              last_trade_id: 'trade-2',
+            },
+          ],
+        ],
+      },
+    });
 
-    const service = new MarketReadModelReconciliationService({
-      query,
-      getRepository: jest.fn((entity) => ({
-        createQueryBuilder: jest.fn(() => ({
-          where: jest.fn().mockReturnThis(),
-          andWhere: jest.fn().mockReturnThis(),
-          orderBy: jest.fn().mockReturnThis(),
-          getMany,
-        })),
-        find: jest
-          .fn()
-          .mockResolvedValue(
-            entity?.name === 'ReadMarketTicker'
-              ? [{ pair_id: 'pair-1', ticker_timestamp: new Date('2026-04-25T10:10:20.000Z') }]
-              : [],
-          ),
-      })),
-    } as never);
+    const service = new MarketReadModelReconciliationService(db as never);
 
     const report = await service.getProjectionHealth(24, [60, 300]);
 
@@ -248,19 +292,10 @@ describe('MarketReadModelReconciliationService', () => {
       }),
     };
 
+    const { db } = createDbMock({});
+
     const service = new MarketReadModelReconciliationService(
-      {
-        query: jest.fn().mockResolvedValue([]),
-        getRepository: jest.fn(() => ({
-          createQueryBuilder: jest.fn(() => ({
-            where: jest.fn().mockReturnThis(),
-            andWhere: jest.fn().mockReturnThis(),
-            orderBy: jest.fn().mockReturnThis(),
-            getMany: jest.fn().mockResolvedValue([]),
-          })),
-          find: jest.fn().mockResolvedValue([]),
-        })),
-      } as never,
+      db as never,
       metricsService as never,
       configService as never,
     );

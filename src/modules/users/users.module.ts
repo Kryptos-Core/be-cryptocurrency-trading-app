@@ -1,7 +1,5 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { CloudinaryService } from '@/common/services';
-import { User } from '@/entities/user.entity';
 import { AuthModule } from '@/modules/auth/auth.module';
 import { OrdersModule } from '@/modules/orders/orders.module';
 import { SystemConfigModule } from '@/modules/system-config/system-config.module';
@@ -24,7 +22,6 @@ import { BlockchainModule } from '@/modules/blockchain/blockchain.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User]),
     forwardRef(() => AuthModule),
     forwardRef(() => OrdersModule),
     forwardRef(() => WalletsModule),

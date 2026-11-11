@@ -47,7 +47,7 @@ export interface MarketRepositoryPort {
   ): Promise<boolean>;
   symbolExists(symbol: string, excludePairId?: string): Promise<boolean>;
   create(entity: MarketPairInput): Promise<MarketPairRecord>;
-  /** Same as {@link create} but participates in an active TypeORM transaction. */
+  /** Same as {@link create} but participates in an active database transaction. */
   createWithinTransaction(
     ctx: TransactionContext,
     entity: MarketPairInput,

@@ -1,6 +1,4 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { Currency } from '@/entities/currency.entity';
 import { MarketsModule } from '@/modules/markets/markets.module';
 import { GetCurrenciesQuery, GetCurrencyByIdQuery } from './application/queries';
 import {
@@ -20,11 +18,11 @@ import { CurrencyRepository } from './infrastructure/persistence/currency.reposi
  * Layer structure:
  * domain/ — ports (CurrencyRepositoryPort)
  * application/ — use-cases + queries (pure business logic, no infrastructure deps)
- * infrastructure/persistence/ — TypeORM implementation of ports
+ * infrastructure/persistence/ — Drizzle implementation of ports
  * presentation/ — controllers + DTOs (here: currencies.controller.ts)
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([Currency]), forwardRef(() => MarketsModule)],
+  imports: [forwardRef(() => MarketsModule)],
   providers: [
     CurrenciesService,
     CurrencyRepository,

@@ -1,9 +1,9 @@
 /**
  * Pure domain record types for the markets bounded context.
  *
- * These replace the TypeORM `MarketPair` / `Trade` entities inside
- * `domain/ports/*` so the domain stays framework-free (see
- * `.dependency-cruiser.cjs` rules `no-domain-import-typeorm-entities` and
+ * These records replace the legacy ORM entities inside `domain/ports/*` so the
+ * domain stays framework-free (see `.dependency-cruiser.cjs` rules
+ * `no-domain-import-typeorm-entities` and
  * `no-typeorm-entity-import-in-application-or-controllers`).
  */
 

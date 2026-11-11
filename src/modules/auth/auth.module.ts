@@ -2,11 +2,9 @@ import { forwardRef, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule, type JwtModuleOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import type { StringValue } from 'ms';
 import { parseJwtExpiration } from '@/config/jwt-expiration.util';
 import { MailService } from '@/common/services';
-import { User } from '@/entities/user.entity';
 import { PASSWORD_HASHER } from '@/modules/auth/application/ports/password-hasher.token';
 import { ChangePasswordUseCase } from '@/modules/auth/application/use-cases/change-password.use-case';
 import { ListSandboxUsersUseCase } from '@/modules/auth/application/use-cases/list-sandbox-users.use-case';
@@ -50,7 +48,6 @@ import { WalletConnectAuthService } from './wallet-connect-auth.service';
         };
       },
     }),
-    TypeOrmModule.forFeature([User]),
     forwardRef(() => BlockchainModule),
     forwardRef(() => UsersModule),
     forwardRef(() => SystemConfigModule),

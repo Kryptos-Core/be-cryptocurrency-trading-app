@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Inject, Injectable } from '@nestjs/common';
+import { eq, sql } from 'drizzle-orm';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { calcSkip } from '@/common/utils/pagination.util';
 import { newUuid } from '@/common/utils/uuid.util';
-import { createQueryExecutor } from '@/db/sql-helpers';
-import { getTransaction } from '@/db/transaction-context';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { marketPairs } from '@/db/schema/markets';
+import { type DbExecutor, getTransaction } from '@/db/transaction-context';
 import type { MarketPairInput, MarketPairRecord, TradeRecord } from '@/modules/markets/contracts';
 import type {
   MarketRepositoryFilterOptions,
@@ -12,9 +13,6 @@ import type {
 } from '../domain/ports';
 import type { IMarketTickerData } from '../interfaces/market-ticker.interface';
 
-type SqlExecutor = {
-  query: (statement: string, params?: unknown[]) => Promise<unknown>;
-};
 type MarketSortBy = 'symbol' | 'base' | 'quote' | 'createdAt';
 type OrderBookLevel = MarketRepositoryOrderBookLevel;
 type MarketPaginationOptions = MarketRepositoryFilterOptions;
@@ -54,11 +52,7 @@ type TradeRow = {
 
 @Injectable()
 export class MarketRepository {
-  private readonly dataSource: DataSource;
-
-  constructor(dataSource: DataSource) {
-    this.dataSource = dataSource;
-  }
+  constructor(@Inject(CORE_DB) private readonly db: CoreDb) {}
 
   async findOne(options: {
     where: { pair_id?: string; symbol?: string };
@@ -74,35 +68,97 @@ export class MarketRepository {
   }
 
   async findById(id: number | string): Promise<MarketPairRecord | null> {
-    return this.findByIdUsingExecutor(this.dataSource, id);
+    return this.findByIdUsingExecutor(this.db, id);
   }
 
   private async findByIdUsingExecutor(
-    executor: SqlExecutor,
+    executor: DbExecutor,
     id: number | string,
   ): Promise<MarketPairRecord | null> {
-    const rows = (await executor.query(this.baseSelectSql('WHERE mp.pair_id = $1'), [id])) as
-      | MarketPairRow[]
-      | undefined;
-    return rows?.[0] ? this.mapRowToRecord(rows[0]) : null;
+    const result = await executor.execute<MarketPairRow>(sql`
+      SELECT
+        mp.pair_id,
+        mp.base_currency_id,
+        mp.quote_currency_id,
+        mp.symbol,
+        mp.price_scale,
+        mp.amount_scale,
+        mp.min_order_amount,
+        mp.maker_fee_rate,
+        mp.taker_fee_rate,
+        mp.is_active,
+        mp.created_at,
+        mp.created_at AS updated_at,
+        bc.symbol AS base_currency_symbol,
+        bc.name AS base_currency_name,
+        qc.symbol AS quote_currency_symbol,
+        qc.name AS quote_currency_name
+      FROM market_pairs mp
+      INNER JOIN currencies bc ON bc.currency_id = mp.base_currency_id
+      INNER JOIN currencies qc ON qc.currency_id = mp.quote_currency_id
+      WHERE mp.pair_id = ${String(id)}
+      LIMIT 1
+    `);
+    return result.rows[0] ? this.mapRowToRecord(result.rows[0]) : null;
   }
 
   async findBySymbol(symbol: string): Promise<MarketPairRecord | null> {
-    const rows = await this.dataSource.query(this.baseSelectSql('WHERE UPPER(mp.symbol) = $1'), [
-      symbol.toUpperCase(),
-    ]);
-    return rows?.[0] ? this.mapRowToRecord(rows[0] as MarketPairRow) : null;
+    const result = await this.db.execute<MarketPairRow>(sql`
+      SELECT
+        mp.pair_id,
+        mp.base_currency_id,
+        mp.quote_currency_id,
+        mp.symbol,
+        mp.price_scale,
+        mp.amount_scale,
+        mp.min_order_amount,
+        mp.maker_fee_rate,
+        mp.taker_fee_rate,
+        mp.is_active,
+        mp.created_at,
+        mp.created_at AS updated_at,
+        bc.symbol AS base_currency_symbol,
+        bc.name AS base_currency_name,
+        qc.symbol AS quote_currency_symbol,
+        qc.name AS quote_currency_name
+      FROM market_pairs mp
+      INNER JOIN currencies bc ON bc.currency_id = mp.base_currency_id
+      INNER JOIN currencies qc ON qc.currency_id = mp.quote_currency_id
+      WHERE UPPER(mp.symbol) = ${symbol.toUpperCase()}
+      LIMIT 1
+    `);
+    return result.rows[0] ? this.mapRowToRecord(result.rows[0]) : null;
   }
 
   async findByCurrencies(
     baseCurrencyId: number,
     quoteCurrencyId: number,
   ): Promise<MarketPairRecord | null> {
-    const rows = await this.dataSource.query(
-      this.baseSelectSql('WHERE mp.base_currency_id = $1 AND mp.quote_currency_id = $2'),
-      [String(baseCurrencyId), String(quoteCurrencyId)],
-    );
-    return rows?.[0] ? this.mapRowToRecord(rows[0] as MarketPairRow) : null;
+    const result = await this.db.execute<MarketPairRow>(sql`
+      SELECT
+        mp.pair_id,
+        mp.base_currency_id,
+        mp.quote_currency_id,
+        mp.symbol,
+        mp.price_scale,
+        mp.amount_scale,
+        mp.min_order_amount,
+        mp.maker_fee_rate,
+        mp.taker_fee_rate,
+        mp.is_active,
+        mp.created_at,
+        mp.created_at AS updated_at,
+        bc.symbol AS base_currency_symbol,
+        bc.name AS base_currency_name,
+        qc.symbol AS quote_currency_symbol,
+        qc.name AS quote_currency_name
+      FROM market_pairs mp
+      INNER JOIN currencies bc ON bc.currency_id = mp.base_currency_id
+      INNER JOIN currencies qc ON qc.currency_id = mp.quote_currency_id
+      WHERE mp.base_currency_id = ${String(baseCurrencyId)} AND mp.quote_currency_id = ${String(quoteCurrencyId)}
+      LIMIT 1
+    `);
+    return result.rows[0] ? this.mapRowToRecord(result.rows[0]) : null;
   }
 
   async findAll(
@@ -124,75 +180,106 @@ export class MarketRepository {
     const sortBy = filters.sortBy ?? 'symbol';
     const sortOrder = filters.sortOrder === 'desc' ? 'DESC' : 'ASC';
 
-    const params: Array<boolean | string | number | string[]> = [];
-    const whereClauses: string[] = [];
+    const conditions = [];
 
     if (!includeInactive) {
-      whereClauses.push('mp.is_active = TRUE');
+      conditions.push(sql`mp.is_active = TRUE`);
     }
 
-    if (filters.search?.trim()) {
-      const term = `%${filters.search.trim()}%`;
-      params.push(term);
-      const idx = params.length;
-      whereClauses.push(
-        `(mp.symbol ILIKE $${idx} OR bc.symbol ILIKE $${idx} OR qc.symbol ILIKE $${idx} OR bc.name ILIKE $${idx} OR qc.name ILIKE $${idx})`,
+    const search = filters.search?.trim();
+    if (search) {
+      const pattern = `%${search}%`;
+      conditions.push(
+        sql`(mp.symbol ILIKE ${pattern} OR bc.symbol ILIKE ${pattern} OR qc.symbol ILIKE ${pattern} OR bc.name ILIKE ${pattern} OR qc.name ILIKE ${pattern})`,
       );
     }
 
     if (filters.baseSymbol?.trim()) {
-      params.push(filters.baseSymbol.trim().toUpperCase());
-      whereClauses.push(`UPPER(bc.symbol) = $${params.length}`);
+      conditions.push(sql`UPPER(bc.symbol) = ${filters.baseSymbol.trim().toUpperCase()}`);
     }
 
     if (filters.quoteSymbol?.trim()) {
-      params.push(filters.quoteSymbol.trim().toUpperCase());
-      whereClauses.push(`UPPER(qc.symbol) = $${params.length}`);
+      conditions.push(sql`UPPER(qc.symbol) = ${filters.quoteSymbol.trim().toUpperCase()}`);
     }
 
     const normalizedQuoteSymbols = (filters.quoteSymbols ?? [])
       .map((item: string) => item.trim().toUpperCase())
       .filter(Boolean);
     if (normalizedQuoteSymbols.length > 0) {
-      params.push(normalizedQuoteSymbols);
-      whereClauses.push(`UPPER(qc.symbol) = ANY($${params.length})`);
+      conditions.push(sql`UPPER(qc.symbol) = ANY(${normalizedQuoteSymbols})`);
     }
 
-    const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+    const whereSql = conditions.length > 0 ? `WHERE ${sql.join(conditions, sql.raw(' AND '))}` : '';
     const orderSql = this.resolveOrderBy(sortBy, sortOrder);
 
-    const countRows = await this.dataSource.query(
-      `SELECT COUNT(*)::int AS total
-         FROM market_pairs mp
-         INNER JOIN currencies bc ON bc.currency_id = mp.base_currency_id
-         INNER JOIN currencies qc ON qc.currency_id = mp.quote_currency_id
-         ${whereSql}`,
-      params,
-    );
+    const countResult = await this.db.execute<{ total: number }>(sql`
+      SELECT COUNT(*)::int AS total
+        FROM market_pairs mp
+        INNER JOIN currencies bc ON bc.currency_id = mp.base_currency_id
+        INNER JOIN currencies qc ON qc.currency_id = mp.quote_currency_id
+        ${sql.raw(whereSql)}
+    `);
 
-    const listParams = [...params, limit, skip];
-    const limitIndex = listParams.length - 1;
-    const offsetIndex = listParams.length;
-    const rows = await this.dataSource.query(
-      `${this.baseSelectSql(whereSql)}
-       ${orderSql}
-       LIMIT $${limitIndex} OFFSET $${offsetIndex}`,
-      listParams,
-    );
+    const result = await this.db.execute<MarketPairRow>(sql`
+      SELECT
+        mp.pair_id,
+        mp.base_currency_id,
+        mp.quote_currency_id,
+        mp.symbol,
+        mp.price_scale,
+        mp.amount_scale,
+        mp.min_order_amount,
+        mp.maker_fee_rate,
+        mp.taker_fee_rate,
+        mp.is_active,
+        mp.created_at,
+        mp.created_at AS updated_at,
+        bc.symbol AS base_currency_symbol,
+        bc.name AS base_currency_name,
+        qc.symbol AS quote_currency_symbol,
+        qc.name AS quote_currency_name
+      FROM market_pairs mp
+      INNER JOIN currencies bc ON bc.currency_id = mp.base_currency_id
+      INNER JOIN currencies qc ON qc.currency_id = mp.quote_currency_id
+      ${sql.raw(whereSql)}
+      ${sql.raw(orderSql)}
+      LIMIT ${limit} OFFSET ${skip}
+    `);
 
     return {
-      data: (rows ?? []).map((row: MarketPairRow) => this.mapRowToRecord(row)),
-      total: Number(countRows?.[0]?.total ?? 0),
+      data: result.rows.map((row) => this.mapRowToRecord(row)),
+      total: Number(countResult.rows[0]?.total ?? 0),
       page,
       limit,
     };
   }
 
   async findActive(): Promise<MarketPairRecord[]> {
-    const rows = await this.dataSource.query(
-      `${this.baseSelectSql('WHERE mp.is_active = TRUE')} ORDER BY mp.symbol ASC`,
-    );
-    return (rows ?? []).map((row: MarketPairRow) => this.mapRowToRecord(row));
+    const result = await this.db.execute<MarketPairRow>(sql`
+      SELECT
+        mp.pair_id,
+        mp.base_currency_id,
+        mp.quote_currency_id,
+        mp.symbol,
+        mp.price_scale,
+        mp.amount_scale,
+        mp.min_order_amount,
+        mp.maker_fee_rate,
+        mp.taker_fee_rate,
+        mp.is_active,
+        mp.created_at,
+        mp.created_at AS updated_at,
+        bc.symbol AS base_currency_symbol,
+        bc.name AS base_currency_name,
+        qc.symbol AS quote_currency_symbol,
+        qc.name AS quote_currency_name
+      FROM market_pairs mp
+      INNER JOIN currencies bc ON bc.currency_id = mp.base_currency_id
+      INNER JOIN currencies qc ON qc.currency_id = mp.quote_currency_id
+      WHERE mp.is_active = TRUE
+      ORDER BY mp.symbol ASC
+    `);
+    return result.rows.map((row) => this.mapRowToRecord(row));
   }
 
   async pairExists(
@@ -200,117 +287,133 @@ export class MarketRepository {
     quoteCurrencyId: string,
     excludePairId?: string,
   ): Promise<boolean> {
-    const rows = await this.dataSource.query(
-      `SELECT EXISTS(
-         SELECT 1
-           FROM market_pairs
-          WHERE base_currency_id = $1
-            AND quote_currency_id = $2
-            AND ($3::text IS NULL OR pair_id <> $3)
-       ) AS exists`,
-      [baseCurrencyId, quoteCurrencyId, excludePairId ?? null],
-    );
-    return rows?.[0]?.exists === true;
+    const result = await this.db.execute<{ exists: boolean }>(sql`
+      SELECT EXISTS(
+        SELECT 1
+          FROM market_pairs
+         WHERE base_currency_id = ${baseCurrencyId}
+           AND quote_currency_id = ${quoteCurrencyId}
+           AND (${excludePairId ?? null}::text IS NULL OR pair_id <> ${excludePairId ?? null})
+      ) AS exists
+    `);
+    return result.rows[0]?.exists === true;
   }
 
   async symbolExists(symbol: string, excludePairId?: string): Promise<boolean> {
-    const rows = await this.dataSource.query(
-      `SELECT EXISTS(
-         SELECT 1
-           FROM market_pairs
-          WHERE UPPER(symbol) = $1
-            AND ($2::text IS NULL OR pair_id <> $2)
-       ) AS exists`,
-      [symbol.toUpperCase(), excludePairId ?? null],
-    );
-    return rows?.[0]?.exists === true;
+    const result = await this.db.execute<{ exists: boolean }>(sql`
+      SELECT EXISTS(
+        SELECT 1
+          FROM market_pairs
+         WHERE UPPER(symbol) = ${symbol.toUpperCase()}
+           AND (${excludePairId ?? null}::text IS NULL OR pair_id <> ${excludePairId ?? null})
+      ) AS exists
+    `);
+    return result.rows[0]?.exists === true;
   }
 
   async getOrderBook(
     pairId: string,
     limit: number = 20,
   ): Promise<{ bids: OrderBookLevel[]; asks: OrderBookLevel[] }> {
-    const baseSql = `
+    const bidsResult = await this.db.execute<{ price: string; amount: string; orders: number }>(sql`
       SELECT
         o.price::text AS price,
         SUM((o.amount::numeric - COALESCE(o.filled_amount::numeric, 0)))::text AS amount,
         COUNT(*)::int AS orders
       FROM orders o
-      WHERE o.pair_id = $1
-        AND o.side = $2
+      WHERE o.pair_id = ${pairId}
+        AND o.side = 'BUY'
         AND o.status IN ('OPEN', 'PARTIAL')
         AND o.price IS NOT NULL
         AND (o.amount::numeric - COALESCE(o.filled_amount::numeric, 0)) > 0
       GROUP BY o.price
-      ORDER BY o.price %ORDER%
-      LIMIT $3`;
+      ORDER BY o.price DESC
+      LIMIT ${limit}
+    `);
 
-    const [bids, asks] = await Promise.all([
-      this.dataSource.query(baseSql.replace('%ORDER%', 'DESC'), [pairId, 'BUY', limit]),
-      this.dataSource.query(baseSql.replace('%ORDER%', 'ASC'), [pairId, 'SELL', limit]),
-    ]);
+    const asksResult = await this.db.execute<{ price: string; amount: string; orders: number }>(sql`
+      SELECT
+        o.price::text AS price,
+        SUM((o.amount::numeric - COALESCE(o.filled_amount::numeric, 0)))::text AS amount,
+        COUNT(*)::int AS orders
+      FROM orders o
+      WHERE o.pair_id = ${pairId}
+        AND o.side = 'SELL'
+        AND o.status IN ('OPEN', 'PARTIAL')
+        AND o.price IS NOT NULL
+        AND (o.amount::numeric - COALESCE(o.filled_amount::numeric, 0)) > 0
+      GROUP BY o.price
+      ORDER BY o.price ASC
+      LIMIT ${limit}
+    `);
+
+    const mapLevel = (row: { price: string; amount: string; orders: number }): OrderBookLevel => ({
+      price: String(row.price ?? '0'),
+      amount: String(row.amount ?? '0'),
+      orders: Number(row.orders ?? 0),
+    });
 
     return {
-      bids: (bids ?? []).map((row: OrderBookLevel) => ({
-        price: String(row.price ?? '0'),
-        amount: String(row.amount ?? '0'),
-        orders: Number(row.orders ?? 0),
-      })),
-      asks: (asks ?? []).map((row: OrderBookLevel) => ({
-        price: String(row.price ?? '0'),
-        amount: String(row.amount ?? '0'),
-        orders: Number(row.orders ?? 0),
-      })),
+      bids: bidsResult.rows.map(mapLevel),
+      asks: asksResult.rows.map(mapLevel),
     };
   }
 
   async getTicker(pairId: string): Promise<IMarketTickerData> {
-    const rows = await this.dataSource.query(
-      `WITH recent_trades AS (
+    const result = await this.db.execute<{
+      last_price: string;
+      open_24h: string;
+      high_24h: string;
+      low_24h: string;
+      volume_24h: string;
+      quote_volume_24h: string;
+      best_bid: string;
+      best_ask: string;
+    }>(sql`
+      WITH recent_trades AS (
           SELECT t.*
             FROM trades t
-           WHERE t.pair_id = $1
+           WHERE t.pair_id = ${pairId}
              AND t.created_at >= NOW() - INTERVAL '24 hours'
-        ),
-        latest_trade AS (
-          SELECT price::text AS last_price
-            FROM trades
-           WHERE pair_id = $1
-           ORDER BY created_at DESC
-           LIMIT 1
-        ),
-        open_trade AS (
-          SELECT price::text AS open_24h
-            FROM recent_trades
-           ORDER BY created_at ASC
-           LIMIT 1
-        ),
-        recent_stats AS (
-          SELECT
-            COALESCE(MAX(price), 0)::text AS high_24h,
-            COALESCE(MIN(price), 0)::text AS low_24h,
-            COALESCE(SUM(amount), 0)::text AS volume_24h,
-            COALESCE(SUM(price * amount), 0)::text AS quote_volume_24h
+      ),
+      latest_trade AS (
+        SELECT price::text AS last_price
+          FROM trades
+         WHERE pair_id = ${pairId}
+         ORDER BY created_at DESC
+         LIMIT 1
+      ),
+      open_trade AS (
+        SELECT price::text AS open_24h
           FROM recent_trades
-        ),
-        book AS (
-          SELECT
-            (SELECT MAX(price)::text FROM orders WHERE pair_id = $1 AND side = 'BUY' AND status IN ('OPEN', 'PARTIAL') AND price IS NOT NULL) AS best_bid,
-            (SELECT MIN(price)::text FROM orders WHERE pair_id = $1 AND side = 'SELL' AND status IN ('OPEN', 'PARTIAL') AND price IS NOT NULL) AS best_ask
-        )
+         ORDER BY created_at ASC
+         LIMIT 1
+      ),
+      recent_stats AS (
         SELECT
-          COALESCE((SELECT last_price FROM latest_trade), '0') AS last_price,
-          COALESCE((SELECT open_24h FROM open_trade), COALESCE((SELECT last_price FROM latest_trade), '0')) AS open_24h,
-          COALESCE((SELECT high_24h FROM recent_stats), '0') AS high_24h,
-          COALESCE((SELECT low_24h FROM recent_stats), '0') AS low_24h,
-          COALESCE((SELECT volume_24h FROM recent_stats), '0') AS volume_24h,
-          COALESCE((SELECT quote_volume_24h FROM recent_stats), '0') AS quote_volume_24h,
-          COALESCE((SELECT best_bid FROM book), '0') AS best_bid,
-          COALESCE((SELECT best_ask FROM book), '0') AS best_ask`,
-      [pairId],
-    );
+          COALESCE(MAX(price), 0)::text AS high_24h,
+          COALESCE(MIN(price), 0)::text AS low_24h,
+          COALESCE(SUM(amount), 0)::text AS volume_24h,
+          COALESCE(SUM(price * amount), 0)::text AS quote_volume_24h
+        FROM recent_trades
+      ),
+      book AS (
+        SELECT
+          (SELECT MAX(price)::text FROM orders WHERE pair_id = ${pairId} AND side = 'BUY' AND status IN ('OPEN', 'PARTIAL') AND price IS NOT NULL) AS best_bid,
+          (SELECT MIN(price)::text FROM orders WHERE pair_id = ${pairId} AND side = 'SELL' AND status IN ('OPEN', 'PARTIAL') AND price IS NOT NULL) AS best_ask
+      )
+      SELECT
+        COALESCE((SELECT last_price FROM latest_trade), '0') AS last_price,
+        COALESCE((SELECT open_24h FROM open_trade), COALESCE((SELECT last_price FROM latest_trade), '0')) AS open_24h,
+        COALESCE((SELECT high_24h FROM recent_stats), '0') AS high_24h,
+        COALESCE((SELECT low_24h FROM recent_stats), '0') AS low_24h,
+        COALESCE((SELECT volume_24h FROM recent_stats), '0') AS volume_24h,
+        COALESCE((SELECT quote_volume_24h FROM recent_stats), '0') AS quote_volume_24h,
+        COALESCE((SELECT best_bid FROM book), '0') AS best_bid,
+        COALESCE((SELECT best_ask FROM book), '0') AS best_ask
+    `);
 
-    const row = rows?.[0] ?? {};
+    const row = result.rows[0] ?? ({} as (typeof result.rows)[number]);
     const lastPrice = String(row.last_price ?? '0');
     const open24h = String(row.open_24h ?? lastPrice);
     const changeAmount = Number(lastPrice) - Number(open24h);
@@ -332,32 +435,31 @@ export class MarketRepository {
   }
 
   async getRecentTrades(pairId: string, limit: number = 50): Promise<TradeRecord[]> {
-    const rows = await this.dataSource.query(
-      `SELECT
-          t.trade_id,
-          t.pair_id,
-          t.taker_order_id,
-          t.maker_order_id,
-          t.price,
-          t.amount,
-          t.taker_fee,
-          t.maker_fee,
-          t.fee_currency_id,
-          t.created_at,
-          o.side AS taker_side
-         FROM trades t
-         INNER JOIN orders o ON o.order_id = t.taker_order_id
-        WHERE t.pair_id = $1
-        ORDER BY t.created_at DESC
-        LIMIT $2`,
-      [pairId, limit],
-    );
-    return (rows ?? []).map((row: TradeRow) => this.mapTradeRow(row));
+    const result = await this.db.execute<TradeRow>(sql`
+      SELECT
+        t.trade_id,
+        t.pair_id,
+        t.taker_order_id,
+        t.maker_order_id,
+        t.price,
+        t.amount,
+        t.taker_fee,
+        t.maker_fee,
+        t.fee_currency_id,
+        t.created_at,
+        o.side AS taker_side
+      FROM trades t
+      INNER JOIN orders o ON o.order_id = t.taker_order_id
+      WHERE t.pair_id = ${pairId}
+      ORDER BY t.created_at DESC
+      LIMIT ${limit}
+    `);
+    return result.rows.map((row) => this.mapTradeRow(row));
   }
 
   async create(entity: MarketPairInput): Promise<MarketPairRecord> {
     const pairId = entity.pair_id ?? newUuid();
-    await this.insertPair(this.dataSource, pairId, entity);
+    await this.insertPair(this.db, pairId, entity);
     const createdPair = await this.findById(pairId);
     if (!createdPair) {
       throw new Error('Failed to fetch created market pair');
@@ -369,10 +471,10 @@ export class MarketRepository {
     ctx: TransactionContext,
     entity: MarketPairInput,
   ): Promise<MarketPairRecord> {
-    const em = createQueryExecutor(getTransaction(ctx));
+    const tx = getTransaction(ctx);
     const pairId = entity.pair_id ?? newUuid();
-    await this.insertPair(em, pairId, entity);
-    const createdPair = await this.findByIdUsingExecutor(em, pairId);
+    await this.insertPair(tx, pairId, entity);
+    const createdPair = await this.findByIdUsingExecutor(tx, pairId);
     if (!createdPair) {
       throw new Error('Failed to fetch created market pair');
     }
@@ -380,7 +482,7 @@ export class MarketRepository {
   }
 
   async update(id: number | string, entity: MarketPairInput): Promise<MarketPairRecord> {
-    await this.updatePair(this.dataSource, id, entity);
+    await this.updatePair(this.db, id, entity);
     const updatedPair = await this.findById(id);
     if (!updatedPair) {
       throw new Error(`Market pair with id ${id} not found after update`);
@@ -393,9 +495,9 @@ export class MarketRepository {
     id: number | string,
     entity: MarketPairInput,
   ): Promise<MarketPairRecord> {
-    const em = createQueryExecutor(getTransaction(ctx));
-    await this.updatePair(em, id, entity);
-    const updatedPair = await this.findByIdUsingExecutor(em, id);
+    const tx = getTransaction(ctx);
+    await this.updatePair(tx, id, entity);
+    const updatedPair = await this.findByIdUsingExecutor(tx, id);
     if (!updatedPair) {
       throw new Error(`Market pair with id ${id} not found after update`);
     }
@@ -403,121 +505,71 @@ export class MarketRepository {
   }
 
   async delete(id: number | string): Promise<void> {
-    await this.dataSource.query('DELETE FROM market_pairs WHERE pair_id = $1', [id]);
+    await this.db.delete(marketPairs).where(eq(marketPairs.pair_id, String(id)));
   }
 
   private async insertPair(
-    executor: SqlExecutor,
+    executor: DbExecutor,
     pairId: string,
     entity: MarketPairInput,
   ): Promise<void> {
-    await executor.query(
-      `INSERT INTO market_pairs (
-          pair_id,
-          base_currency_id,
-          quote_currency_id,
-          symbol,
-          price_scale,
-          amount_scale,
-          min_order_amount,
-          maker_fee_rate,
-          taker_fee_rate,
-          is_active,
-          created_at
-        )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
-      [
-        pairId,
-        entity.base_currency_id,
-        entity.quote_currency_id,
-        entity.symbol ? entity.symbol.toUpperCase() : null,
-        entity.price_scale ?? 2,
-        entity.amount_scale ?? 6,
-        entity.min_order_amount ?? '0.0001',
-        entity.maker_fee_rate ?? '0.001',
-        entity.taker_fee_rate ?? '0.001',
-        entity.is_active ?? true,
-      ],
-    );
+    await executor.insert(marketPairs).values({
+      pair_id: pairId,
+      base_currency_id: entity.base_currency_id ?? '',
+      quote_currency_id: entity.quote_currency_id ?? '',
+      symbol: entity.symbol ? entity.symbol.toUpperCase() : '',
+      price_scale: entity.price_scale ?? 2,
+      amount_scale: entity.amount_scale ?? 6,
+      min_order_amount: entity.min_order_amount ?? '0.0001',
+      maker_fee_rate: entity.maker_fee_rate ?? '0.001',
+      taker_fee_rate: entity.taker_fee_rate ?? '0.001',
+      is_active: entity.is_active ?? true,
+    });
   }
 
   private async updatePair(
-    executor: SqlExecutor,
+    executor: DbExecutor,
     id: number | string,
     entity: MarketPairInput,
   ): Promise<void> {
-    const updates: string[] = [];
-    const params: Array<string | number | boolean | null> = [id];
+    const patch: Partial<typeof marketPairs.$inferInsert> = {};
 
     if (entity.base_currency_id !== undefined) {
-      params.push(entity.base_currency_id ?? null);
-      updates.push(`base_currency_id = $${params.length}`);
+      patch.base_currency_id = entity.base_currency_id ?? '';
     }
     if (entity.quote_currency_id !== undefined) {
-      params.push(entity.quote_currency_id ?? null);
-      updates.push(`quote_currency_id = $${params.length}`);
+      patch.quote_currency_id = entity.quote_currency_id ?? '';
     }
     if (entity.symbol !== undefined) {
-      params.push(entity.symbol ? entity.symbol.toUpperCase() : null);
-      updates.push(`symbol = $${params.length}`);
+      patch.symbol = entity.symbol ? entity.symbol.toUpperCase() : '';
     }
     if (entity.price_scale !== undefined) {
-      params.push(entity.price_scale);
-      updates.push(`price_scale = $${params.length}`);
+      patch.price_scale = entity.price_scale;
     }
     if (entity.amount_scale !== undefined) {
-      params.push(entity.amount_scale);
-      updates.push(`amount_scale = $${params.length}`);
+      patch.amount_scale = entity.amount_scale;
     }
     if (entity.min_order_amount !== undefined) {
-      params.push(entity.min_order_amount ?? null);
-      updates.push(`min_order_amount = $${params.length}`);
+      patch.min_order_amount = entity.min_order_amount ?? '';
     }
     if (entity.maker_fee_rate !== undefined) {
-      params.push(entity.maker_fee_rate ?? null);
-      updates.push(`maker_fee_rate = $${params.length}`);
+      patch.maker_fee_rate = entity.maker_fee_rate ?? '';
     }
     if (entity.taker_fee_rate !== undefined) {
-      params.push(entity.taker_fee_rate ?? null);
-      updates.push(`taker_fee_rate = $${params.length}`);
+      patch.taker_fee_rate = entity.taker_fee_rate ?? '';
     }
     if (entity.is_active !== undefined) {
-      params.push(entity.is_active);
-      updates.push(`is_active = $${params.length}`);
+      patch.is_active = entity.is_active;
     }
 
-    if (updates.length === 0) {
+    if (Object.keys(patch).length === 0) {
       return;
     }
 
-    await executor.query(
-      `UPDATE market_pairs SET ${updates.join(', ')} WHERE pair_id = $1`,
-      params,
-    );
-  }
-
-  private baseSelectSql(whereSql: string): string {
-    return `SELECT
-        mp.pair_id,
-        mp.base_currency_id,
-        mp.quote_currency_id,
-        mp.symbol,
-        mp.price_scale,
-        mp.amount_scale,
-        mp.min_order_amount,
-        mp.maker_fee_rate,
-        mp.taker_fee_rate,
-        mp.is_active,
-        mp.created_at,
-        mp.created_at AS updated_at,
-        bc.symbol AS base_currency_symbol,
-        bc.name AS base_currency_name,
-        qc.symbol AS quote_currency_symbol,
-        qc.name AS quote_currency_name
-      FROM market_pairs mp
-      INNER JOIN currencies bc ON bc.currency_id = mp.base_currency_id
-      INNER JOIN currencies qc ON qc.currency_id = mp.quote_currency_id
-      ${whereSql}`;
+    await executor
+      .update(marketPairs)
+      .set(patch)
+      .where(eq(marketPairs.pair_id, String(id)));
   }
 
   private resolveOrderBy(sortBy: MarketSortBy, sortOrder: 'ASC' | 'DESC'): string {

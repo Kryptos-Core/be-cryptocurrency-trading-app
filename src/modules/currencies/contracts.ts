@@ -1,9 +1,8 @@
 /**
  * Domain contracts for the currencies context.
  *
- * Pure TypeScript shapes — the domain layer MUST NOT depend on TypeORM entities
- * (`@/entities/currency.entity`). Infrastructure maps entity → record at the
- * repository boundary.
+ * Pure TypeScript shapes — the domain layer MUST NOT depend on ORM entities.
+ * Infrastructure maps database rows → records at the repository boundary.
  */
 
 export interface CurrencyRecord {

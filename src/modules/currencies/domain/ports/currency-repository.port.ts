@@ -10,7 +10,7 @@ import type {
  * Port: Currency Repository
  * Domain-level abstraction for currency persistence.
  * Infrastructure layer provides the concrete implementation and is responsible
- * for mapping TypeORM entities to the pure `CurrencyRecord` domain shape.
+ * for mapping database rows to the pure `CurrencyRecord` domain shape.
  */
 export interface CurrencyRepositoryPort {
   findById(id: string): Promise<CurrencyRecord | null>;

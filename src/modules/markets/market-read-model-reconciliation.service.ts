@@ -1,10 +1,9 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
-import { ReadMarketOhlcv } from '@/entities/read-market-ohlcv.entity';
-import { ReadMarketTicker } from '@/entities/read-market-ticker.entity';
-import { ReadMarketTrade } from '@/entities/read-market-trade.entity';
+import { desc, sql, type SQL } from 'drizzle-orm';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { readMarketOhlcv, readMarketTickers, readMarketTrades } from '@/db/schema/read-models';
 import { MetricsService } from '@/telemetry';
 
 export type TradeReconciliationReport = {
@@ -91,7 +90,7 @@ export class MarketReadModelReconciliationService {
   private readonly defaultOhlcvIntervals = [60, 300, 900, 3600, 14400, 86400] as const;
 
   constructor(
-    private readonly dataSource: DataSource,
+    @Inject(CORE_DB) private readonly db: CoreDb,
     @Optional() private readonly metricsService?: MetricsService,
     @Optional() private readonly configService?: ConfigService,
   ) {}
@@ -101,22 +100,21 @@ export class MarketReadModelReconciliationService {
   }
 
   async reconcileTrades(windowHours = 24): Promise<TradeReconciliationReport> {
-    const coreRows = (await this.dataSource.query(
-      `SELECT trade_id
-         FROM trades
-        WHERE created_at >= NOW() - ($1::text || ' hours')::interval
-        ORDER BY created_at DESC`,
-      [String(windowHours)],
-    )) as Array<{ trade_id: string }>;
+    const coreResult = await this.db.execute<{ trade_id: string }>(sql`
+      SELECT trade_id
+        FROM trades
+       WHERE created_at >= NOW() - (${String(windowHours)}::text || ' hours')::interval
+       ORDER BY created_at DESC
+    `);
+    const coreRows = coreResult.rows;
 
-    const readRows = await this.dataSource
-      .getRepository(ReadMarketTrade)
-      .createQueryBuilder('t')
-      .where(`t.executed_at >= NOW() - (:hours || ' hours')::interval`, {
-        hours: String(windowHours),
-      })
-      .orderBy('t.executed_at', 'DESC')
-      .getMany();
+    const readRows = await this.db
+      .select({ trade_id: readMarketTrades.trade_id })
+      .from(readMarketTrades)
+      .where(
+        sql`${readMarketTrades.executed_at} >= NOW() - (${String(windowHours)}::text || ' hours')::interval`,
+      )
+      .orderBy(desc(readMarketTrades.executed_at));
 
     const coreIds = new Set<string>((coreRows ?? []).map((row) => row.trade_id));
     const readIds = new Set<string>(readRows.map((row) => row.trade_id));
@@ -134,15 +132,15 @@ export class MarketReadModelReconciliationService {
   }
 
   async reconcileTickers(windowHours = 24): Promise<TickerReconciliationReport> {
-    const coreRows = (await this.dataSource.query(
-      `SELECT pair_id, MAX(created_at) AS last_trade_at
-         FROM trades
-        WHERE created_at >= NOW() - ($1::text || ' hours')::interval
-        GROUP BY pair_id`,
-      [String(windowHours)],
-    )) as Array<{ pair_id: string; last_trade_at: string | Date }>;
+    const coreResult = await this.db.execute<{ pair_id: string; last_trade_at: string | Date }>(sql`
+      SELECT pair_id, MAX(created_at) AS last_trade_at
+        FROM trades
+       WHERE created_at >= NOW() - (${String(windowHours)}::text || ' hours')::interval
+       GROUP BY pair_id
+    `);
+    const coreRows = coreResult.rows;
 
-    const readRows = await this.dataSource.getRepository(ReadMarketTicker).find();
+    const readRows = await this.db.select().from(readMarketTickers);
     const readByPair = new Map(readRows.map((row) => [row.pair_id, row]));
 
     const missingPairs: string[] = [];
@@ -171,31 +169,34 @@ export class MarketReadModelReconciliationService {
   }
 
   async reconcileOhlcv(windowHours = 24, intervalSec = 60): Promise<OhlcvReconciliationReport> {
-    const coreRows = (await this.dataSource.query(
-      `WITH core_candles AS (
+    const coreResult = await this.db.execute<{
+      pair_id: string;
+      open_time: string | Date;
+      last_trade_at: string | Date;
+    }>(sql`
+      WITH core_candles AS (
          SELECT
            pair_id,
-           to_timestamp(FLOOR(EXTRACT(EPOCH FROM created_at) / $2) * $2) AS open_time,
+           to_timestamp(FLOOR(EXTRACT(EPOCH FROM created_at) / ${intervalSec}) * ${intervalSec}) AS open_time,
            MAX(created_at) AS last_trade_at
          FROM trades
-         WHERE created_at >= NOW() - ($1::text || ' hours')::interval
-         GROUP BY pair_id, to_timestamp(FLOOR(EXTRACT(EPOCH FROM created_at) / $2) * $2)
+         WHERE created_at >= NOW() - (${String(windowHours)}::text || ' hours')::interval
+         GROUP BY pair_id, to_timestamp(FLOOR(EXTRACT(EPOCH FROM created_at) / ${intervalSec}) * ${intervalSec})
        )
        SELECT pair_id, open_time, last_trade_at
        FROM core_candles
-       ORDER BY open_time DESC`,
-      [String(windowHours), intervalSec],
-    )) as Array<{ pair_id: string; open_time: string | Date; last_trade_at: string | Date }>;
+       ORDER BY open_time DESC
+    `);
+    const coreRows = coreResult.rows;
 
-    const readRows = await this.dataSource
-      .getRepository(ReadMarketOhlcv)
-      .createQueryBuilder('o')
-      .where('o.interval_sec = :intervalSec', { intervalSec })
-      .andWhere(`o.open_time >= NOW() - (:hours || ' hours')::interval`, {
-        hours: String(windowHours),
-      })
-      .orderBy('o.open_time', 'DESC')
-      .getMany();
+    const readRows = await this.db
+      .select()
+      .from(readMarketOhlcv)
+      .where(
+        sql`${readMarketOhlcv.interval_sec} = ${intervalSec}
+             AND ${readMarketOhlcv.open_time} >= NOW() - (${String(windowHours)}::text || ' hours')::interval`,
+      )
+      .orderBy(desc(readMarketOhlcv.open_time));
 
     const readByKey = new Map(
       readRows.map((row) => [this.buildOhlcvKey(row.pair_id, row.open_time), row]),
@@ -244,18 +245,18 @@ export class MarketReadModelReconciliationService {
     const [tradeLag, tickerLag, ohlcvLag] = await Promise.all([
       this.safelyGetProjectionLag(
         'trades',
-        `SELECT MAX(created_at) AS latest_core_at FROM trades`,
-        `SELECT MAX(executed_at) AS latest_projection_at FROM read_market_trades`,
+        sql`SELECT MAX(created_at) AS latest_core_at FROM trades`,
+        sql`SELECT MAX(executed_at) AS latest_projection_at FROM read_market_trades`,
       ),
       this.safelyGetProjectionLag(
         'tickers',
-        `SELECT MAX(created_at) AS latest_core_at FROM trades`,
-        `SELECT MAX(ticker_timestamp) AS latest_projection_at FROM read_market_tickers`,
+        sql`SELECT MAX(created_at) AS latest_core_at FROM trades`,
+        sql`SELECT MAX(ticker_timestamp) AS latest_projection_at FROM read_market_tickers`,
       ),
       this.safelyGetProjectionLag(
         'ohlcv',
-        `SELECT MAX(created_at) AS latest_core_at FROM trades`,
-        `SELECT MAX(open_time) + INTERVAL '1 minute' AS latest_projection_at FROM read_market_ohlcv WHERE interval_sec = 60`,
+        sql`SELECT MAX(created_at) AS latest_core_at FROM trades`,
+        sql`SELECT MAX(open_time) + INTERVAL '1 minute' AS latest_projection_at FROM read_market_ohlcv WHERE interval_sec = 60`,
       ),
     ]);
 
@@ -268,8 +269,8 @@ export class MarketReadModelReconciliationService {
 
   private async safelyGetProjectionLag(
     projection: ProjectionLagSummary['projection'],
-    coreQuery: string,
-    projectionQuery: string,
+    coreQuery: SQL,
+    projectionQuery: SQL,
   ): Promise<ProjectionLagSummary> {
     try {
       return await this.getProjectionLag(projection, coreQuery, projectionQuery);
@@ -423,22 +424,22 @@ export class MarketReadModelReconciliationService {
     windowHours: number,
     pairLimit: number,
   ): Promise<TradePairDetail[]> {
-    const [coreRows, readRows] = await Promise.all([
-      this.dataSource.query(
-        `SELECT pair_id, COUNT(*)::int AS core_count
-           FROM trades
-          WHERE created_at >= NOW() - ($1::text || ' hours')::interval
-          GROUP BY pair_id`,
-        [String(windowHours)],
-      ) as Promise<Array<{ pair_id: string; core_count: number }>>,
-      this.dataSource.query(
-        `SELECT pair_id, COUNT(*)::int AS read_count
-           FROM read_market_trades
-          WHERE executed_at >= NOW() - ($1::text || ' hours')::interval
-          GROUP BY pair_id`,
-        [String(windowHours)],
-      ) as Promise<Array<{ pair_id: string; read_count: number }>>,
+    const [coreResult, readResult] = await Promise.all([
+      this.db.execute<{ pair_id: string; core_count: number }>(sql`
+        SELECT pair_id, COUNT(*)::int AS core_count
+          FROM trades
+         WHERE created_at >= NOW() - (${String(windowHours)}::text || ' hours')::interval
+         GROUP BY pair_id
+      `),
+      this.db.execute<{ pair_id: string; read_count: number }>(sql`
+        SELECT pair_id, COUNT(*)::int AS read_count
+          FROM read_market_trades
+         WHERE executed_at >= NOW() - (${String(windowHours)}::text || ' hours')::interval
+         GROUP BY pair_id
+      `),
     ]);
+    const coreRows = coreResult.rows;
+    const readRows = readResult.rows;
 
     const readByPair = new Map(readRows.map((row) => [row.pair_id, Number(row.read_count)]));
     return coreRows
@@ -456,15 +457,18 @@ export class MarketReadModelReconciliationService {
     windowHours: number,
     pairLimit: number,
   ): Promise<TickerPairDetail[]> {
-    const coreRows = (await this.dataSource.query(
-      `SELECT pair_id, MAX(created_at) AS last_trade_at
-         FROM trades
-        WHERE created_at >= NOW() - ($1::text || ' hours')::interval
-        GROUP BY pair_id`,
-      [String(windowHours)],
-    )) as Array<{ pair_id: string; last_trade_at: string | Date }>;
+    const coreResult = await this.db.execute<{
+      pair_id: string;
+      last_trade_at: string | Date;
+    }>(sql`
+      SELECT pair_id, MAX(created_at) AS last_trade_at
+        FROM trades
+       WHERE created_at >= NOW() - (${String(windowHours)}::text || ' hours')::interval
+       GROUP BY pair_id
+    `);
+    const coreRows = coreResult.rows;
 
-    const readRows = await this.dataSource.getRepository(ReadMarketTicker).find();
+    const readRows = await this.db.select().from(readMarketTickers);
     const readByPair = new Map(readRows.map((row) => [row.pair_id, row]));
 
     return coreRows
@@ -496,29 +500,29 @@ export class MarketReadModelReconciliationService {
     const details: OhlcvPairDetail[] = [];
 
     for (const intervalSec of ohlcvIntervals) {
-      const [coreRows, readRows] = await Promise.all([
-        this.dataSource.query(
-          `WITH core_candles AS (
+      const [coreResult, readResult] = await Promise.all([
+        this.db.execute<{ pair_id: string; core_candles: number }>(sql`
+          WITH core_candles AS (
              SELECT
                pair_id,
-               to_timestamp(FLOOR(EXTRACT(EPOCH FROM created_at) / $2) * $2) AS open_time
+               to_timestamp(FLOOR(EXTRACT(EPOCH FROM created_at) / ${intervalSec}) * ${intervalSec}) AS open_time
              FROM trades
-             WHERE created_at >= NOW() - ($1::text || ' hours')::interval
+             WHERE created_at >= NOW() - (${String(windowHours)}::text || ' hours')::interval
            )
            SELECT pair_id, COUNT(*)::int AS core_candles
              FROM core_candles
-            GROUP BY pair_id`,
-          [String(windowHours), intervalSec],
-        ) as Promise<Array<{ pair_id: string; core_candles: number }>>,
-        this.dataSource.query(
-          `SELECT pair_id, COUNT(*)::int AS read_candles
-             FROM read_market_ohlcv
-            WHERE interval_sec = $2
-              AND open_time >= NOW() - ($1::text || ' hours')::interval
-            GROUP BY pair_id`,
-          [String(windowHours), intervalSec],
-        ) as Promise<Array<{ pair_id: string; read_candles: number }>>,
+            GROUP BY pair_id
+        `),
+        this.db.execute<{ pair_id: string; read_candles: number }>(sql`
+          SELECT pair_id, COUNT(*)::int AS read_candles
+            FROM read_market_ohlcv
+           WHERE interval_sec = ${intervalSec}
+             AND open_time >= NOW() - (${String(windowHours)}::text || ' hours')::interval
+           GROUP BY pair_id
+        `),
       ]);
+      const coreRows = coreResult.rows;
+      const readRows = readResult.rows;
 
       const readByPair = new Map(readRows.map((row) => [row.pair_id, Number(row.read_candles)]));
       for (const row of coreRows) {
@@ -541,16 +545,18 @@ export class MarketReadModelReconciliationService {
 
   private async getProjectionLag(
     projection: ProjectionLagSummary['projection'],
-    coreQuery: string,
-    projectionQuery: string,
+    coreQuery: SQL,
+    projectionQuery: SQL,
   ): Promise<ProjectionLagSummary> {
-    const [coreRows, projectionRows] = await Promise.all([
-      this.dataSource.query(coreQuery),
-      this.dataSource.query(projectionQuery),
+    const [coreResult, projectionResult] = await Promise.all([
+      this.db.execute<{ latest_core_at: string | Date | null }>(coreQuery),
+      this.db.execute<{ latest_projection_at: string | Date | null }>(projectionQuery),
     ]);
 
-    const latestCoreAt = this.toIsoString(coreRows?.[0]?.latest_core_at ?? null);
-    const latestProjectionAt = this.toIsoString(projectionRows?.[0]?.latest_projection_at ?? null);
+    const latestCoreAt = this.toIsoString(coreResult.rows?.[0]?.latest_core_at ?? null);
+    const latestProjectionAt = this.toIsoString(
+      projectionResult.rows?.[0]?.latest_projection_at ?? null,
+    );
     const lagSeconds = this.calculateLagSeconds(latestCoreAt, latestProjectionAt);
 
     return {
