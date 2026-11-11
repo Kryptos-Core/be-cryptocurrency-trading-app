@@ -345,7 +345,7 @@ export class MatchingRepository implements MatchingRepositoryPort {
         executedAt: new Date().toISOString(),
       };
 
-      await this.outboxAppender.append(manager, {
+      await this.outboxAppender.appendWithSql(manager, {
         aggregateType: 'trade',
         aggregateId: tradeId,
         eventType: OutboxIntegrationEventType.TradeExecutedV1,

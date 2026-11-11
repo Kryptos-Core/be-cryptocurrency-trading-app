@@ -10,11 +10,11 @@ import { BadRequestException, ConflictException, NotFoundException } from '@/com
 import { OutboxAppender } from '@/common/outbox/outbox-appender.service';
 import { CacheService } from '@/common/services';
 import { runInSpan } from '@/common/telemetry';
-import { getEntityManagerFromTransactionContext } from '@/common/typeorm/entity-manager-from-context';
 import { UnitOfWork } from '@/common/unit-of-work/unit-of-work';
-import type { MarketPairInput } from '@/modules/markets/contracts';
+import { getTransaction } from '@/db/transaction-context';
 import { CurrenciesService } from '@/modules/currencies/currencies.service';
 import type { MarketPairRecord } from '@/modules/markets';
+import type { MarketPairInput } from '@/modules/markets/contracts';
 import {
   type DepthSnapshot,
   OrderBookService,
@@ -338,7 +338,7 @@ export class MarketsService implements OnModuleInit {
     const dedupeKey = `MarketPair:Create:${createMarketPairRecordDto.baseCurrencyId}:${createMarketPairRecordDto.quoteCurrencyId}:${symbol.toUpperCase()}`;
 
     const created = await this.unitOfWork.run(async (ctx) => {
-      const em = getEntityManagerFromTransactionContext(ctx);
+      const executor = getTransaction(ctx);
       const row = await this.marketRepository.createWithinTransaction(ctx, {
         base_currency_id: String(createMarketPairRecordDto.baseCurrencyId),
         quote_currency_id: String(createMarketPairRecordDto.quoteCurrencyId),
@@ -351,7 +351,7 @@ export class MarketsService implements OnModuleInit {
         is_active: createMarketPairRecordDto.isActive ?? true,
       });
 
-      await this.outboxAppender.append(em, {
+      await this.outboxAppender.append(executor, {
         aggregateType: 'MarketPair',
         aggregateId: row.pair_id,
         eventType: 'MarketPair.Created@v1',
@@ -476,13 +476,13 @@ export class MarketsService implements OnModuleInit {
       updateData.is_active = updateMarketPairRecordDto.isActive;
 
     const updatedEntity = await this.unitOfWork.run(async (ctx) => {
-      const em = getEntityManagerFromTransactionContext(ctx);
+      const executor = getTransaction(ctx);
       const result = await this.marketRepository.updateWithinTransaction(
         ctx,
         pairId,
         updateData as MarketPairInput,
       );
-      await this.outboxAppender.append(em, {
+      await this.outboxAppender.append(executor, {
         aggregateType: 'MarketPair',
         aggregateId: pairId,
         eventType: 'MarketPair.Updated@v1',

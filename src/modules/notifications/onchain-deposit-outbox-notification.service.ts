@@ -1,13 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
 import { unwrapCanonicalIntegrationEventPayload } from '@/common/integration-events/canonical-integration-event-envelope';
 import { OutboxIntegrationEventType } from '@/common/integration-events/integration-event-catalog';
 import type { OnchainDepositOutboxPayloadV1 } from '@/common/integration-events/onchain-deposit-outbox-payload';
 import { isOnchainDepositOutboxPayloadV1 } from '@/common/integration-events/onchain-deposit-outbox-payload';
-import type { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
+import type { DbExecutor } from '@/db/transaction-context';
 import { NotificationRepository } from './repositories/notification.repository';
 
-function parsePayload(row: IntegrationOutbox): OnchainDepositOutboxPayloadV1 | null {
+function parsePayload(row: IntegrationOutboxRow): OnchainDepositOutboxPayloadV1 | null {
   const envelopePayload = unwrapCanonicalIntegrationEventPayload<OnchainDepositOutboxPayloadV1>(
     row.payload,
   );
@@ -29,7 +29,7 @@ export class OnchainDepositOutboxNotificationService {
 
   constructor(private readonly notificationRepo: NotificationRepository) {}
 
-  async applyFromOutboxRow(em: EntityManager, row: IntegrationOutbox): Promise<void> {
+  async applyFromOutboxRow(executor: DbExecutor, row: IntegrationOutboxRow): Promise<void> {
     const p = parsePayload(row);
     if (!p) {
       this.logger.warn(`Invalid onchain deposit outbox payload for notification id=${row.id}`);
@@ -44,7 +44,7 @@ export class OnchainDepositOutboxNotificationService {
       ? `Giao dịch nạp ${p.chain} đã xác nhận vào ví. Mã: ${p.txId.slice(0, 8)}…`
       : `Đã ghi nhận nạp ${p.chain}. Mã: ${p.txId.slice(0, 8)}…`;
 
-    await this.notificationRepo.createForUserWithManagerIdempotent(em, {
+    await this.notificationRepo.createForUserWithExecutorIdempotent(executor, {
       notificationId: row.id,
       title,
       body,

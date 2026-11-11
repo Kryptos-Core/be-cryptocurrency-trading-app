@@ -1,34 +1,35 @@
 import type { ConfigService } from '@nestjs/config';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
 import type { MetricsService } from '@/telemetry/metrics.service';
 import {
   KafkaOutboxDlqPublisher,
   NoopOutboxDlqPublisher,
 } from './kafka-outbox-dlq-publisher.service';
 
-function makeRow(): IntegrationOutbox {
-  const row = new IntegrationOutbox();
-  row.id = 'test-id';
-  row.aggregate_type = 'trade';
-  row.aggregate_id = 'agg-1';
-  row.event_type = 'trade.executed';
-  row.payload = { symbol: 'BTCUSDT' };
-  row.occurred_at = new Date('2026-05-01T00:00:00.000Z');
-  row.published_at = null;
-  row.dedupe_key = null;
-  row.schema_version = 1;
-  row.correlation_id = 'corr-1';
-  row.causation_id = null;
-  row.partition_key = 'BTC-USDT';
-  row.kafka_topic = 'trading.trade.executed';
-  row.kafka_partition = null;
-  row.kafka_offset = null;
-  row.kafka_published_at = null;
-  row.publish_attempts = 5;
-  row.last_publish_error = 'kafka connection timeout';
-  row.next_retry_at = null;
-  row.dead_lettered_at = new Date('2026-05-01T00:05:00.000Z');
-  return row;
+function makeRow(): IntegrationOutboxRow {
+  return {
+    id: 'test-id',
+    aggregate_type: 'trade',
+    aggregate_id: 'agg-1',
+    event_type: 'trade.executed',
+    payload: { symbol: 'BTCUSDT' },
+    occurred_at: new Date('2026-05-01T00:00:00.000Z'),
+    published_at: null,
+    dedupe_key: null,
+    schema_version: 1,
+    correlation_id: 'corr-1',
+    causation_id: null,
+    partition_key: 'BTC-USDT',
+    kafka_topic: 'trading.trade.executed',
+    kafka_partition: null,
+    kafka_offset: null,
+    kafka_published_at: null,
+    publish_attempts: 5,
+    last_publish_error: 'kafka connection timeout',
+    next_retry_at: null,
+    dead_lettered_at: new Date('2026-05-01T00:05:00.000Z'),
+    dlq_retry_count: 0,
+  };
 }
 
 describe('KafkaOutboxDlqPublisher', () => {

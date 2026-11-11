@@ -1,12 +1,12 @@
 import { Test } from '@nestjs/testing';
-import type { EntityManager } from 'typeorm';
+import type { DbExecutor } from '@/db/transaction-context';
 import { OutboxIntegrationEventType } from '@/common/integration-events/integration-event-catalog';
 import { MarketOhlcvReadModelSyncApplierService } from '@/common/read-model/market-ohlcv-read-model-sync-applier.service';
 import { MarketPairReadModelSyncApplierService } from '@/common/read-model/market-pair-read-model-sync-applier.service';
 import { MarketTickerReadModelSyncApplierService } from '@/common/read-model/market-ticker-read-model-sync-applier.service';
 import { OnchainDepositReadModelSyncApplierService } from '@/common/read-model/onchain-deposit-read-model-sync-applier.service';
 import { TradeReadModelSyncApplierService } from '@/common/read-model/trade-read-model-sync-applier.service';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
 import { OutboxIntegrationSyncService } from './outbox-integration-sync.service';
 import { ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION } from './ports/onchain-deposit-outbox-notification.port';
 import { ProcessedIntegrationEventsService } from './processed-integration-events.service';
@@ -61,9 +61,9 @@ describe('OutboxIntegrationSyncService', () => {
         quoteCurrencyId: 'usdt',
         isActive: true,
       },
-    } as unknown as IntegrationOutbox;
+    } as unknown as IntegrationOutboxRow;
 
-    await service.dispatchRow({} as EntityManager, row);
+    await service.dispatchRow({} as DbExecutor, row);
 
     expect(processedEvents.runOnce).toHaveBeenCalledTimes(1);
     expect(marketPairApplier.apply).toHaveBeenCalledTimes(1);
@@ -91,9 +91,9 @@ describe('OutboxIntegrationSyncService', () => {
         createdAt: new Date().toISOString(),
         confirmedAt: new Date().toISOString(),
       },
-    } as unknown as IntegrationOutbox;
+    } as unknown as IntegrationOutboxRow;
 
-    await service.dispatchRow({} as EntityManager, row);
+    await service.dispatchRow({} as DbExecutor, row);
 
     expect(processedEvents.runOnce).toHaveBeenCalledTimes(2);
     expect(onchainDepositReadApplier.applyFromOutboxRow).toHaveBeenCalledTimes(1);
@@ -120,9 +120,9 @@ describe('OutboxIntegrationSyncService', () => {
         feeCurrencyId: 'usdt',
         executedAt: new Date().toISOString(),
       },
-    } as unknown as IntegrationOutbox;
+    } as unknown as IntegrationOutboxRow;
 
-    await service.dispatchRow({} as EntityManager, row);
+    await service.dispatchRow({} as DbExecutor, row);
 
     expect(processedEvents.runOnce).toHaveBeenCalledTimes(2);
     expect(tradeReadModelApplier.applyFromOutboxRow).toHaveBeenCalledTimes(1);
@@ -152,9 +152,9 @@ describe('OutboxIntegrationSyncService', () => {
         open24h: '64000',
         timestamp: new Date().toISOString(),
       },
-    } as unknown as IntegrationOutbox;
+    } as unknown as IntegrationOutboxRow;
 
-    await service.dispatchRow({} as EntityManager, row);
+    await service.dispatchRow({} as DbExecutor, row);
 
     expect(processedEvents.runOnce).toHaveBeenCalledTimes(1);
     expect(marketTickerReadModelApplier.applyFromOutboxRow).toHaveBeenCalledTimes(1);

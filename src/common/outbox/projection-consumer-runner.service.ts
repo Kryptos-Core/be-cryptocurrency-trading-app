@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { trace } from '@opentelemetry/api';
+import { and, asc, isNotNull, isNull } from 'drizzle-orm';
 import { MetricsService } from '@/telemetry/metrics.service';
 import { MarketOhlcvReadModelSyncApplierService } from '@/common/read-model/market-ohlcv-read-model-sync-applier.service';
 import { MarketPairReadModelSyncApplierService } from '@/common/read-model/market-pair-read-model-sync-applier.service';
@@ -15,9 +16,11 @@ import {
   type OutboxIntegrationEventTypeName,
 } from '@/common/integration-events/integration-event-catalog';
 import type { MarketPairReadModelSyncPayload } from '@/common/integration-events/market-pair-read-model-sync.integration-event';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { integrationOutbox } from '@/db/schema/outbox';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
+import type { DbExecutor } from '@/db/transaction-context';
 import { ProcessedIntegrationEventsService } from '@/common/outbox/processed-integration-events.service';
-import { DataSource } from 'typeorm';
 import {
   CircuitBreakerRegistry,
   CircuitBreakerState,
@@ -64,7 +67,7 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
   private readonly circuitBreakerRegistry: CircuitBreakerRegistry;
 
   constructor(
-    private readonly dataSource: DataSource,
+    @Inject(CORE_DB) private readonly db: CoreDb,
     private readonly processedEventsService: ProcessedIntegrationEventsService,
     private readonly marketPairApplier: MarketPairReadModelSyncApplierService,
     private readonly onchainDepositReadApplier: OnchainDepositReadModelSyncApplierService,
@@ -156,21 +159,25 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
     });
   }
 
-  private async fetchUnprocessedEvents(): Promise<IntegrationOutbox[]> {
-    return this.dataSource.transaction(async (em) => {
-      const rows = await em
-        .createQueryBuilder(IntegrationOutbox, 'o')
-        .where('o.published_at IS NOT NULL')
-        .andWhere('o.dead_lettered_at IS NULL')
-        .orderBy('o.occurred_at', 'ASC')
-        .take(BATCH_SIZE)
-        .getMany();
+  private async fetchUnprocessedEvents(): Promise<IntegrationOutboxRow[]> {
+    return this.db.transaction(async (tx) => {
+      const rows = await tx
+        .select()
+        .from(integrationOutbox)
+        .where(
+          and(
+            isNotNull(integrationOutbox.published_at),
+            isNull(integrationOutbox.dead_lettered_at),
+          ),
+        )
+        .orderBy(asc(integrationOutbox.occurred_at))
+        .limit(BATCH_SIZE);
 
       return rows;
     });
   }
 
-  private async processEvent(row: IntegrationOutbox): Promise<void> {
+  private async processEvent(row: IntegrationOutboxRow): Promise<void> {
     const eventType = row.event_type as OutboxIntegrationEventTypeName;
 
     switch (eventType) {
@@ -179,9 +186,9 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
         await this.runProjection(
           PROJECTION_CONSUMERS.marketPairReadModel,
           row,
-          async (em) => {
+          async (executor) => {
             const payload = this.getPayload<MarketPairReadModelSyncPayload>(row);
-            await this.marketPairApplier.apply(em, payload);
+            await this.marketPairApplier.apply(executor, payload);
           },
         );
         return;
@@ -192,15 +199,15 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
         await this.runProjection(
           PROJECTION_CONSUMERS.onchainDepositReadModel,
           row,
-          async (em) => {
-            await this.onchainDepositReadApplier.applyFromOutboxRow(em, row);
+          async (executor) => {
+            await this.onchainDepositReadApplier.applyFromOutboxRow(executor, row);
           },
         );
         await this.runProjection(
           PROJECTION_CONSUMERS.onchainDepositNotification,
           row,
-          async (em) => {
-            await this.onchainDepositNotifications.applyFromOutboxRow(em, row);
+          async (executor) => {
+            await this.onchainDepositNotifications.applyFromOutboxRow(executor, row);
           },
         );
         return;
@@ -209,15 +216,15 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
         await this.runProjection(
           PROJECTION_CONSUMERS.tradeReadModel,
           row,
-          async (em) => {
-            await this.tradeReadModelApplier.applyFromOutboxRow(em, row);
+          async (executor) => {
+            await this.tradeReadModelApplier.applyFromOutboxRow(executor, row);
           },
         );
         await this.runProjection(
           PROJECTION_CONSUMERS.marketOhlcvReadModel,
           row,
-          async (em) => {
-            await this.marketOhlcvReadModelApplier.applyFromOutboxRow(em, row);
+          async (executor) => {
+            await this.marketOhlcvReadModelApplier.applyFromOutboxRow(executor, row);
           },
         );
         return;
@@ -226,8 +233,8 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
         await this.runProjection(
           PROJECTION_CONSUMERS.marketTickerReadModel,
           row,
-          async (em) => {
-            await this.marketTickerReadModelApplier.applyFromOutboxRow(em, row);
+          async (executor) => {
+            await this.marketTickerReadModelApplier.applyFromOutboxRow(executor, row);
           },
         );
         return;
@@ -249,8 +256,8 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
 
   private async runProjection(
     consumerName: ProjectionConsumerName,
-    row: IntegrationOutbox,
-    projectionFn: (em: import('typeorm').EntityManager) => Promise<void>,
+    row: IntegrationOutboxRow,
+    projectionFn: (executor: DbExecutor) => Promise<void>,
   ): Promise<void> {
     const circuitBreaker = this.circuitBreakerRegistry.get(consumerName);
 
@@ -264,9 +271,9 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
       return;
     }
 
-    await this.dataSource.transaction(async (em) => {
+    await this.db.transaction(async (tx) => {
       const alreadyProcessed = await this.processedEventsService.hasProcessed(
-        em,
+        tx,
         consumerName,
         row.id,
       );
@@ -275,8 +282,8 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
       }
 
       try {
-        await projectionFn(em);
-        await this.processedEventsService.markProcessed(em, consumerName, row.id, row.event_type);
+        await projectionFn(tx);
+        await this.processedEventsService.markProcessed(tx, consumerName, row.id, row.event_type);
         circuitBreaker?.recordSuccess();
       } catch (error) {
         this.logger.error(
@@ -300,22 +307,22 @@ export class ProjectionConsumerRunnerService implements OnModuleInit {
 
         // Mark as processed to avoid infinite retries
         // TODO: Consider DLQ for failed events instead of silent skip
-        await this.processedEventsService.markProcessed(em, consumerName, row.id, row.event_type);
+        await this.processedEventsService.markProcessed(tx, consumerName, row.id, row.event_type);
       }
     });
   }
 
-  private async markProcessedWithoutProjection(row: IntegrationOutbox): Promise<void> {
+  private async markProcessedWithoutProjection(row: IntegrationOutboxRow): Promise<void> {
     // For events that don't need projection, mark as processed for all consumers
     const consumers = Object.values(PROJECTION_CONSUMERS);
-    await this.dataSource.transaction(async (em) => {
+    await this.db.transaction(async (tx) => {
       for (const consumerName of consumers) {
-        await this.processedEventsService.markProcessed(em, consumerName, row.id, row.event_type);
+        await this.processedEventsService.markProcessed(tx, consumerName, row.id, row.event_type);
       }
     });
   }
 
-  private getPayload<TPayload extends object>(row: IntegrationOutbox): TPayload {
+  private getPayload<TPayload extends object>(row: IntegrationOutboxRow): TPayload {
     const payload =
       unwrapCanonicalIntegrationEventPayload<TPayload>(row.payload) ?? (row.payload as TPayload);
 

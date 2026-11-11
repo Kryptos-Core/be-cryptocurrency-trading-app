@@ -1,24 +1,36 @@
 import { Test } from '@nestjs/testing';
-import type { EntityManager } from 'typeorm';
 import { isCanonicalIntegrationEventEnvelope } from '@/common/integration-events/canonical-integration-event-envelope';
+import type { DbExecutor } from '@/db/transaction-context';
 import { OutboxAppender } from './outbox-appender.service';
 
-describe('OutboxAppender', () => {
-  it('persists a row via EntityManager.save with canonical envelope payload', async () => {
-    const saved: unknown[] = [];
-    const manager = {
-      create: (_cls: unknown, row: unknown) => row,
-      save: async (_cls: unknown, row: unknown) => {
-        saved.push(row);
+/**
+ * Minimal Drizzle executor stub that records the insert call.
+ *
+ * `db.insert(table).values(row)` is the only API the appender uses, so the
+ * stub mirrors exactly that chain.
+ */
+function createExecutorStub() {
+  const inserted: Record<string, unknown>[] = [];
+  const executor = {
+    insert: (_table: unknown) => ({
+      values: async (row: Record<string, unknown>) => {
+        inserted.push(row);
       },
-    } as unknown as EntityManager;
+    }),
+  } as unknown as DbExecutor;
+  return { executor, inserted };
+}
+
+describe('OutboxAppender', () => {
+  it('persists a row via Drizzle insert with canonical envelope payload', async () => {
+    const { executor, inserted } = createExecutorStub();
 
     const moduleRef = await Test.createTestingModule({
       providers: [OutboxAppender],
     }).compile();
 
     const appender = moduleRef.get(OutboxAppender);
-    await appender.append(manager, {
+    await appender.append(executor, {
       aggregateType: 'MarketPair',
       aggregateId: 'p1',
       eventType: 'MarketPair.Created@v1',
@@ -37,9 +49,9 @@ describe('OutboxAppender', () => {
       schemaVersion: 3,
     });
 
-    expect(saved).toHaveLength(1);
+    expect(inserted).toHaveLength(1);
 
-    const row = saved[0] as {
+    const row = inserted[0] as {
       id: string;
       aggregate_type: string;
       aggregate_id: string;
@@ -53,7 +65,7 @@ describe('OutboxAppender', () => {
       partition_key: string | null;
       kafka_topic: string | null;
       kafka_partition: number | null;
-      kafka_offset: string | null;
+      kafka_offset: number | null;
       kafka_published_at: Date | null;
       publish_attempts: number;
       last_publish_error: string | null;
@@ -106,6 +118,25 @@ describe('OutboxAppender', () => {
       quoteCurrencyId: 'q',
       isActive: true,
     });
+  });
+
+  it('rejects a dedupe key longer than the column allows', async () => {
+    const { executor } = createExecutorStub();
+
+    const moduleRef = await Test.createTestingModule({
+      providers: [OutboxAppender],
+    }).compile();
+
+    const appender = moduleRef.get(OutboxAppender);
+    await expect(
+      appender.append(executor, {
+        aggregateType: 'MarketPair',
+        aggregateId: 'p1',
+        eventType: 'MarketPair.Created@v1',
+        payload: {},
+        dedupeKey: 'x'.repeat(192),
+      }),
+    ).rejects.toThrow(/dedupe_key exceeds 191 chars/);
   });
 
   it('buildEnvelope returns canonical metadata without persisting', async () => {

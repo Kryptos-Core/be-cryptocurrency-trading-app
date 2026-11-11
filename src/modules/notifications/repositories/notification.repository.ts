@@ -4,6 +4,8 @@ import type { EntityManager } from 'typeorm';
 import { BaseRepository } from '@/common/repositories';
 import { newUuid } from '@/common/utils/uuid.util';
 import { Notification } from '@/entities/notification.entity';
+import { notifications, userNotifications } from '@/db/schema/notifications';
+import type { DbExecutor } from '@/db/transaction-context';
 
 export interface NotificationRow {
   id: string;
@@ -157,6 +159,45 @@ export class NotificationRepository extends BaseRepository<Notification> {
   ): Promise<void> {
     await this.insertNotification(em, params, true);
     await this.insertUserNotification(em, params.notificationId, params.targetUserId, true);
+  }
+
+  /**
+   * Idempotent insert driven by a Drizzle executor (used by the outbox
+   * projection path, which runs inside the relay's Drizzle transaction).
+   */
+  async createForUserWithExecutorIdempotent(
+    executor: DbExecutor,
+    params: {
+      notificationId: string;
+      title: string;
+      body: string;
+      type: string;
+      createdBy: string;
+      targetUserId: string;
+      data: Record<string, unknown> | null;
+    },
+  ): Promise<void> {
+    await executor
+      .insert(notifications)
+      .values({
+        notification_id: params.notificationId,
+        title: params.title,
+        body: params.body,
+        type: params.type as (typeof notifications.type.enumValues)[number],
+        created_by: params.createdBy,
+        data: params.data,
+      })
+      .onConflictDoNothing();
+
+    await executor
+      .insert(userNotifications)
+      .values({
+        id: newUuid(),
+        user_id: params.targetUserId,
+        notification_id: params.notificationId,
+        is_read: 0,
+      })
+      .onConflictDoNothing();
   }
 
   private async insertNotification(

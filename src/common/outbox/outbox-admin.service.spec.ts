@@ -1,41 +1,94 @@
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
 import { SystemConfigService } from '@/modules/system-config/system-config.service';
 import { OutboxAdminService } from './outbox-admin.service';
 import { OutboxReplayAuditService } from './outbox-replay-audit.service';
 
 describe('OutboxAdminService', () => {
   let service: OutboxAdminService;
-  let repository: {
-    find: jest.Mock;
-    findOne: jest.Mock;
-    count: jest.Mock;
-    createQueryBuilder: jest.Mock;
-  };
+
+  /** Rows returned by the next `select()` call. */
+  let selectRows: unknown[];
+  /** Rows affected by the next update/delete. */
+  let affectedRows: unknown[];
+  let countValues: number[];
+  let minValues: unknown[];
   let systemConfigService: { get: jest.Mock };
   let outboxReplayAuditService: { record: jest.Mock; list: jest.Mock };
 
-  beforeEach(async () => {
-    const execute = jest.fn();
-    const qb = {
-      update: jest.fn().mockReturnThis(),
-      delete: jest.fn().mockReturnThis(),
-      from: jest.fn().mockReturnThis(),
-      set: jest.fn().mockReturnThis(),
-      where: jest.fn().mockReturnThis(),
-      andWhere: jest.fn().mockReturnThis(),
-      execute,
-      getCount: jest.fn(),
+  /**
+   * Builds a Drizzle-shaped database stub.
+   *
+   * The admin service issues several distinct query shapes; the stub tracks
+   * them by call order so each test can control the outcome it cares about.
+   */
+  const buildCoreDb = () => {
+    // The select chain resolves to the queued rows when awaited after
+    // `where()`/`orderBy()` or after `limit()`.
+    const selectChain: Record<string, unknown> = {
+      from: () => selectChain,
+      where: () => selectChain,
+      orderBy: () => createOrderByChain(),
+      limit: async () => selectRows,
+    };
+    // `orderBy` may be followed by `.limit()` or awaited directly.
+    const createOrderByChain = () => {
+      const promise = Promise.resolve(selectRows) as Promise<unknown[]> & {
+        limit: () => Promise<unknown[]>;
+      };
+      promise.limit = async () => selectRows;
+      return promise;
     };
 
-    repository = {
-      find: jest.fn(),
-      findOne: jest.fn(),
-      count: jest.fn(),
-      createQueryBuilder: jest.fn(() => qb),
+    const countChain = {
+      from: () => countChain,
+      where: async () => {
+        const value = countValues.shift() ?? 0;
+        return [{ value }];
+      },
     };
+
+    const minChain = {
+      from: () => minChain,
+      where: async () => minValues.shift() ?? [],
+    };
+
+    const updateChain = {
+      set: () => updateChain,
+      where: () => updateChain,
+      returning: async () => affectedRows,
+    };
+
+    const deleteChain = {
+      where: () => deleteChain,
+      returning: async () => affectedRows,
+    };
+
+    return {
+      select: jest.fn((fields?: unknown) => {
+        // Aggregations (`count()` / `min()`) select a single computed column.
+        if (fields && typeof fields === 'object' && 'value' in (fields as object)) {
+          return countChain;
+        }
+        if (fields && typeof fields === 'object' && 'occurred_at' in (fields as object)) {
+          return minChain;
+        }
+        if (fields && typeof fields === 'object' && 'dead_lettered_at' in (fields as object)) {
+          return minChain;
+        }
+        return selectChain;
+      }),
+      update: jest.fn(() => updateChain),
+      delete: jest.fn(() => deleteChain),
+    } as unknown as CoreDb;
+  };
+
+  beforeEach(async () => {
+    selectRows = [];
+    affectedRows = [];
+    countValues = [];
+    minValues = [];
 
     systemConfigService = { get: jest.fn() };
     outboxReplayAuditService = { record: jest.fn(), list: jest.fn() };
@@ -44,8 +97,8 @@ describe('OutboxAdminService', () => {
       providers: [
         OutboxAdminService,
         {
-          provide: getRepositoryToken(IntegrationOutbox),
-          useValue: repository,
+          provide: CORE_DB,
+          useValue: buildCoreDb(),
         },
         {
           provide: ConfigService,
@@ -66,7 +119,7 @@ describe('OutboxAdminService', () => {
   });
 
   it('lists dead-letter rows as FE-safe operational DTOs', async () => {
-    repository.find.mockResolvedValueOnce([
+    selectRows = [
       {
         id: 'outbox-1',
         aggregate_type: 'trade',
@@ -82,7 +135,7 @@ describe('OutboxAdminService', () => {
         partition_key: 'BTC-USDT',
         kafka_topic: 'trades.executed',
       },
-    ]);
+    ];
 
     const items = await service.listDeadLetterRows(20);
 
@@ -106,16 +159,17 @@ describe('OutboxAdminService', () => {
   });
 
   it('requeues one dead-letter row and records replay audit', async () => {
-    repository.findOne.mockResolvedValueOnce({
-      id: 'outbox-2',
-      event_type: 'trade.executed',
-      kafka_topic: 'trades.executed',
-      publish_attempts: 3,
-      last_publish_error: 'boom',
-      dead_lettered_at: new Date('2026-04-25T10:05:00.000Z'),
-    });
-    const qb = repository.createQueryBuilder();
-    qb.execute.mockResolvedValueOnce({ affected: 1 });
+    selectRows = [
+      {
+        id: 'outbox-2',
+        event_type: 'trade.executed',
+        kafka_topic: 'trades.executed',
+        publish_attempts: 3,
+        last_publish_error: 'boom',
+        dead_lettered_at: new Date('2026-04-25T10:05:00.000Z'),
+      },
+    ];
+    affectedRows = [{ id: 'outbox-2' }];
     outboxReplayAuditService.record.mockResolvedValueOnce({
       auditId: 'audit-1',
       outputFile: 'reports/outbox-replay/2026-04-26.json',
@@ -148,7 +202,7 @@ describe('OutboxAdminService', () => {
   });
 
   it('requeues a bounded batch of dead-letter rows and records replay audit', async () => {
-    repository.find.mockResolvedValueOnce([
+    selectRows = [
       {
         id: 'a',
         event_type: 'trade.executed',
@@ -165,9 +219,8 @@ describe('OutboxAdminService', () => {
         last_publish_error: 'y',
         dead_lettered_at: new Date('2026-04-25T10:01:00.000Z'),
       },
-    ]);
-    const qb = repository.createQueryBuilder();
-    qb.execute.mockResolvedValueOnce({ affected: 2 });
+    ];
+    affectedRows = [{ id: 'a' }, { id: 'b' }];
     outboxReplayAuditService.record.mockResolvedValueOnce({
       auditId: 'audit-2',
       outputFile: 'reports/outbox-replay/2026-04-26.json',
@@ -227,15 +280,12 @@ describe('OutboxAdminService', () => {
       .mockResolvedValueOnce('1800')
       .mockResolvedValueOnce('600');
 
-    repository.count.mockResolvedValueOnce(11).mockResolvedValueOnce(2);
-    repository.createQueryBuilder().getCount.mockResolvedValueOnce(3);
-    repository.findOne
-      .mockResolvedValueOnce({
-        occurred_at: new Date('2026-04-25T09:00:00.000Z'),
-      })
-      .mockResolvedValueOnce({
-        dead_lettered_at: new Date('2026-04-25T09:30:00.000Z'),
-      });
+    // unpublishedBacklog, deadLetterRows, retryScheduledRows
+    countValues = [11, 2, 3];
+    minValues = [
+      [{ occurred_at: new Date('2026-04-25T09:00:00.000Z') }],
+      [{ dead_lettered_at: new Date('2026-04-25T09:30:00.000Z') }],
+    ];
 
     const health = await service.getRelayHealth();
 
@@ -274,7 +324,7 @@ describe('OutboxAdminService', () => {
 
   it('purges abandoned messages older than threshold with max attempts reached', async () => {
     const oldDate = new Date('2026-04-20T00:00:00.000Z');
-    repository.find.mockResolvedValueOnce([
+    selectRows = [
       {
         id: 'abandoned-1',
         event_type: 'trade.executed',
@@ -289,9 +339,8 @@ describe('OutboxAdminService', () => {
         publish_attempts: 5,
         occurred_at: oldDate,
       },
-    ]);
-    const qb = repository.createQueryBuilder();
-    qb.execute.mockResolvedValueOnce({ affected: 2 });
+    ];
+    affectedRows = [{ id: 'abandoned-1' }, { id: 'abandoned-2' }];
     outboxReplayAuditService.record.mockResolvedValueOnce({
       auditId: 'audit-purge-1',
       outputFile: 'reports/outbox-replay/2026-05-07.json',
@@ -323,14 +372,14 @@ describe('OutboxAdminService', () => {
 
   it('does not purge messages younger than threshold', async () => {
     const recentDate = new Date();
-    repository.find.mockResolvedValueOnce([
+    selectRows = [
       {
         id: 'recent-1',
         event_type: 'trade.executed',
         publish_attempts: 5,
         occurred_at: recentDate,
       },
-    ]);
+    ];
     outboxReplayAuditService.record.mockResolvedValueOnce({
       auditId: 'audit-no-purge',
       outputFile: 'reports/outbox-replay/2026-05-07.json',
@@ -352,14 +401,14 @@ describe('OutboxAdminService', () => {
 
   it('does not purge messages with insufficient attempts even if old', async () => {
     const oldDate = new Date('2026-04-20T00:00:00.000Z');
-    repository.find.mockResolvedValueOnce([
+    selectRows = [
       {
         id: 'retry-1',
         event_type: 'trade.executed',
         publish_attempts: 2,
         occurred_at: oldDate,
       },
-    ]);
+    ];
     outboxReplayAuditService.record.mockResolvedValueOnce({
       auditId: 'audit-no-purge-attempts',
       outputFile: 'reports/outbox-replay/2026-05-07.json',

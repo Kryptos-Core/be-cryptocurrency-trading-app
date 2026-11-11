@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
 import { unwrapCanonicalIntegrationEventPayload } from '@/common/integration-events/canonical-integration-event-envelope';
 import {
   isMarketTickerUpdatedOutboxPayloadV1,
   type MarketTickerUpdatedOutboxPayloadV1,
 } from '@/common/integration-events/market-ticker-updated-outbox-payload';
-import type { IntegrationOutbox } from '@/entities/integration-outbox.entity';
-import { ReadMarketTicker } from '@/entities/read-market-ticker.entity';
+import { readMarketTickers } from '@/db/schema/read-models';
+import type { DbExecutor } from '@/db/transaction-context';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
 
 function parseTickerTimestamp(raw: string): Date | null {
   const trimmed = raw.trim();
@@ -24,7 +24,7 @@ function parseTickerTimestamp(raw: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function parsePayload(row: IntegrationOutbox): MarketTickerUpdatedOutboxPayloadV1 | null {
+function parsePayload(row: IntegrationOutboxRow): MarketTickerUpdatedOutboxPayloadV1 | null {
   const envelopePayload =
     unwrapCanonicalIntegrationEventPayload<MarketTickerUpdatedOutboxPayloadV1>(row.payload);
   if (isMarketTickerUpdatedOutboxPayloadV1(envelopePayload)) return envelopePayload;
@@ -39,7 +39,7 @@ function parsePayload(row: IntegrationOutbox): MarketTickerUpdatedOutboxPayloadV
 export class MarketTickerReadModelSyncApplierService {
   private readonly logger = new Logger(MarketTickerReadModelSyncApplierService.name);
 
-  async applyFromOutboxRow(em: EntityManager, row: IntegrationOutbox): Promise<void> {
+  async applyFromOutboxRow(executor: DbExecutor, row: IntegrationOutboxRow): Promise<void> {
     const payload = parsePayload(row);
     if (!payload) {
       this.logger.warn(`Invalid market ticker outbox payload id=${row.id}`);
@@ -54,8 +54,9 @@ export class MarketTickerReadModelSyncApplierService {
       throw new Error('INVALID_MARKET_TICKER_OUTBOX_TIMESTAMP');
     }
 
-    await em.getRepository(ReadMarketTicker).upsert(
-      {
+    await executor
+      .insert(readMarketTickers)
+      .values({
         pair_id: payload.pairId,
         symbol: payload.symbol,
         last_price: payload.lastPrice,
@@ -70,8 +71,24 @@ export class MarketTickerReadModelSyncApplierService {
         open_24h: payload.open24h,
         ticker_timestamp: tickerTimestamp,
         last_outbox_id: row.id,
-      },
-      { conflictPaths: ['pair_id'] },
-    );
+      })
+      .onConflictDoUpdate({
+        target: readMarketTickers.pair_id,
+        set: {
+          symbol: payload.symbol,
+          last_price: payload.lastPrice,
+          best_bid: payload.bid,
+          best_ask: payload.ask,
+          volume_24h: payload.volume24h,
+          volume_24h_usd: payload.volume24hUsd,
+          change_24h: payload.change24h,
+          change_percent_24h: payload.changePercent24h,
+          high_24h: payload.high24h,
+          low_24h: payload.low24h,
+          open_24h: payload.open24h,
+          ticker_timestamp: tickerTimestamp,
+          last_outbox_id: row.id,
+        },
+      });
   }
 }

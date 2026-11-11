@@ -1,16 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
+import { and, eq } from 'drizzle-orm';
 import { unwrapCanonicalIntegrationEventPayload } from '@/common/integration-events/canonical-integration-event-envelope';
 import {
   isTradeExecutedOutboxPayloadV1,
   type TradeExecutedOutboxPayloadV1,
 } from '@/common/integration-events/trade-executed-outbox-payload';
-import type { IntegrationOutbox } from '@/entities/integration-outbox.entity';
-import { ReadMarketOhlcv } from '@/entities/read-market-ohlcv.entity';
+import { readMarketOhlcv } from '@/db/schema/read-models';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
+import type { DbExecutor } from '@/db/transaction-context';
 
 const INTERVALS = [60, 300, 900, 3600, 14400, 86400] as const;
 
-function parsePayload(row: IntegrationOutbox): TradeExecutedOutboxPayloadV1 | null {
+function parsePayload(row: IntegrationOutboxRow): TradeExecutedOutboxPayloadV1 | null {
   const envelopePayload = unwrapCanonicalIntegrationEventPayload<TradeExecutedOutboxPayloadV1>(
     row.payload,
   );
@@ -31,7 +32,7 @@ function toWindowStart(date: Date, intervalSec: number): Date {
 export class MarketOhlcvReadModelSyncApplierService {
   private readonly logger = new Logger(MarketOhlcvReadModelSyncApplierService.name);
 
-  async applyFromOutboxRow(em: EntityManager, row: IntegrationOutbox): Promise<void> {
+  async applyFromOutboxRow(executor: DbExecutor, row: IntegrationOutboxRow): Promise<void> {
     const payload = parsePayload(row);
     if (!payload) {
       this.logger.warn(`Invalid trade executed payload for OHLCV projection id=${row.id}`);
@@ -42,20 +43,24 @@ export class MarketOhlcvReadModelSyncApplierService {
     const price = payload.price;
     const amount = payload.amount;
     const quoteVolume = (Number(payload.price) * Number(payload.amount)).toString();
-    const repo = em.getRepository(ReadMarketOhlcv);
 
     for (const intervalSec of INTERVALS) {
       const openTime = toWindowStart(executedAt, intervalSec);
-      const existing = await repo.findOne({
-        where: {
-          pair_id: payload.pairId,
-          interval_sec: intervalSec,
-          open_time: openTime,
-        },
-      });
+      const existingRows = await executor
+        .select()
+        .from(readMarketOhlcv)
+        .where(
+          and(
+            eq(readMarketOhlcv.pair_id, payload.pairId),
+            eq(readMarketOhlcv.interval_sec, intervalSec),
+            eq(readMarketOhlcv.open_time, openTime),
+          ),
+        )
+        .limit(1);
+      const existing = existingRows[0];
 
       if (!existing) {
-        await repo.insert({
+        await executor.insert(readMarketOhlcv).values({
           pair_id: payload.pairId,
           interval_sec: intervalSec,
           open_time: openTime,
@@ -77,13 +82,9 @@ export class MarketOhlcvReadModelSyncApplierService {
       const volume = (Number(existing.volume) + Number(amount)).toString();
       const nextQuoteVolume = (Number(existing.quote_volume) + Number(quoteVolume)).toString();
 
-      await repo.update(
-        {
-          pair_id: payload.pairId,
-          interval_sec: intervalSec,
-          open_time: openTime,
-        },
-        {
+      await executor
+        .update(readMarketOhlcv)
+        .set({
           high,
           low,
           close: price,
@@ -92,8 +93,14 @@ export class MarketOhlcvReadModelSyncApplierService {
           trades_count: existing.trades_count + 1,
           last_trade_id: payload.tradeId,
           last_outbox_id: row.id,
-        },
-      );
+        })
+        .where(
+          and(
+            eq(readMarketOhlcv.pair_id, payload.pairId),
+            eq(readMarketOhlcv.interval_sec, intervalSec),
+            eq(readMarketOhlcv.open_time, openTime),
+          ),
+        );
     }
   }
 }

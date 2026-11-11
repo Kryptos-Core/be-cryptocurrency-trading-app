@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { trace, SpanStatusCode } from '@opentelemetry/api';
 import { Kafka, Partitioners, type Producer } from 'kafkajs';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
 import { MetricsService } from '@/telemetry/metrics.service';
 
 /**
@@ -10,7 +10,7 @@ import { MetricsService } from '@/telemetry/metrics.service';
  */
 export interface OutboxDlqPublisher {
   isEnabled(): boolean;
-  publishDlq(row: IntegrationOutbox, error: Error): Promise<void>;
+  publishDlq(row: IntegrationOutboxRow, error: Error): Promise<void>;
 }
 
 /**
@@ -48,7 +48,7 @@ export class KafkaOutboxDlqPublisher implements OutboxDlqPublisher {
     return this.enabled;
   }
 
-  async publishDlq(row: IntegrationOutbox, error: Error): Promise<void> {
+  async publishDlq(row: IntegrationOutboxRow, error: Error): Promise<void> {
     if (!this.enabled) {
       return;
     }
@@ -181,7 +181,7 @@ export class NoopOutboxDlqPublisher implements OutboxDlqPublisher {
     return false;
   }
 
-  async publishDlq(_row: IntegrationOutbox, _error: Error): Promise<void> {
+  async publishDlq(_row: IntegrationOutboxRow, _error: Error): Promise<void> {
     this.logger.debug('DLQ publishing disabled, skipping');
   }
 }

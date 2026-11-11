@@ -1,22 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
 import { DataSource } from 'typeorm';
-import { getEntityManagerFromTransactionContext } from '@/common/typeorm/entity-manager-from-context';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { calcSkip } from '@/common/utils/pagination.util';
 import { newUuid } from '@/common/utils/uuid.util';
-import type {
-  MarketPairInput,
-  MarketPairRecord,
-  TradeRecord,
-} from '@/modules/markets/contracts';
+import { createQueryExecutor } from '@/db/sql-helpers';
+import { getTransaction } from '@/db/transaction-context';
+import type { MarketPairInput, MarketPairRecord, TradeRecord } from '@/modules/markets/contracts';
 import type {
   MarketRepositoryFilterOptions,
   MarketRepositoryOrderBookLevel,
 } from '../domain/ports';
 import type { IMarketTickerData } from '../interfaces/market-ticker.interface';
 
-type SqlExecutor = Pick<DataSource | EntityManager, 'query'>;
+type SqlExecutor = {
+  query: (statement: string, params?: unknown[]) => Promise<unknown>;
+};
 type MarketSortBy = 'symbol' | 'base' | 'quote' | 'createdAt';
 type OrderBookLevel = MarketRepositoryOrderBookLevel;
 type MarketPaginationOptions = MarketRepositoryFilterOptions;
@@ -83,8 +81,10 @@ export class MarketRepository {
     executor: SqlExecutor,
     id: number | string,
   ): Promise<MarketPairRecord | null> {
-    const rows = await executor.query(this.baseSelectSql('WHERE mp.pair_id = $1'), [id]);
-    return rows?.[0] ? this.mapRowToRecord(rows[0] as MarketPairRow) : null;
+    const rows = (await executor.query(this.baseSelectSql('WHERE mp.pair_id = $1'), [id])) as
+      | MarketPairRow[]
+      | undefined;
+    return rows?.[0] ? this.mapRowToRecord(rows[0]) : null;
   }
 
   async findBySymbol(symbol: string): Promise<MarketPairRecord | null> {
@@ -369,7 +369,7 @@ export class MarketRepository {
     ctx: TransactionContext,
     entity: MarketPairInput,
   ): Promise<MarketPairRecord> {
-    const em = getEntityManagerFromTransactionContext(ctx) as unknown as EntityManager;
+    const em = createQueryExecutor(getTransaction(ctx));
     const pairId = entity.pair_id ?? newUuid();
     await this.insertPair(em, pairId, entity);
     const createdPair = await this.findByIdUsingExecutor(em, pairId);
@@ -393,7 +393,7 @@ export class MarketRepository {
     id: number | string,
     entity: MarketPairInput,
   ): Promise<MarketPairRecord> {
-    const em = getEntityManagerFromTransactionContext(ctx) as unknown as EntityManager;
+    const em = createQueryExecutor(getTransaction(ctx));
     await this.updatePair(em, id, entity);
     const updatedPair = await this.findByIdUsingExecutor(em, id);
     if (!updatedPair) {

@@ -1,5 +1,4 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
 import {
   isCanonicalIntegrationEventEnvelope,
   unwrapCanonicalIntegrationEventPayload,
@@ -11,7 +10,8 @@ import { MarketPairReadModelSyncApplierService } from '@/common/read-model/marke
 import { MarketTickerReadModelSyncApplierService } from '@/common/read-model/market-ticker-read-model-sync-applier.service';
 import { OnchainDepositReadModelSyncApplierService } from '@/common/read-model/onchain-deposit-read-model-sync-applier.service';
 import { TradeReadModelSyncApplierService } from '@/common/read-model/trade-read-model-sync-applier.service';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
+import type { DbExecutor } from '@/db/transaction-context';
 import { ProcessedIntegrationEventsService } from './processed-integration-events.service';
 import {
   ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION,
@@ -42,18 +42,18 @@ export class OutboxIntegrationSyncService {
     private readonly processedEvents: ProcessedIntegrationEventsService,
   ) {}
 
-  async dispatchRow(em: EntityManager, row: IntegrationOutbox): Promise<void> {
+  async dispatchRow(executor: DbExecutor, row: IntegrationOutboxRow): Promise<void> {
     switch (row.event_type) {
       case OutboxIntegrationEventType.MarketPairCreatedV1:
       case OutboxIntegrationEventType.MarketPairUpdatedV1: {
         const payload = this.getPayload<MarketPairReadModelSyncPayload>(row);
         await this.processedEvents.runOnce(
-          em,
+          executor,
           CONSUMERS.marketPairReadModel,
           row.id,
           row.event_type,
           async () => {
-            await this.marketPairApplier.apply(em, payload);
+            await this.marketPairApplier.apply(executor, payload);
           },
         );
         return;
@@ -62,21 +62,21 @@ export class OutboxIntegrationSyncService {
       case OutboxIntegrationEventType.OnchainDepositSettledV1:
       case OutboxIntegrationEventType.DepositMatchedV1: {
         await this.processedEvents.runOnce(
-          em,
+          executor,
           CONSUMERS.onchainDepositReadModel,
           row.id,
           row.event_type,
           async () => {
-            await this.onchainDepositReadApplier.applyFromOutboxRow(em, row);
+            await this.onchainDepositReadApplier.applyFromOutboxRow(executor, row);
           },
         );
         await this.processedEvents.runOnce(
-          em,
+          executor,
           CONSUMERS.onchainDepositNotification,
           row.id,
           row.event_type,
           async () => {
-            await this.onchainDepositNotifications.applyFromOutboxRow(em, row);
+            await this.onchainDepositNotifications.applyFromOutboxRow(executor, row);
           },
         );
         return;
@@ -89,33 +89,33 @@ export class OutboxIntegrationSyncService {
       }
       case OutboxIntegrationEventType.TradeExecutedV1: {
         await this.processedEvents.runOnce(
-          em,
+          executor,
           CONSUMERS.tradeReadModel,
           row.id,
           row.event_type,
           async () => {
-            await this.tradeReadModelApplier.applyFromOutboxRow(em, row);
+            await this.tradeReadModelApplier.applyFromOutboxRow(executor, row);
           },
         );
         await this.processedEvents.runOnce(
-          em,
+          executor,
           CONSUMERS.marketOhlcvReadModel,
           row.id,
           row.event_type,
           async () => {
-            await this.marketOhlcvReadModelApplier.applyFromOutboxRow(em, row);
+            await this.marketOhlcvReadModelApplier.applyFromOutboxRow(executor, row);
           },
         );
         return;
       }
       case OutboxIntegrationEventType.MarketTickerUpdatedV1: {
         await this.processedEvents.runOnce(
-          em,
+          executor,
           CONSUMERS.marketTickerReadModel,
           row.id,
           row.event_type,
           async () => {
-            await this.marketTickerReadModelApplier.applyFromOutboxRow(em, row);
+            await this.marketTickerReadModelApplier.applyFromOutboxRow(executor, row);
           },
         );
         return;
@@ -132,7 +132,7 @@ export class OutboxIntegrationSyncService {
     }
   }
 
-  private getPayload<TPayload extends object>(row: IntegrationOutbox): TPayload {
+  private getPayload<TPayload extends object>(row: IntegrationOutboxRow): TPayload {
     const payload =
       unwrapCanonicalIntegrationEventPayload<TPayload>(row.payload) ?? (row.payload as TPayload);
 

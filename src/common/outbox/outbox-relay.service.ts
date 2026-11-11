@@ -1,11 +1,14 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { trace } from '@opentelemetry/api';
-import { DataSource, IsNull, MoreThan, QueryFailedError } from 'typeorm';
+import { and, asc, count, eq, isNull, isNotNull, min, sql } from 'drizzle-orm';
 import { RedisService } from '@/common/services/redis.service';
 import { withDistributedLock } from '@/common/utils/redis-distributed-lock';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
 import { MetricsService } from '@/telemetry/metrics.service';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { integrationOutbox } from '@/db/schema/outbox';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
+import type { DbTransaction } from '@/db/transaction-context';
 import { OUTBOX_DLQ_PUBLISHER, OUTBOX_EVENT_PUBLISHER } from './outbox.constants';
 import type { OutboxEventPublisher } from './outbox-event-publisher.port';
 import { OutboxDlqPublisher } from './kafka-outbox-dlq-publisher.service';
@@ -19,7 +22,7 @@ const DEAD_LETTER_RETRY_PER_FLUSH = 3;
 
 class OutboxRelayRowFailure extends Error {
   constructor(
-    readonly row: IntegrationOutbox,
+    readonly row: IntegrationOutboxRow,
     readonly causeError: Error,
   ) {
     super(causeError.message);
@@ -36,7 +39,7 @@ export class OutboxRelayService {
   private readonly deadLetterRetryPerFlush: number;
 
   constructor(
-    private readonly dataSource: DataSource,
+    @Inject(CORE_DB) private readonly db: CoreDb,
     private readonly redisService: RedisService,
     private readonly integrationSync: OutboxIntegrationSyncService,
     private readonly configService: ConfigService,
@@ -87,32 +90,18 @@ export class OutboxRelayService {
 
             for (let i = 0; i < MAX_ROWS_PER_FLUSH; i++) {
               try {
-                const step = await this.dataSource.transaction(async (em) => {
+                const step = await this.db.transaction(async (tx) => {
                   const now = new Date();
-                  const rows = await em
-                    .createQueryBuilder(IntegrationOutbox, 'o')
-                    .setLock('pessimistic_write')
-                    .setOnLocked('skip_locked')
-                    .where('o.published_at IS NULL')
-                    .andWhere('o.dead_lettered_at IS NULL')
-                    .andWhere('(o.next_retry_at IS NULL OR o.next_retry_at <= :now)', { now })
-                    .andWhere('o.event_type IN (:...types)', {
-                      types: [...OUTBOX_RELAY_SUPPORTED_EVENT_TYPES],
-                    })
-                    .orderBy('o.occurred_at', 'ASC')
-                    .take(1)
-                    .getMany();
-
+                  const rows = await this.lockNextRow(tx, now);
                   if (rows.length === 0) {
                     return 0;
                   }
 
                   const row = rows[0];
-                  row.publish_attempts = (row.publish_attempts ?? 0) + 1;
-                  row.last_publish_error = null;
+                  const attempts = (row.publish_attempts ?? 0) + 1;
 
                   try {
-                    await this.integrationSync.dispatchRow(em, row);
+                    await this.integrationSync.dispatchRow(tx, row);
                     const publishResult = await this.outboxPublisher.publish({
                       id: row.id,
                       eventType: row.event_type,
@@ -126,20 +115,29 @@ export class OutboxRelayService {
                       kafkaTopic: row.kafka_topic,
                     });
 
-                    row.kafka_partition =
-                      publishResult?.kafkaPartition ?? row.kafka_partition ?? null;
-                    row.kafka_offset = publishResult?.kafkaOffset ?? row.kafka_offset ?? null;
-                    row.kafka_published_at =
-                      publishResult?.publishedAt ?? row.kafka_published_at ?? new Date();
-                    row.next_retry_at = null;
-                    row.dead_lettered_at = null;
+                    await tx
+                      .update(integrationOutbox)
+                      .set({
+                        publish_attempts: attempts,
+                        last_publish_error: null,
+                        kafka_partition:
+                          publishResult?.kafkaPartition ?? row.kafka_partition ?? null,
+                        kafka_offset: this.resolveKafkaOffset(
+                          publishResult?.kafkaOffset,
+                          row.kafka_offset,
+                        ),
+                        kafka_published_at:
+                          publishResult?.publishedAt ?? row.kafka_published_at ?? new Date(),
+                        next_retry_at: null,
+                        dead_lettered_at: null,
+                        published_at: new Date(),
+                      })
+                      .where(eq(integrationOutbox.id, row.id));
                     this.metricsService.incrementOutboxRelayPublished(row.event_type);
                   } catch (err) {
-                    throw new OutboxRelayRowFailure(row, err as Error);
+                    throw new OutboxRelayRowFailure({ ...row, publish_attempts: attempts }, err as Error);
                   }
 
-                  row.published_at = new Date();
-                  await em.save(IntegrationOutbox, row);
                   return 1;
                 });
 
@@ -225,10 +223,32 @@ export class OutboxRelayService {
   }
 
   /**
+   * Claim the next publishable outbox row using `FOR UPDATE SKIP LOCKED` so
+   * concurrent relay workers never block on each other.
+   *
+   * Raw SQL is used deliberately: Drizzle's query builder has no first-class
+   * `SKIP LOCKED` support, and the locking semantics are load-bearing here.
+   */
+  private async lockNextRow(tx: DbTransaction, now: Date): Promise<IntegrationOutboxRow[]> {
+    const result = await tx.execute<IntegrationOutboxRow>(sql`
+      SELECT *
+      FROM ${integrationOutbox}
+      WHERE published_at IS NULL
+        AND dead_lettered_at IS NULL
+        AND (next_retry_at IS NULL OR next_retry_at <= ${now})
+        AND event_type = ANY(${sql.raw(`ARRAY[${OUTBOX_RELAY_SUPPORTED_EVENT_TYPES.map((t) => `'${t}'`).join(',')}]`)})
+      ORDER BY occurred_at ASC
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
+    `);
+    return result.rows;
+  }
+
+  /**
    * Apply failure metadata to a row after a publish/sync failure.
    * @returns true if the row was moved to dead-letter state
    */
-  private applyFailureMetadata(row: IntegrationOutbox, error: Error): boolean {
+  private applyFailureMetadata(row: IntegrationOutboxRow, error: Error): boolean {
     row.last_publish_error = error.message;
     this.metricsService.incrementOutboxRelayFailure(row.event_type);
 
@@ -250,7 +270,7 @@ export class OutboxRelayService {
    * Errors are logged but never re-thrown — DLQ publish failure must not
    * block the normal relay loop.
    */
-  private async publishToDlq(row: IntegrationOutbox, error: Error): Promise<void> {
+  private async publishToDlq(row: IntegrationOutboxRow, error: Error): Promise<void> {
     try {
       await this.dlqPublisher.publishDlq(row, error);
     } catch (dlqError) {
@@ -260,19 +280,24 @@ export class OutboxRelayService {
     }
   }
 
-  private async persistFailureState(row: IntegrationOutbox): Promise<void> {
+  private async persistFailureState(row: IntegrationOutboxRow): Promise<void> {
     try {
-      await this.dataSource.transaction(async (em) => {
-        await em.save(IntegrationOutbox, row);
-        return 0;
+      await this.db.transaction(async (tx) => {
+        await tx
+          .update(integrationOutbox)
+          .set({
+            publish_attempts: row.publish_attempts,
+            last_publish_error: row.last_publish_error,
+            next_retry_at: row.next_retry_at,
+            dead_lettered_at: row.dead_lettered_at,
+          })
+          .where(eq(integrationOutbox.id, row.id));
       });
     } catch (error) {
-      if (error instanceof QueryFailedError) {
-        this.logger.error(
-          `Failed to persist outbox failure state id=${row.id} event_type=${row.event_type}: ${error.message}`,
-          error.stack,
-        );
-      }
+      this.logger.error(
+        `Failed to persist outbox failure state id=${row.id} event_type=${row.event_type}: ${(error as Error).message}`,
+        (error as Error).stack,
+      );
       throw error;
     }
   }
@@ -281,14 +306,20 @@ export class OutboxRelayService {
    * Find the oldest dead-lettered row that is eligible for retry.
    * Only returns rows where event_type is still supported.
    */
-  private async findOldestDeadLetterRow(): Promise<IntegrationOutbox | null> {
-    return this.dataSource.manager.findOne(IntegrationOutbox, {
-      where: {
-        published_at: IsNull(),
-        dead_lettered_at: MoreThan(new Date('1970-01-01T00:00:00.000Z')),
-      },
-      order: { dead_lettered_at: 'ASC' },
-    });
+  private async findOldestDeadLetterRow(): Promise<IntegrationOutboxRow | null> {
+    const rows = await this.db
+      .select()
+      .from(integrationOutbox)
+      .where(
+        and(
+          isNull(integrationOutbox.published_at),
+          isNotNull(integrationOutbox.dead_lettered_at),
+          sql`${integrationOutbox.event_type} = ANY(${sql.raw(`ARRAY[${OUTBOX_RELAY_SUPPORTED_EVENT_TYPES.map((t) => `'${t}'`).join(',')}]`)})`,
+        ),
+      )
+      .orderBy(asc(integrationOutbox.dead_lettered_at))
+      .limit(1);
+    return rows[0] ?? null;
   }
 
   /**
@@ -304,24 +335,25 @@ export class OutboxRelayService {
       // metadata. The increments-and-where guards against racing with
       // concurrent replay attempts (e.g. multiple backend replicas or
       // an operator hitting the outbox admin replay endpoint simultaneously).
-      const result = await this.dataSource
-        .createQueryBuilder()
-        .update(IntegrationOutbox)
+      const result = await this.db
+        .update(integrationOutbox)
         .set({
           dead_lettered_at: null,
           next_retry_at: null,
           last_publish_error: null,
           publish_attempts: 0,
+          dlq_retry_count: sql`COALESCE(${integrationOutbox.dlq_retry_count}, 0) + 1`,
         })
-        .set({
-          dlq_retry_count: () => 'COALESCE("dlq_retry_count", 0) + 1',
-        })
-        .where('id = :id', { id: rowId })
-        .andWhere('published_at IS NULL')
-        .andWhere('dead_lettered_at IS NOT NULL')
-        .andWhere('COALESCE("dlq_retry_count", 0) < :max', { max: this.dlqMaxRetries })
-        .execute();
-      return (result.affected ?? 0) > 0;
+        .where(
+          and(
+            eq(integrationOutbox.id, rowId),
+            isNull(integrationOutbox.published_at),
+            isNotNull(integrationOutbox.dead_lettered_at),
+            sql`COALESCE(${integrationOutbox.dlq_retry_count}, 0) < ${this.dlqMaxRetries}`,
+          ),
+        )
+        .returning({ id: integrationOutbox.id });
+      return result.length > 0;
     } catch (error) {
       this.logger.warn(
         `Failed to reset dead-letter row ${rowId}: ${error instanceof Error ? error.message : String(error)}`,
@@ -331,55 +363,87 @@ export class OutboxRelayService {
   }
 
   private async updateOperationalMetrics(): Promise<void> {
-    const repository = this.dataSource.getRepository(IntegrationOutbox);
     const [
       unpublishedRows,
       deadLetterRows,
       retryScheduledRows,
-      oldestUnpublishedRow,
-      oldestDeadLetterRow,
+      oldestUnpublishedRows,
+      oldestDeadLetterRows,
     ] = await Promise.all([
-      repository.count({ where: { published_at: IsNull() } }),
-      repository
-        .createQueryBuilder('o')
-        .where('o.published_at IS NULL')
-        .andWhere('o.dead_lettered_at IS NOT NULL')
-        .getCount(),
-      repository
-        .createQueryBuilder('o')
-        .where('o.published_at IS NULL')
-        .andWhere('o.dead_lettered_at IS NULL')
-        .andWhere('o.next_retry_at IS NOT NULL')
-        .getCount(),
-      repository.findOne({
-        where: { published_at: IsNull() },
-        order: { occurred_at: 'ASC' },
-      }),
-      repository.findOne({
-        where: {
-          published_at: IsNull(),
-          dead_lettered_at: MoreThan(new Date('1970-01-01T00:00:00.000Z')),
-        },
-        order: { dead_lettered_at: 'ASC' },
-      }),
+      this.db
+        .select({ value: count() })
+        .from(integrationOutbox)
+        .where(isNull(integrationOutbox.published_at)),
+      this.db
+        .select({ value: count() })
+        .from(integrationOutbox)
+        .where(
+          and(
+            isNull(integrationOutbox.published_at),
+            isNotNull(integrationOutbox.dead_lettered_at),
+          ),
+        ),
+      this.db
+        .select({ value: count() })
+        .from(integrationOutbox)
+        .where(
+          and(
+            isNull(integrationOutbox.published_at),
+            isNull(integrationOutbox.dead_lettered_at),
+            isNotNull(integrationOutbox.next_retry_at),
+          ),
+        ),
+      this.db
+        .select({ occurred_at: min(integrationOutbox.occurred_at) })
+        .from(integrationOutbox)
+        .where(isNull(integrationOutbox.published_at)),
+      this.db
+        .select({ dead_lettered_at: min(integrationOutbox.dead_lettered_at) })
+        .from(integrationOutbox)
+        .where(
+          and(
+            isNull(integrationOutbox.published_at),
+            isNotNull(integrationOutbox.dead_lettered_at),
+          ),
+        ),
     ]);
 
     const nowMs = Date.now();
-    const oldestUnpublishedAgeSeconds = oldestUnpublishedRow?.occurred_at
-      ? Math.floor(Math.max(nowMs - oldestUnpublishedRow.occurred_at.getTime(), 0) / 1000)
+    const oldestUnpublishedAt = oldestUnpublishedRows[0]?.occurred_at;
+    const oldestDeadLetterAt = oldestDeadLetterRows[0]?.dead_lettered_at;
+    const oldestUnpublishedAgeSeconds = oldestUnpublishedAt
+      ? Math.floor(Math.max(nowMs - oldestUnpublishedAt.getTime(), 0) / 1000)
       : 0;
-    const oldestDeadLetterAgeSeconds = oldestDeadLetterRow?.dead_lettered_at
-      ? Math.floor(Math.max(nowMs - oldestDeadLetterRow.dead_lettered_at.getTime(), 0) / 1000)
+    const oldestDeadLetterAgeSeconds = oldestDeadLetterAt
+      ? Math.floor(Math.max(nowMs - oldestDeadLetterAt.getTime(), 0) / 1000)
       : 0;
 
-    this.metricsService.setOutboxBacklog('all', unpublishedRows);
-    this.metricsService.setOutboxDeadLetterRows(deadLetterRows);
-    this.metricsService.setOutboxRetryScheduledRows(retryScheduledRows);
+    this.metricsService.setOutboxBacklog('all', unpublishedRows[0]?.value ?? 0);
+    this.metricsService.setOutboxDeadLetterRows(deadLetterRows[0]?.value ?? 0);
+    this.metricsService.setOutboxRetryScheduledRows(retryScheduledRows[0]?.value ?? 0);
     this.metricsService.setOutboxOldestUnpublishedAgeSeconds(oldestUnpublishedAgeSeconds);
     this.metricsService.setOutboxOldestDeadLetterAgeSeconds(oldestDeadLetterAgeSeconds);
   }
 
   private computeRetryDelayMs(attempt: number): number {
     return this.retryBaseMs * attempt;
+  }
+
+  /**
+   * The publisher reports the Kafka offset as a decimal string; the column is
+   * a `bigint`, so it is normalized here before being written.
+   */
+  private resolveKafkaOffset(
+    publishedOffset: string | null | undefined,
+    currentOffset: bigint | null,
+  ): bigint | null {
+    if (publishedOffset == null) {
+      return currentOffset;
+    }
+    try {
+      return BigInt(publishedOffset);
+    } catch {
+      return currentOffset;
+    }
   }
 }

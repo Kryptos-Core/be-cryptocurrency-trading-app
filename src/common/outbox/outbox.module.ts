@@ -1,20 +1,12 @@
 import { BullModule } from '@nestjs/bull';
 import { forwardRef, Module, } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { MarketOhlcvReadModelSyncApplierService } from '@/common/read-model/market-ohlcv-read-model-sync-applier.service';
 import { MarketPairReadModelProjectionHandler } from '@/common/read-model/market-pair-read-model.handler';
 import { MarketPairReadModelSyncApplierService } from '@/common/read-model/market-pair-read-model-sync-applier.service';
 import { MarketTickerReadModelSyncApplierService } from '@/common/read-model/market-ticker-read-model-sync-applier.service';
 import { OnchainDepositReadModelSyncApplierService } from '@/common/read-model/onchain-deposit-read-model-sync-applier.service';
 import { TradeReadModelSyncApplierService } from '@/common/read-model/trade-read-model-sync-applier.service';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
-import { ProcessedIntegrationEvent } from '@/entities/processed-integration-event.entity';
-import { ReadMarketOhlcv } from '@/entities/read-market-ohlcv.entity';
-import { ReadMarketPair } from '@/entities/read-market-pair.entity';
-import { ReadMarketTicker } from '@/entities/read-market-ticker.entity';
-import { ReadMarketTrade } from '@/entities/read-market-trade.entity';
-import { ReadOnchainDeposit } from '@/entities/read-onchain-deposit.entity';
 import { OnchainDepositOutboxNotificationService } from '@/modules/notifications/onchain-deposit-outbox-notification.service';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { RedisModule } from '@/modules/redis/redis.module';
@@ -58,15 +50,6 @@ const OUTBOX_INNER_PUBLISHER = Symbol('OUTBOX_INNER_PUBLISHER');
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      IntegrationOutbox,
-      ProcessedIntegrationEvent,
-      ReadMarketPair,
-      ReadMarketTrade,
-      ReadMarketTicker,
-      ReadMarketOhlcv,
-      ReadOnchainDeposit,
-    ]),
     BullModule.registerQueue({ name: OUTBOX_RELAY_QUEUE }),
     RedisModule,
     TelemetryModule,

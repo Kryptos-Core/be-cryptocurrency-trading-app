@@ -1,9 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 import { OutboxIntegrationEventType } from '@/common/integration-events/integration-event-catalog';
 import { RedisService } from '@/common/services/redis.service';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
 import { MetricsService } from '@/telemetry/metrics.service';
 import { OUTBOX_DLQ_PUBLISHER, OUTBOX_EVENT_PUBLISHER } from './outbox.constants';
 import { OutboxIntegrationSyncService } from './outbox-integration-sync.service';
@@ -13,44 +13,43 @@ jest.mock('@/common/utils/redis-distributed-lock', () => ({
   withDistributedLock: async (_redis: unknown, _opts: unknown, fn: () => Promise<unknown>) => fn(),
 }));
 
-function makeRow(id: string, eventType: string): IntegrationOutbox {
-  const row = new IntegrationOutbox();
-  row.id = id;
-  row.aggregate_type = 'Test';
-  row.aggregate_id = 'agg';
-  row.event_type = eventType;
-  row.payload = {
-    pairId: 'p1',
-    symbol: 'btcusdt',
-    baseCurrencyId: 'b',
-    quoteCurrencyId: 'q',
-    isActive: true,
+function makeRow(id: string, eventType: string): IntegrationOutboxRow {
+  return {
+    id,
+    aggregate_type: 'Test',
+    aggregate_id: 'agg',
+    event_type: eventType,
+    payload: {
+      pairId: 'p1',
+      symbol: 'btcusdt',
+      baseCurrencyId: 'b',
+      quoteCurrencyId: 'q',
+      isActive: true,
+    },
+    published_at: null,
+    occurred_at: new Date(),
+    dedupe_key: null,
+    schema_version: 1,
+    correlation_id: 'corr-1',
+    causation_id: null,
+    partition_key: 'BTC-USDT',
+    kafka_topic: 'market.events',
+    kafka_partition: null,
+    kafka_offset: null,
+    kafka_published_at: null,
+    publish_attempts: 0,
+    last_publish_error: null,
+    next_retry_at: null,
+    dead_lettered_at: null,
+    dlq_retry_count: 0,
   };
-  row.published_at = null as never;
-  row.occurred_at = new Date();
-  row.dedupe_key = null as never;
-  row.schema_version = 1;
-  row.correlation_id = 'corr-1';
-  row.causation_id = null;
-  row.partition_key = 'BTC-USDT';
-  row.kafka_topic = 'market.events';
-  row.kafka_partition = null;
-  row.kafka_offset = null;
-  row.kafka_published_at = null;
-  row.publish_attempts = 0;
-  row.last_publish_error = null;
-  row.next_retry_at = null;
-  row.dead_lettered_at = null;
-  row.dlq_retry_count = 0;
-  return row;
 }
 
 describe('OutboxRelayService', () => {
   let integrationSync: { dispatchRow: jest.Mock };
   let outboxPublisher: { publish: jest.Mock };
-  let savedRows: IntegrationOutbox[];
+  let savedRows: IntegrationOutboxRow[];
   let queryCall: number;
-  let persistFailureStateInSameTransaction: boolean;
   let metricsService: {
     incrementOutboxRelayPublished: jest.Mock;
     incrementOutboxRelayFailure: jest.Mock;
@@ -66,65 +65,74 @@ describe('OutboxRelayService', () => {
   };
   let dlqPublisher: { isEnabled: () => boolean; publishDlq: jest.Mock };
 
-  const buildDataSource = (rowsSequence: IntegrationOutbox[][]) => {
+  /**
+   * Builds a Drizzle-shaped database stub.
+   *
+   * `rowsSequence` supplies the rows returned by the `FOR UPDATE SKIP LOCKED`
+   * select on each successive transaction. Metrics queries always resolve to
+   * zero/empty so the relay loop is driven only by the lock query.
+   */
+  const buildCoreDb = (rowsSequence: IntegrationOutboxRow[][]) => {
     queryCall = 0;
     savedRows = [];
-    const backlogRepository = {
-      count: jest.fn().mockResolvedValue(0),
-      findOne: jest.fn().mockResolvedValue(null),
-      createQueryBuilder: jest.fn(() => ({
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        getCount: jest.fn().mockResolvedValue(0),
-      })),
-    };
 
-    return {
-      getRepository: jest.fn(() => backlogRepository),
-      manager: { findOne: jest.fn().mockResolvedValue(null) },
-      transaction: jest.fn(async (fn: (em: unknown) => Promise<number>) => {
-        const seq = rowsSequence[queryCall] ?? [];
-        const txIndex = queryCall;
-        queryCall++;
-        const em = {
-          createQueryBuilder: () => ({
-            setLock: () => ({
-              setOnLocked: () => ({
-                where: () => ({
-                  andWhere: () => ({
-                    andWhere: () => ({
-                      andWhere: () => ({
-                        orderBy: () => ({
-                          take: () => ({
-                            getMany: async () => seq,
-                          }),
-                        }),
-                      }),
-                    }),
-                  }),
-                }),
+    const buildTx = (txIndex: number) => {
+      const seq = rowsSequence[txIndex] ?? [];
+      let pending: Record<string, unknown> = {};
+
+      const chain = {
+        set: (values: Record<string, unknown>) => {
+          pending = values;
+          return chain;
+        },
+        where: () => {
+          if (pending.published_at || pending.last_publish_error !== undefined) {
+            savedRows.push({
+              ...(seq[0] ?? makeRow('unknown', 'unknown')),
+              ...pending,
+            } as IntegrationOutboxRow);
+          }
+          return chain;
+        },
+        returning: async () => [],
+      };
+
+      return {
+        execute: jest.fn(async () => ({ rows: seq })),
+        select: () => ({
+          from: () => ({
+            where: () => ({
+              orderBy: () => ({
+                limit: async () => [],
               }),
             }),
           }),
-          save: jest.fn(async (_entity: unknown, row: IntegrationOutbox) => {
-            if (persistFailureStateInSameTransaction && txIndex === 0 && row.last_publish_error) {
-              throw new Error(
-                'current transaction is aborted, commands ignored until end of transaction block',
-              );
-            }
-            savedRows.push({ ...row });
-            if (row.published_at) {
-              row.published_at = new Date();
-            }
-          }),
-        };
-        return fn(em);
+        }),
+        update: jest.fn(() => chain),
+      };
+    };
+
+    return {
+      transaction: jest.fn(async (fn: (tx: unknown) => Promise<number>) => {
+        const txIndex = queryCall;
+        queryCall++;
+        return fn(buildTx(txIndex));
       }),
-    } as unknown as DataSource;
+      select: jest.fn(() => ({
+        from: jest.fn(() => ({
+          where: jest.fn(() => ({
+            orderBy: jest.fn(() => ({
+              limit: jest.fn(async () => []),
+            })),
+          })),
+        })),
+      })),
+    } as unknown as CoreDb;
   };
 
   beforeEach(() => {
-    persistFailureStateInSameTransaction = false;
+    queryCall = 0;
+    savedRows = [];
     integrationSync = { dispatchRow: jest.fn().mockResolvedValue(undefined) };
     outboxPublisher = {
       publish: jest.fn().mockResolvedValue({
@@ -165,27 +173,31 @@ describe('OutboxRelayService', () => {
     }),
   };
 
-  it('marks published_at only after sync and publish succeed', async () => {
-    const rowA = makeRow(
-      'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
-      OutboxIntegrationEventType.MarketPairCreatedV1,
-    );
-    const ds = buildDataSource([[rowA], []]);
-
+  const buildService = async (db: CoreDb, config?: unknown) => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         OutboxRelayService,
-        { provide: DataSource, useValue: ds },
+        { provide: CORE_DB, useValue: db },
         { provide: RedisService, useValue: {} },
         { provide: OutboxIntegrationSyncService, useValue: integrationSync },
-        { provide: ConfigService, useValue: configService },
+        { provide: ConfigService, useValue: config ?? configService },
         { provide: OUTBOX_EVENT_PUBLISHER, useValue: outboxPublisher },
         { provide: MetricsService, useValue: metricsService },
         { provide: OUTBOX_DLQ_PUBLISHER, useValue: dlqPublisher },
       ],
     }).compile();
 
-    const relay = moduleRef.get(OutboxRelayService);
+    return moduleRef.get(OutboxRelayService);
+  };
+
+  it('marks published_at only after sync and publish succeed', async () => {
+    const rowA = makeRow(
+      'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
+      OutboxIntegrationEventType.MarketPairCreatedV1,
+    );
+    const db = buildCoreDb([[rowA], []]);
+
+    const relay = await buildService(db);
     const { published } = await relay.flushOnce();
 
     expect(published).toBe(1);
@@ -195,7 +207,7 @@ describe('OutboxRelayService', () => {
     expect(savedRows[0].id).toBe(rowA.id);
     expect(savedRows[0].publish_attempts).toBe(1);
     expect(savedRows[0].kafka_partition).toBe(2);
-    expect(savedRows[0].kafka_offset).toBe('42');
+    expect(savedRows[0].kafka_offset).toBe(42n);
     expect(savedRows[0].kafka_published_at).toEqual(new Date('2026-04-25T00:00:00.000Z'));
     expect(savedRows[0].last_publish_error).toBeNull();
     expect(savedRows[0].next_retry_at).toBeNull();
@@ -211,29 +223,15 @@ describe('OutboxRelayService', () => {
     );
   });
 
-  it('persists retry schedule in a separate transaction when the main transaction is aborted', async () => {
+  it('persists retry schedule in a separate transaction after the main transaction rolls back', async () => {
     const rowA = makeRow(
       'abababab-abab-7aba-8aba-abababababab',
       OutboxIntegrationEventType.MarketPairUpdatedV1,
     );
-    const ds = buildDataSource([[rowA], []]);
-    persistFailureStateInSameTransaction = true;
+    const db = buildCoreDb([[rowA], []]);
     outboxPublisher.publish.mockRejectedValueOnce(new Error('publisher boom'));
 
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        OutboxRelayService,
-        { provide: DataSource, useValue: ds },
-        { provide: RedisService, useValue: {} },
-        { provide: OutboxIntegrationSyncService, useValue: integrationSync },
-        { provide: ConfigService, useValue: configService },
-        { provide: OUTBOX_EVENT_PUBLISHER, useValue: outboxPublisher },
-        { provide: MetricsService, useValue: metricsService },
-        { provide: OUTBOX_DLQ_PUBLISHER, useValue: dlqPublisher },
-      ],
-    }).compile();
-
-    const relay = moduleRef.get(OutboxRelayService);
+    const relay = await buildService(db);
     const { published } = await relay.flushOnce();
 
     expect(published).toBe(0);
@@ -243,7 +241,9 @@ describe('OutboxRelayService', () => {
     expect(savedRows[0].next_retry_at).toBeInstanceOf(Date);
     expect(savedRows[0].dead_lettered_at).toBeNull();
     expect(savedRows[0].published_at).toBeNull();
-    expect(ds.transaction).toHaveBeenCalledTimes(2);
+    // The failed publish aborts the relay transaction; the failure state is
+    // then written by a dedicated transaction so the retry schedule survives.
+    expect(db.transaction).toHaveBeenCalledTimes(2);
     expect(metricsService.incrementOutboxRelayFailure).toHaveBeenCalledWith(rowA.event_type);
     expect(metricsService.incrementOutboxRelayRetryScheduled).toHaveBeenCalledWith(rowA.event_type);
   });
@@ -253,23 +253,10 @@ describe('OutboxRelayService', () => {
       'bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb',
       OutboxIntegrationEventType.MarketPairUpdatedV1,
     );
-    const ds = buildDataSource([[rowA]]);
+    const db = buildCoreDb([[rowA]]);
     outboxPublisher.publish.mockRejectedValueOnce(new Error('publisher boom'));
 
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        OutboxRelayService,
-        { provide: DataSource, useValue: ds },
-        { provide: RedisService, useValue: {} },
-        { provide: OutboxIntegrationSyncService, useValue: integrationSync },
-        { provide: ConfigService, useValue: configService },
-        { provide: OUTBOX_EVENT_PUBLISHER, useValue: outboxPublisher },
-        { provide: MetricsService, useValue: metricsService },
-        { provide: OUTBOX_DLQ_PUBLISHER, useValue: dlqPublisher },
-      ],
-    }).compile();
-
-    const relay = moduleRef.get(OutboxRelayService);
+    const relay = await buildService(db);
     const { published } = await relay.flushOnce();
 
     expect(published).toBe(0);
@@ -289,23 +276,10 @@ describe('OutboxRelayService', () => {
       OutboxIntegrationEventType.MarketPairUpdatedV1,
     );
     rowA.publish_attempts = 2;
-    const ds = buildDataSource([[rowA]]);
+    const db = buildCoreDb([[rowA]]);
     outboxPublisher.publish.mockRejectedValueOnce(new Error('still broken'));
 
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        OutboxRelayService,
-        { provide: DataSource, useValue: ds },
-        { provide: RedisService, useValue: {} },
-        { provide: OutboxIntegrationSyncService, useValue: integrationSync },
-        { provide: ConfigService, useValue: configService },
-        { provide: OUTBOX_EVENT_PUBLISHER, useValue: outboxPublisher },
-        { provide: MetricsService, useValue: metricsService },
-        { provide: OUTBOX_DLQ_PUBLISHER, useValue: dlqPublisher },
-      ],
-    }).compile();
-
-    const relay = moduleRef.get(OutboxRelayService);
+    const relay = await buildService(db);
     const { published } = await relay.flushOnce();
 
     expect(published).toBe(0);
@@ -318,22 +292,10 @@ describe('OutboxRelayService', () => {
   });
 
   it('stops when no more eligible rows', async () => {
-    const ds = buildDataSource([[]]);
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        OutboxRelayService,
-        { provide: DataSource, useValue: ds },
-        { provide: RedisService, useValue: {} },
-        { provide: OutboxIntegrationSyncService, useValue: integrationSync },
-        { provide: ConfigService, useValue: configService },
-        { provide: OUTBOX_EVENT_PUBLISHER, useValue: outboxPublisher },
-        { provide: MetricsService, useValue: metricsService },
-        { provide: OUTBOX_DLQ_PUBLISHER, useValue: dlqPublisher },
-      ],
-    }).compile();
-
-    const relay = moduleRef.get(OutboxRelayService);
+    const db = buildCoreDb([[]]);
+    const relay = await buildService(db);
     const { published } = await relay.flushOnce();
+
     expect(published).toBe(0);
     expect(integrationSync.dispatchRow).not.toHaveBeenCalled();
     expect(outboxPublisher.publish).not.toHaveBeenCalled();
@@ -353,60 +315,52 @@ describe('OutboxRelayService', () => {
       OutboxIntegrationEventType.MarketPairCreatedV1,
     );
 
-    const updateBuilder = {
+    const publishUpdateChain = {
       set: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
-      andWhere: jest.fn().mockReturnThis(),
-      execute: jest.fn().mockResolvedValue({ affected: 0 }),
+      returning: jest.fn().mockResolvedValue([]),
     };
-    const cqbMock = jest.fn(() => updateBuilder);
+    const publishUpdateMock = jest.fn(() => publishUpdateChain);
 
-    const backlogRepository = {
-      count: jest.fn().mockResolvedValue(0),
-      findOne: jest.fn().mockResolvedValue(null),
-      createQueryBuilder: jest.fn(() => ({
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        getCount: jest.fn().mockResolvedValue(0),
-      })),
+    // The DLQ reset update lives on the root database handle, so it is
+    // tracked separately from the publish update issued inside the relay
+    // transaction.
+    const resetUpdateChain = {
+      set: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      returning: jest.fn().mockResolvedValue([]),
     };
+    const resetUpdateMock = jest.fn(() => resetUpdateChain);
 
-    const transactionCalls: unknown[][] = [];
-    const ds = {
-      getRepository: jest.fn(() => backlogRepository),
-      manager: { findOne: jest.fn().mockResolvedValue(dlqRow) },
-      transaction: jest.fn(async (fn: (em: unknown) => Promise<number>) => {
-        const txIndex = transactionCalls.length;
-        transactionCalls.push([]);
-        const em = {
-          createQueryBuilder: () => ({
-            setLock: () => ({
-              setOnLocked: () => ({
-                where: () => ({
-                  andWhere: () => ({
-                    andWhere: () => ({
-                      andWhere: () => ({
-                        orderBy: () => ({
-                          take: () => ({
-                            getMany: async () => (txIndex === 0 ? [publishableRow] : []),
-                          }),
-                        }),
-                      }),
-                    }),
-                  }),
-                }),
+    const db = {
+      transaction: jest.fn(async (fn: (tx: unknown) => Promise<number>) => {
+        const txIndex = queryCall;
+        queryCall++;
+        return fn({
+          execute: jest.fn(async () => ({
+            rows: txIndex === 0 ? [publishableRow] : [],
+          })),
+          select: jest.fn(() => ({
+            from: () => ({
+              where: () => ({
+                orderBy: () => ({ limit: async () => [] }),
               }),
             }),
-          }),
-          save: jest.fn(async (_entity: unknown, _row: IntegrationOutbox) => {
-            /* row is published */
-          }),
-        };
-        return fn(em);
+          })),
+          update: publishUpdateMock,
+        });
       }),
-      createQueryBuilder: cqbMock,
-    } as unknown as DataSource;
-    void transactionCalls;
+      select: jest.fn(() => ({
+        from: jest.fn(() => ({
+          where: jest.fn(() => ({
+            orderBy: jest.fn(() => ({
+              limit: jest.fn(async () => [dlqRow]),
+            })),
+          })),
+        })),
+      })),
+      update: resetUpdateMock,
+    } as unknown as CoreDb;
 
     const configServiceLocal = {
       get: jest.fn((key: string) => {
@@ -425,20 +379,7 @@ describe('OutboxRelayService', () => {
       }),
     };
 
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        OutboxRelayService,
-        { provide: DataSource, useValue: ds },
-        { provide: RedisService, useValue: {} },
-        { provide: OutboxIntegrationSyncService, useValue: integrationSync },
-        { provide: ConfigService, useValue: configServiceLocal },
-        { provide: OUTBOX_EVENT_PUBLISHER, useValue: outboxPublisher },
-        { provide: MetricsService, useValue: metricsService },
-        { provide: OUTBOX_DLQ_PUBLISHER, useValue: dlqPublisher },
-      ],
-    }).compile();
-
-    const relay = moduleRef.get(OutboxRelayService);
+    const relay = await buildService(db, configServiceLocal);
     const { published } = await relay.flushOnce();
 
     expect(published).toBe(1);
@@ -448,7 +389,7 @@ describe('OutboxRelayService', () => {
     expect(metricsService.incrementOutboxRelayDlqRetrySkipped).toHaveBeenCalledWith(
       dlqRow.event_type,
     );
-    expect(cqbMock).not.toHaveBeenCalled(); // atomic reset UPDATE was not even issued
+    expect(resetUpdateMock).not.toHaveBeenCalled(); // atomic reset UPDATE was not even issued
   });
 
   it('resets dead-letter row when dlq_retry_count is below the cap and increments the counter', async () => {
@@ -465,62 +406,49 @@ describe('OutboxRelayService', () => {
       OutboxIntegrationEventType.MarketPairCreatedV1,
     );
 
-    // The repository backlog builder (used by updateOperationalMetrics) is
-    // independent from the reset UPDATE builder, so we mock both pathways.
-    const updateBuilder = {
+    const publishUpdateChain = {
       set: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
-      andWhere: jest.fn().mockReturnThis(),
-      execute: jest.fn().mockResolvedValue({ affected: 1 }),
+      returning: jest.fn().mockResolvedValue([]),
     };
-    const cqbMock = jest.fn(() => updateBuilder);
+    const publishUpdateMock = jest.fn(() => publishUpdateChain);
 
-    const backlogRepository = {
-      count: jest.fn().mockResolvedValue(0),
-      findOne: jest.fn().mockResolvedValue(null),
-      createQueryBuilder: jest.fn(() => ({
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        getCount: jest.fn().mockResolvedValue(0),
-      })),
+    const resetUpdateChain = {
+      set: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      returning: jest.fn().mockResolvedValue([{ id: dlqRow.id }]),
     };
+    const resetUpdateMock = jest.fn(() => resetUpdateChain);
 
-    const transactionCalls: unknown[][] = [];
-    const ds = {
-      getRepository: jest.fn(() => backlogRepository),
-      manager: { findOne: jest.fn().mockResolvedValue(dlqRow) },
-      transaction: jest.fn(async (fn: (em: unknown) => Promise<number>) => {
-        const txIndex = transactionCalls.length;
-        transactionCalls.push([]);
-        const em = {
-          createQueryBuilder: () => ({
-            setLock: () => ({
-              setOnLocked: () => ({
-                where: () => ({
-                  andWhere: () => ({
-                    andWhere: () => ({
-                      andWhere: () => ({
-                        orderBy: () => ({
-                          take: () => ({
-                            getMany: async () => (txIndex === 0 ? [publishableRow] : []),
-                          }),
-                        }),
-                      }),
-                    }),
-                  }),
-                }),
+    const db = {
+      transaction: jest.fn(async (fn: (tx: unknown) => Promise<number>) => {
+        const txIndex = queryCall;
+        queryCall++;
+        return fn({
+          execute: jest.fn(async () => ({
+            rows: txIndex === 0 ? [publishableRow] : [],
+          })),
+          select: jest.fn(() => ({
+            from: () => ({
+              where: () => ({
+                orderBy: () => ({ limit: async () => [] }),
               }),
             }),
-          }),
-          save: jest.fn(async (_entity: unknown, _row: IntegrationOutbox) => {
-            /* row is published */
-          }),
-        };
-        return fn(em);
+          })),
+          update: publishUpdateMock,
+        });
       }),
-      createQueryBuilder: cqbMock,
-    } as unknown as DataSource;
-    void transactionCalls;
+      select: jest.fn(() => ({
+        from: jest.fn(() => ({
+          where: jest.fn(() => ({
+            orderBy: jest.fn(() => ({
+              limit: jest.fn(async () => [dlqRow]),
+            })),
+          })),
+        })),
+      })),
+      update: resetUpdateMock,
+    } as unknown as CoreDb;
 
     const configServiceLocal = {
       get: jest.fn((key: string) => {
@@ -539,27 +467,14 @@ describe('OutboxRelayService', () => {
       }),
     };
 
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        OutboxRelayService,
-        { provide: DataSource, useValue: ds },
-        { provide: RedisService, useValue: {} },
-        { provide: OutboxIntegrationSyncService, useValue: integrationSync },
-        { provide: ConfigService, useValue: configServiceLocal },
-        { provide: OUTBOX_EVENT_PUBLISHER, useValue: outboxPublisher },
-        { provide: MetricsService, useValue: metricsService },
-        { provide: OUTBOX_DLQ_PUBLISHER, useValue: dlqPublisher },
-      ],
-    }).compile();
-
-    const relay = moduleRef.get(OutboxRelayService);
+    const relay = await buildService(db, configServiceLocal);
     const { published } = await relay.flushOnce();
 
     expect(published).toBe(1);
     // Once published > 0 the relay walks the DLQ candidate loop and calls
     // resetDeadLetterRow once per iteration. With dlq_retry_count below the
-    // cap, the reset query must be issued via `ds.createQueryBuilder()`.
-    expect(cqbMock).toHaveBeenCalled();
+    // cap, the reset query must be issued.
+    expect(resetUpdateMock).toHaveBeenCalled();
     expect(metricsService.incrementOutboxRelayDlqRetrySkipped).not.toHaveBeenCalled();
   });
 });

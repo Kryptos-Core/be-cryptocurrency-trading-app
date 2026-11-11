@@ -1,9 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config'; 
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConfigModule } from '@nestjs/config';
 import { ClickHouseAuditConsumerService } from './clickhouse-audit-consumer.service';
 import { ClickHouseAuditScheduler } from './clickhouse-audit-scheduler.service';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
 import { TelemetryModule } from '@/telemetry';
 
 /**
@@ -15,11 +13,7 @@ import { TelemetryModule } from '@/telemetry';
  * Events are sunk from integration_outbox to ClickHouse event_audit_log table.
  */
 @Module({
-  imports: [
-    ConfigModule,
-    TypeOrmModule.forFeature([IntegrationOutbox]),
-    TelemetryModule,
-  ],
+  imports: [ConfigModule, TelemetryModule],
   providers: [ClickHouseAuditConsumerService, ClickHouseAuditScheduler],
   exports: [ClickHouseAuditConsumerService],
 })

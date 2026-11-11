@@ -1,8 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { and, asc, isNotNull, isNull } from 'drizzle-orm';
 import { MetricsService } from '@/telemetry/metrics.service';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { integrationOutbox } from '@/db/schema/outbox';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
 import { CircuitBreaker } from '@/common/outbox/circuit-breaker';
 
 /**
@@ -80,7 +82,7 @@ export class ClickHouseAuditConsumerService {
   private readonly circuitBreaker: CircuitBreaker;
 
   constructor(
-    private readonly dataSource: DataSource,
+    @Inject(CORE_DB) private readonly db: CoreDb,
     private readonly configService: ConfigService,
     private readonly metricsService: MetricsService,
   ) {
@@ -182,23 +184,27 @@ export class ClickHouseAuditConsumerService {
     }
   }
 
-  private async fetchUnauditedEvents(limit: number): Promise<IntegrationOutbox[]> {
+  private async fetchUnauditedEvents(limit: number): Promise<IntegrationOutboxRow[]> {
     // Query events that haven't been marked as audited
     // Note: We use a simple approach - in production, track audited events in a separate table
-    return this.dataSource.transaction(async (em) => {
-      const rows = await em
-        .createQueryBuilder(IntegrationOutbox, 'o')
-        .where('o.published_at IS NOT NULL')
-        .andWhere('o.dead_lettered_at IS NULL')
-        .orderBy('o.occurred_at', 'ASC')
-        .take(limit)
-        .getMany();
+    return this.db.transaction(async (tx) => {
+      const rows = await tx
+        .select()
+        .from(integrationOutbox)
+        .where(
+          and(
+            isNotNull(integrationOutbox.published_at),
+            isNull(integrationOutbox.dead_lettered_at),
+          ),
+        )
+        .orderBy(asc(integrationOutbox.occurred_at))
+        .limit(limit);
 
       return rows;
     });
   }
 
-  private transformToAuditEvent(row: IntegrationOutbox): ClickHouseAuditEvent {
+  private transformToAuditEvent(row: IntegrationOutboxRow): ClickHouseAuditEvent {
     const payload = row.payload;
     let payloadString: string;
 

@@ -1,10 +1,10 @@
-import type { EntityManager } from 'typeorm';
-import type { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
+import type { DbExecutor } from '@/db/transaction-context';
 
 export const ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION = Symbol(
   'ONCHAIN_DEPOSIT_OUTBOX_NOTIFICATION',
 );
 
 export interface OnchainDepositOutboxNotificationPort {
-  applyFromOutboxRow(em: EntityManager, row: IntegrationOutbox): Promise<void>;
+  applyFromOutboxRow(executor: DbExecutor, row: IntegrationOutboxRow): Promise<void>;
 }

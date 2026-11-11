@@ -1,67 +1,60 @@
-import { Injectable, Logger } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
-import { ProcessedIntegrationEvent } from '@/entities/processed-integration-event.entity';
+import { Injectable } from '@nestjs/common';
+import { and, eq } from 'drizzle-orm';
+import { processedIntegrationEvents } from '@/db/schema/outbox';
+import type { DbExecutor } from '@/db/transaction-context';
 
 @Injectable()
 export class ProcessedIntegrationEventsService {
-  private readonly logger = new Logger(ProcessedIntegrationEventsService.name);
+  async hasProcessed(
+    executor: DbExecutor,
+    consumerName: string,
+    eventId: string,
+  ): Promise<boolean> {
+    const rows = await executor
+      .select({ id: processedIntegrationEvents.id })
+      .from(processedIntegrationEvents)
+      .where(
+        and(
+          eq(processedIntegrationEvents.consumer_name, consumerName),
+          eq(processedIntegrationEvents.event_id, eventId),
+        ),
+      )
+      .limit(1);
 
-  async hasProcessed(em: EntityManager, consumerName: string, eventId: string): Promise<boolean> {
-    const existing = await em.getRepository(ProcessedIntegrationEvent).findOne({
-      where: {
-        consumer_name: consumerName,
-        event_id: eventId,
-      },
-      select: ['id'],
-    });
-
-    return !!existing;
+    return rows.length > 0;
   }
 
   async markProcessed(
-    em: EntityManager,
+    executor: DbExecutor,
     consumerName: string,
     eventId: string,
     eventType: string,
   ): Promise<void> {
-    const repo = em.getRepository(ProcessedIntegrationEvent);
-    const entity = repo.create({
-      consumer_name: consumerName,
-      event_id: eventId,
-      event_type: eventType,
-    });
-
-    try {
-      await repo.insert(entity);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (
-        message.includes('duplicate') ||
-        message.includes('Duplicate') ||
-        message.includes('unique')
-      ) {
-        this.logger.debug(
-          `Processed integration event already marked consumer=${consumerName} eventId=${eventId}`,
-        );
-        return;
-      }
-      throw error;
-    }
+    // `onConflictDoNothing` makes a duplicate delivery a no-op instead of an
+    // error — the unique index on (consumer_name, event_id) is the guard.
+    await executor
+      .insert(processedIntegrationEvents)
+      .values({
+        consumer_name: consumerName,
+        event_id: eventId,
+        event_type: eventType,
+      })
+      .onConflictDoNothing();
   }
 
   async runOnce<T>(
-    em: EntityManager,
+    executor: DbExecutor,
     consumerName: string,
     eventId: string,
     eventType: string,
     callback: () => Promise<T>,
   ): Promise<{ skipped: boolean; result?: T }> {
-    if (await this.hasProcessed(em, consumerName, eventId)) {
+    if (await this.hasProcessed(executor, consumerName, eventId)) {
       return { skipped: true };
     }
 
     const result = await callback();
-    await this.markProcessed(em, consumerName, eventId, eventType);
+    await this.markProcessed(executor, consumerName, eventId, eventType);
     return { skipped: false, result };
   }
 }

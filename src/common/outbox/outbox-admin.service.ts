@@ -1,18 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, MoreThan, type Repository } from 'typeorm';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, min } from 'drizzle-orm';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { integrationOutbox } from '@/db/schema/outbox';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
 import { SystemConfigService } from '@/modules/system-config/system-config.service';
 import { OutboxRelayAlertSeverity } from './outbox-alerting.constants';
-import {
-  OutboxReplayAuditService,
-} from './outbox-replay-audit.service';
+import { OutboxReplayAuditService } from './outbox-replay-audit.service';
 import type {
   OutboxReplayAuditRecord,
   OutboxReplayAuditRowSnapshot,
 } from './outbox-replay-audit.service';
-
 
 export type OutboxDeadLetterListItem = {
   id: string;
@@ -74,13 +72,15 @@ export type OutboxPurgeAbandonedResult = {
   auditOutputFile: string;
 };
 
+/** Lower bound for "has a dead-letter timestamp", mirroring the previous `MoreThan(epoch)` filter. */
+const DEAD_LETTER_EPOCH = new Date('1970-01-01T00:00:00.000Z');
+
 @Injectable()
 export class OutboxAdminService {
   private readonly maxAttempts: number;
 
   constructor(
-    @InjectRepository(IntegrationOutbox)
-    private readonly outboxRepository: Repository<IntegrationOutbox>,
+    @Inject(CORE_DB) private readonly db: CoreDb,
     private readonly configService: ConfigService,
     private readonly systemConfigService: SystemConfigService,
     private readonly outboxReplayAuditService: OutboxReplayAuditService,
@@ -92,17 +92,18 @@ export class OutboxAdminService {
   }
 
   async listDeadLetterRows(limit = 100): Promise<OutboxDeadLetterListItem[]> {
-    const rows = await this.outboxRepository.find({
-      where: {
-        published_at: IsNull(),
-        dead_lettered_at: MoreThan(new Date('1970-01-01T00:00:00.000Z')),
-      },
-      order: {
-        dead_lettered_at: 'DESC',
-        occurred_at: 'DESC',
-      },
-      take: Math.max(1, Math.min(limit, 500)),
-    });
+    const rows = await this.db
+      .select()
+      .from(integrationOutbox)
+      .where(
+        and(
+          isNull(integrationOutbox.published_at),
+          isNotNull(integrationOutbox.dead_lettered_at),
+          gt(integrationOutbox.dead_lettered_at, DEAD_LETTER_EPOCH),
+        ),
+      )
+      .orderBy(desc(integrationOutbox.dead_lettered_at), desc(integrationOutbox.occurred_at))
+      .limit(Math.max(1, Math.min(limit, 500)));
 
     return rows.map((row) => this.toDeadLetterListItem(row));
   }
@@ -111,28 +112,37 @@ export class OutboxAdminService {
     id: string,
     context: OutboxRequeueContext,
   ): Promise<{ id: string; requeued: boolean; auditId: string; auditOutputFile: string }> {
-    const selectedRow = await this.outboxRepository.findOne({
-      where: {
-        id,
-        published_at: IsNull(),
-        dead_lettered_at: MoreThan(new Date('1970-01-01T00:00:00.000Z')),
-      },
-    });
+    const selectedRows = await this.db
+      .select()
+      .from(integrationOutbox)
+      .where(
+        and(
+          eq(integrationOutbox.id, id),
+          isNull(integrationOutbox.published_at),
+          isNotNull(integrationOutbox.dead_lettered_at),
+          gt(integrationOutbox.dead_lettered_at, DEAD_LETTER_EPOCH),
+        ),
+      )
+      .limit(1);
+    const selectedRow = selectedRows[0];
 
-    const result = await this.outboxRepository
-      .createQueryBuilder()
-      .update(IntegrationOutbox)
+    const updated = await this.db
+      .update(integrationOutbox)
       .set({
         dead_lettered_at: null,
         next_retry_at: null,
         last_publish_error: null,
       })
-      .where('id = :id', { id })
-      .andWhere('published_at IS NULL')
-      .andWhere('dead_lettered_at IS NOT NULL')
-      .execute();
+      .where(
+        and(
+          eq(integrationOutbox.id, id),
+          isNull(integrationOutbox.published_at),
+          isNotNull(integrationOutbox.dead_lettered_at),
+        ),
+      )
+      .returning({ id: integrationOutbox.id });
 
-    const requeued = (result.affected ?? 0) > 0;
+    const requeued = updated.length > 0;
     const audit = await this.outboxReplayAuditService.record({
       action: 'requeue_one',
       actorUserId: context.actorUserId,
@@ -153,14 +163,18 @@ export class OutboxAdminService {
     context: OutboxRequeueContext,
   ): Promise<{ requested: number; requeued: number; auditId: string; auditOutputFile: string }> {
     const boundedLimit = Math.max(1, Math.min(limit, 500));
-    const rows = await this.outboxRepository.find({
-      where: {
-        published_at: IsNull(),
-        dead_lettered_at: MoreThan(new Date('1970-01-01T00:00:00.000Z')),
-      },
-      order: { dead_lettered_at: 'DESC' },
-      take: boundedLimit,
-    });
+    const rows = await this.db
+      .select()
+      .from(integrationOutbox)
+      .where(
+        and(
+          isNull(integrationOutbox.published_at),
+          isNotNull(integrationOutbox.dead_lettered_at),
+          gt(integrationOutbox.dead_lettered_at, DEAD_LETTER_EPOCH),
+        ),
+      )
+      .orderBy(desc(integrationOutbox.dead_lettered_at))
+      .limit(boundedLimit);
 
     if (rows.length === 0) {
       const audit = await this.outboxReplayAuditService.record({
@@ -184,20 +198,23 @@ export class OutboxAdminService {
     }
 
     const ids = rows.map((row) => row.id);
-    const result = await this.outboxRepository
-      .createQueryBuilder()
-      .update(IntegrationOutbox)
+    const updated = await this.db
+      .update(integrationOutbox)
       .set({
         dead_lettered_at: null,
         next_retry_at: null,
         last_publish_error: null,
       })
-      .where('id IN (:...ids)', { ids })
-      .andWhere('published_at IS NULL')
-      .andWhere('dead_lettered_at IS NOT NULL')
-      .execute();
+      .where(
+        and(
+          inArray(integrationOutbox.id, ids),
+          isNull(integrationOutbox.published_at),
+          isNotNull(integrationOutbox.dead_lettered_at),
+        ),
+      )
+      .returning({ id: integrationOutbox.id });
 
-    const requeued = result.affected ?? 0;
+    const requeued = updated.length;
     const audit = await this.outboxReplayAuditService.record({
       action: 'requeue_bulk',
       actorUserId: context.actorUserId,
@@ -233,12 +250,11 @@ export class OutboxAdminService {
   ): Promise<OutboxPurgeAbandonedResult> {
     const cutoff = new Date(Date.now() - maxAgeSeconds * 1000);
 
-    const rows = await this.outboxRepository.find({
-      where: {
-        published_at: IsNull(),
-      },
-      order: { occurred_at: 'ASC' },
-    });
+    const rows = await this.db
+      .select()
+      .from(integrationOutbox)
+      .where(isNull(integrationOutbox.published_at))
+      .orderBy(asc(integrationOutbox.occurred_at));
 
     const toDelete = rows.filter(
       (row) => row.occurred_at <= cutoff && (row.publish_attempts ?? 0) >= this.maxAttempts,
@@ -260,12 +276,10 @@ export class OutboxAdminService {
     }
 
     const ids = toDelete.map((r) => r.id);
-    const result = await this.outboxRepository
-      .createQueryBuilder()
-      .delete()
-      .from(IntegrationOutbox)
-      .where('id IN (:...ids)', { ids })
-      .execute();
+    const deleted = await this.db
+      .delete(integrationOutbox)
+      .where(inArray(integrationOutbox.id, ids))
+      .returning({ id: integrationOutbox.id });
 
     const audit = await this.outboxReplayAuditService.record({
       action: 'purge_abandoned',
@@ -275,12 +289,12 @@ export class OutboxAdminService {
       targetRowId: null,
       requestedLimit: null,
       selectedRowCount: toDelete.length,
-      requeuedRowCount: result.affected ?? 0,
+      requeuedRowCount: deleted.length,
       rowSnapshots: toDelete.map((row) => this.toReplaySnapshot(row)),
     });
 
     return {
-      deletedCount: result.affected ?? 0,
+      deletedCount: deleted.length,
       auditId: audit.auditId,
       auditOutputFile: audit.outputFile,
     };
@@ -288,11 +302,11 @@ export class OutboxAdminService {
 
   async getRelayHealth(): Promise<OutboxRelayHealthSummary> {
     const [
-      unpublishedBacklog,
-      deadLetterRows,
-      retryScheduledRows,
-      oldestUnpublished,
-      oldestDeadLetter,
+      unpublishedBacklogRows,
+      deadLetterRowsResult,
+      retryScheduledRowsResult,
+      oldestUnpublishedRows,
+      oldestDeadLetterRows,
       warningMaxDeadLetterRows,
       warningMaxOldestUnpublishedAgeSeconds,
       warningMaxOldestDeadLetterAgeSeconds,
@@ -300,30 +314,44 @@ export class OutboxAdminService {
       criticalMaxOldestUnpublishedAgeSeconds,
       criticalMaxOldestDeadLetterAgeSeconds,
     ] = await Promise.all([
-      this.outboxRepository.count({ where: { published_at: IsNull() } }),
-      this.outboxRepository.count({
-        where: {
-          published_at: IsNull(),
-          dead_lettered_at: MoreThan(new Date('1970-01-01T00:00:00.000Z')),
-        },
-      }),
-      this.outboxRepository
-        .createQueryBuilder('o')
-        .where('o.published_at IS NULL')
-        .andWhere('o.dead_lettered_at IS NULL')
-        .andWhere('o.next_retry_at IS NOT NULL')
-        .getCount(),
-      this.outboxRepository.findOne({
-        where: { published_at: IsNull() },
-        order: { occurred_at: 'ASC' },
-      }),
-      this.outboxRepository.findOne({
-        where: {
-          published_at: IsNull(),
-          dead_lettered_at: MoreThan(new Date('1970-01-01T00:00:00.000Z')),
-        },
-        order: { dead_lettered_at: 'ASC' },
-      }),
+      this.db
+        .select({ value: count() })
+        .from(integrationOutbox)
+        .where(isNull(integrationOutbox.published_at)),
+      this.db
+        .select({ value: count() })
+        .from(integrationOutbox)
+        .where(
+          and(
+            isNull(integrationOutbox.published_at),
+            isNotNull(integrationOutbox.dead_lettered_at),
+            gt(integrationOutbox.dead_lettered_at, DEAD_LETTER_EPOCH),
+          ),
+        ),
+      this.db
+        .select({ value: count() })
+        .from(integrationOutbox)
+        .where(
+          and(
+            isNull(integrationOutbox.published_at),
+            isNull(integrationOutbox.dead_lettered_at),
+            isNotNull(integrationOutbox.next_retry_at),
+          ),
+        ),
+      this.db
+        .select({ occurred_at: min(integrationOutbox.occurred_at) })
+        .from(integrationOutbox)
+        .where(isNull(integrationOutbox.published_at)),
+      this.db
+        .select({ dead_lettered_at: min(integrationOutbox.dead_lettered_at) })
+        .from(integrationOutbox)
+        .where(
+          and(
+            isNull(integrationOutbox.published_at),
+            isNotNull(integrationOutbox.dead_lettered_at),
+            gt(integrationOutbox.dead_lettered_at, DEAD_LETTER_EPOCH),
+          ),
+        ),
       this.resolveThreshold('EVENT_OUTBOX_ALERT_MAX_DEAD_LETTER_ROWS', 0),
       this.resolveThreshold('EVENT_OUTBOX_ALERT_MAX_OLDEST_UNPUBLISHED_AGE_SECONDS', 300),
       this.resolveThreshold('EVENT_OUTBOX_ALERT_MAX_OLDEST_DEAD_LETTER_AGE_SECONDS', 60),
@@ -332,17 +360,15 @@ export class OutboxAdminService {
       this.resolveThreshold('EVENT_OUTBOX_ALERT_CRITICAL_MAX_OLDEST_DEAD_LETTER_AGE_SECONDS', 600),
     ]);
 
+    const unpublishedBacklog = unpublishedBacklogRows[0]?.value ?? 0;
+    const deadLetterRows = deadLetterRowsResult[0]?.value ?? 0;
+    const retryScheduledRows = retryScheduledRowsResult[0]?.value ?? 0;
+
     const nowMs = Date.now();
-    const oldestUnpublishedAt = oldestUnpublished?.occurred_at?.toISOString() ?? null;
-    const oldestDeadLetterAt = oldestDeadLetter?.dead_lettered_at?.toISOString() ?? null;
-    const oldestUnpublishedAgeSeconds = this.computeAgeSeconds(
-      oldestUnpublished?.occurred_at,
-      nowMs,
-    );
-    const oldestDeadLetterAgeSeconds = this.computeAgeSeconds(
-      oldestDeadLetter?.dead_lettered_at,
-      nowMs,
-    );
+    const oldestUnpublishedAt = oldestUnpublishedRows[0]?.occurred_at ?? null;
+    const oldestDeadLetterAt = oldestDeadLetterRows[0]?.dead_lettered_at ?? null;
+    const oldestUnpublishedAgeSeconds = this.computeAgeSeconds(oldestUnpublishedAt, nowMs);
+    const oldestDeadLetterAgeSeconds = this.computeAgeSeconds(oldestDeadLetterAt, nowMs);
 
     const deadLetterRowsExceeded = deadLetterRows > warningMaxDeadLetterRows;
     const oldestUnpublishedAgeExceeded =
@@ -367,8 +393,8 @@ export class OutboxAdminService {
       unpublishedBacklog,
       deadLetterRows,
       retryScheduledRows,
-      oldestUnpublishedAt,
-      oldestDeadLetterAt,
+      oldestUnpublishedAt: oldestUnpublishedAt?.toISOString() ?? null,
+      oldestDeadLetterAt: oldestDeadLetterAt?.toISOString() ?? null,
       oldestUnpublishedAgeSeconds,
       oldestDeadLetterAgeSeconds,
       thresholds: {
@@ -420,7 +446,7 @@ export class OutboxAdminService {
     return Math.floor(ageMs / 1000);
   }
 
-  private toReplaySnapshot(row: IntegrationOutbox): OutboxReplayAuditRowSnapshot {
+  private toReplaySnapshot(row: IntegrationOutboxRow): OutboxReplayAuditRowSnapshot {
     return {
       id: row.id,
       eventType: row.event_type,
@@ -431,7 +457,7 @@ export class OutboxAdminService {
     };
   }
 
-  private toDeadLetterListItem(row: IntegrationOutbox): OutboxDeadLetterListItem {
+  private toDeadLetterListItem(row: IntegrationOutboxRow): OutboxDeadLetterListItem {
     return {
       id: row.id,
       aggregateType: row.aggregate_type,

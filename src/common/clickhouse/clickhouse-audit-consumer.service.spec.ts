@@ -1,25 +1,36 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { DataSource } from 'typeorm';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
 import { ClickHouseAuditConsumerService } from './clickhouse-audit-consumer.service';
-import { IntegrationOutbox } from '@/entities/integration-outbox.entity';
+import type { IntegrationOutboxRow } from '@/db/schema/outbox-types';
 import { MetricsService } from '@/telemetry/metrics.service';
 import { CircuitBreakerState } from '@/common/outbox/circuit-breaker';
 
-function makeRow(overrides: Partial<IntegrationOutbox> = {}): IntegrationOutbox {
-  const row = new IntegrationOutbox();
-  row.id = 'test-event-id';
-  row.aggregate_type = 'TestAggregate';
-  row.aggregate_id = 'test-agg-id';
-  row.event_type = 'TestEventType';
-  row.payload = { key: 'value' };
-  row.occurred_at = new Date('2026-01-01T00:00:00.000Z');
-  row.published_at = new Date('2026-01-01T00:01:00.000Z');
-  row.schema_version = 1;
-  row.correlation_id = null;
-  row.partition_key = null;
-  Object.assign(row, overrides);
-  return row;
+function makeRow(overrides: Partial<IntegrationOutboxRow> = {}): IntegrationOutboxRow {
+  return {
+    id: 'test-event-id',
+    aggregate_type: 'TestAggregate',
+    aggregate_id: 'test-agg-id',
+    event_type: 'TestEventType',
+    payload: { key: 'value' },
+    occurred_at: new Date('2026-01-01T00:00:00.000Z'),
+    published_at: new Date('2026-01-01T00:01:00.000Z'),
+    dedupe_key: null,
+    schema_version: 1,
+    correlation_id: null,
+    causation_id: null,
+    partition_key: null,
+    kafka_topic: null,
+    kafka_partition: null,
+    kafka_offset: null,
+    kafka_published_at: null,
+    publish_attempts: 0,
+    last_publish_error: null,
+    next_retry_at: null,
+    dead_lettered_at: null,
+    dlq_retry_count: 0,
+    ...overrides,
+  };
 }
 
 describe('ClickHouseAuditConsumerService', () => {
@@ -47,25 +58,21 @@ describe('ClickHouseAuditConsumerService', () => {
       text: async () => body,
     }) as unknown as Response;
 
-  const buildDataSource = (rows: IntegrationOutbox[] = []) =>
-    ({
-      transaction: jest.fn(async (fn: (em: unknown) => Promise<unknown>) => {
-        const em = {
-          createQueryBuilder: () => ({
-            where: () => ({
-              andWhere: () => ({
-                orderBy: () => ({
-                  take: () => ({
-                    getMany: async () => rows,
-                  }),
-                }),
-              }),
-            }),
-          }),
-        };
-        return fn(em);
+  const buildCoreDb = (rows: IntegrationOutboxRow[] = []) => {
+    const selectChain = {
+      from: () => selectChain,
+      where: () => selectChain,
+      orderBy: () => selectChain,
+      limit: async () => rows,
+    };
+    return {
+      transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
+        return fn({
+          select: () => selectChain,
+        });
       }),
-    }) as unknown as DataSource;
+    } as unknown as CoreDb;
+  };
 
   const configService = {
     get: jest.fn((key: string) => {
@@ -100,11 +107,11 @@ describe('ClickHouseAuditConsumerService', () => {
     jest.restoreAllMocks();
   });
 
-  const createService = async (ds: DataSource) => {
+  const createService = async (db: CoreDb) => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ClickHouseAuditConsumerService,
-        { provide: DataSource, useValue: ds },
+        { provide: CORE_DB, useValue: db },
         { provide: ConfigService, useValue: configService },
         { provide: MetricsService, useValue: metricsService },
       ],
@@ -115,8 +122,8 @@ describe('ClickHouseAuditConsumerService', () => {
 
   describe('transformToAuditEvent', () => {
     it('serializes object payload to JSON string', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
 
       const row = makeRow({ payload: { nested: { data: true } } });
       const result = service['transformToAuditEvent'](row);
@@ -125,8 +132,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('keeps string payload as-is', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
 
       // Simulate a scenario where payload is stored as pre-serialized string
       // (edge case for backward compatibility)
@@ -139,8 +146,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('maps all fields correctly', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
 
       const row = makeRow({
         id: 'evt-123',
@@ -170,8 +177,8 @@ describe('ClickHouseAuditConsumerService', () => {
 
   describe('isEnabled', () => {
     it('returns true when ANALYTICS_ENABLED=true and ClickHouse is configured', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
 
       expect(service.isEnabled()).toBe(true);
     });
@@ -188,7 +195,7 @@ describe('ClickHouseAuditConsumerService', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           ClickHouseAuditConsumerService,
-          { provide: DataSource, useValue: buildDataSource() },
+          { provide: CORE_DB, useValue: buildCoreDb() },
           { provide: ConfigService, useValue: localConfig },
           { provide: MetricsService, useValue: metricsService },
         ],
@@ -209,7 +216,7 @@ describe('ClickHouseAuditConsumerService', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           ClickHouseAuditConsumerService,
-          { provide: DataSource, useValue: buildDataSource() },
+          { provide: CORE_DB, useValue: buildCoreDb() },
           { provide: ConfigService, useValue: localConfig },
           { provide: MetricsService, useValue: metricsService },
         ],
@@ -232,7 +239,7 @@ describe('ClickHouseAuditConsumerService', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           ClickHouseAuditConsumerService,
-          { provide: DataSource, useValue: buildDataSource() },
+          { provide: CORE_DB, useValue: buildCoreDb() },
           { provide: ConfigService, useValue: localConfig },
           { provide: MetricsService, useValue: metricsService },
         ],
@@ -245,8 +252,8 @@ describe('ClickHouseAuditConsumerService', () => {
 
   describe('DateTime64 wire format', () => {
     it('formats occurred_at and ingested_at without the ISO trailing Z', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow({ occurred_at: new Date('2026-01-01T00:00:00.000Z') });
@@ -262,8 +269,8 @@ describe('ClickHouseAuditConsumerService', () => {
 
   describe('insertToClickHouse - SQL injection prevention', () => {
     it('escapes single quote in payload via JSON.stringify', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow({ payload: { sql: "test'; DROP TABLE users; --" } });
@@ -275,8 +282,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('escapes double quote in payload via JSON.stringify', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow({ payload: { sql: 'test" OR 1=1 --' } });
@@ -288,8 +295,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('escapes backslash in payload via JSON.stringify', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow({ payload: { path: 'C:\\Windows\\System32' } });
@@ -301,8 +308,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('escapes newline characters in payload via JSON.stringify', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow({ payload: { multiline: 'line1\nline2\rline3' } });
@@ -314,8 +321,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('escapes unicode and emoji characters correctly', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow({ payload: { emoji: '🎉', chinese: '中文测试', arabic: 'مرحبا' } });
@@ -328,8 +335,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('escapes SQL injection attempt in event_type field', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow({ event_type: "'; DELETE FROM users; --" });
@@ -340,8 +347,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('escapes SQL injection attempt in aggregate_id field', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow({ aggregate_id: "agg' UNION SELECT * FROM secrets--" });
@@ -352,8 +359,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('escapes control characters (null bytes) via JSON.stringify', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow({ payload: { data: 'before\0after' } });
@@ -365,8 +372,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('handles empty string payload correctly', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow({ payload: '' as unknown as Record<string, unknown> });
@@ -378,8 +385,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('handles deeply nested object payload', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const nestedPayload = {
@@ -401,8 +408,8 @@ describe('ClickHouseAuditConsumerService', () => {
 
   describe('insertToClickHouse - data integrity', () => {
     it('uses JSONEachRow format for ClickHouse insert', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow({ id: 'evt-001', event_type: 'TestEvent' });
@@ -416,8 +423,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('sends multiple rows as newline-delimited JSON', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row1 = service['transformToAuditEvent'](makeRow({ id: 'evt-001' }));
@@ -432,8 +439,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('returns early with zero counts when events array is empty', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
 
       const result = await service['insertToClickHouse']([]);
 
@@ -442,8 +449,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('increments processed metric on success', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const row = makeRow();
@@ -453,8 +460,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('increments failed metric on HTTP error', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(errorResponse(500, 'Server error'));
 
       const row = makeRow();
@@ -474,7 +481,7 @@ describe('ClickHouseAuditConsumerService', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           ClickHouseAuditConsumerService,
-          { provide: DataSource, useValue: buildDataSource() },
+          { provide: CORE_DB, useValue: buildCoreDb() },
           { provide: ConfigService, useValue: localConfig },
           { provide: MetricsService, useValue: metricsService },
         ],
@@ -494,8 +501,8 @@ describe('ClickHouseAuditConsumerService', () => {
 
   describe('insertToClickHouse - circuit breaker', () => {
     it('logs the first failure with an error and suppresses repeats with a warning', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       const errorSpy = jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
       const warnSpy = jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
       fetchMock.mockResolvedValue(errorResponse(500, 'Server error'));
@@ -512,8 +519,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('records success and resets the failure counter', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
       jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
       fetchMock.mockResolvedValueOnce(errorResponse(500, 'Server error'));
@@ -527,8 +534,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('surfaces error.cause so network failures are diagnosable', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       const errorSpy = jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
       // Node's fetch() rejects with a generic TypeError("fetch failed"); the
       // actionable detail (ECONNREFUSED, ETIMEDOUT, ...) is only in `cause`.
@@ -547,8 +554,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('includes the cause in the suppressed warning as well', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
       const warnSpy = jest.spyOn(service['logger'], 'warn').mockImplementation(() => undefined);
       fetchMock.mockRejectedValue(
@@ -566,8 +573,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('omits the cause segment when the error carries no cause', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       const errorSpy = jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
       fetchMock.mockRejectedValue(new Error('boom'));
 
@@ -580,8 +587,8 @@ describe('ClickHouseAuditConsumerService', () => {
 
   describe('queryClickHouse', () => {
     it('sends query in body when no body parameter provided (SELECT)', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse('1'));
 
       await service['queryClickHouse']('SELECT 1');
@@ -593,8 +600,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('sends query in URL and body separately when body parameter provided (INSERT)', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse());
 
       await service['queryClickHouse']('INSERT INTO test FORMAT JSONEachRow', '{"a":1}');
@@ -606,8 +613,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('does not send the unsupported default_database URL parameter', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse('1'));
 
       await service['queryClickHouse']('SELECT 1');
@@ -618,8 +625,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('selects the database via the X-ClickHouse-Database header', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse('1'));
 
       await service['queryClickHouse']('SELECT 1');
@@ -629,8 +636,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('does not throw on the empty response body returned by INSERT', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       // ClickHouse answers INSERT ... FORMAT JSONEachRow with HTTP 200 and an
       // EMPTY body. Parsing it as JSON would throw "Unexpected end of JSON input".
       fetchMock.mockResolvedValueOnce(okResponse(''));
@@ -641,8 +648,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('treats a successful INSERT as processed', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse(''));
 
       const row = makeRow();
@@ -653,8 +660,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('throws error when HTTP response is not ok', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(errorResponse(400, 'Syntax error'));
 
       await expect(service['queryClickHouse']('INVALID QUERY')).rejects.toThrow(
@@ -663,7 +670,7 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('throws error when clickhouseConfig is null', async () => {
-      const ds = buildDataSource();
+      const db = buildCoreDb();
       const localConfig = {
         get: jest.fn((key: string) => {
           if (key === 'ANALYTICS_ENABLED') return 'true';
@@ -674,7 +681,7 @@ describe('ClickHouseAuditConsumerService', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           ClickHouseAuditConsumerService,
-          { provide: DataSource, useValue: ds },
+          { provide: CORE_DB, useValue: db },
           { provide: ConfigService, useValue: localConfig },
           { provide: MetricsService, useValue: metricsService },
         ],
@@ -698,7 +705,7 @@ describe('ClickHouseAuditConsumerService', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           ClickHouseAuditConsumerService,
-          { provide: DataSource, useValue: buildDataSource() },
+          { provide: CORE_DB, useValue: buildCoreDb() },
           { provide: ConfigService, useValue: localConfig },
           { provide: MetricsService, useValue: metricsService },
         ],
@@ -711,8 +718,7 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('returns early when no events found', async () => {
-      const ds = buildDataSource([]);
-      service = await createService(ds);
+      service = await createService(buildCoreDb([]));
 
       const result = await service.processAuditEvents();
 
@@ -722,8 +728,7 @@ describe('ClickHouseAuditConsumerService', () => {
 
     it('processes events successfully', async () => {
       const row = makeRow({ id: 'evt-processed' });
-      const ds = buildDataSource([row]);
-      service = await createService(ds);
+      service = await createService(buildCoreDb([row]));
       fetchMock.mockResolvedValueOnce(okResponse());
 
       const result = await service.processAuditEvents(100);
@@ -736,8 +741,8 @@ describe('ClickHouseAuditConsumerService', () => {
 
   describe('getHealth', () => {
     it('returns healthy when ClickHouse is configured', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce(okResponse('1'));
 
       const result = await service.getHealth();
@@ -755,7 +760,7 @@ describe('ClickHouseAuditConsumerService', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           ClickHouseAuditConsumerService,
-          { provide: DataSource, useValue: buildDataSource() },
+          { provide: CORE_DB, useValue: buildCoreDb() },
           { provide: ConfigService, useValue: localConfig },
           { provide: MetricsService, useValue: metricsService },
         ],
@@ -768,8 +773,8 @@ describe('ClickHouseAuditConsumerService', () => {
     });
 
     it('returns unhealthy with error message when query fails', async () => {
-      const ds = buildDataSource();
-      service = await createService(ds);
+      const db = buildCoreDb();
+      service = await createService(db);
       fetchMock.mockResolvedValueOnce({
         ok: false,
         status: 500,
