@@ -1,6 +1,50 @@
 import { pgEnum } from 'drizzle-orm/pg-core';
 import { CHAIN_VALUES } from './chain-values';
 
+/**
+ * Enum value unions for the columns whose Drizzle type is a `pgEnum`.
+ * They are the literal value sets accepted by the corresponding Postgres enum.
+ */
+export type LinkedWalletStatusValue = 'PENDING' | 'VERIFIED' | 'REVOKED';
+export type OnchainTransactionTypeValue =
+  | 'DEPOSIT'
+  | 'WITHDRAWAL'
+  | 'TRANSFER'
+  | 'SWEEP'
+  | 'FUND';
+export type OnchainTransactionStatusValue =
+  | 'UNMATCHED'
+  | 'PENDING'
+  | 'CONFIRMING'
+  | 'COMPLETED'
+  | 'FAILED';
+export type OnchainTransactionAssetValue = 'NATIVE' | 'USDT_TRC20';
+export type TreasuryOperationTypeValue = 'SWEEP' | 'FUND';
+export type TreasuryOperationStatusValue =
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'TX_BROADCAST'
+  | 'COMPLETED'
+  | 'FAILED';
+export type TreasuryMainWalletStatusValue =
+  | 'PENDING_APPROVAL'
+  | 'ACTIVE'
+  | 'REJECTED'
+  | 'PENDING_DELETION';
+export type TransactionWalletPurposeValue = 'DEPOSIT' | 'WITHDRAWAL' | 'BOTH';
+export type WalletLedgerRefTypeValue =
+  | 'DEPOSIT'
+  | 'WITHDRAW'
+  | 'ORDER'
+  | 'TRADE'
+  | 'ADJUST'
+  | 'TRANSFER'
+  | 'EXTERNAL_DEPOSIT'
+  | 'EXTERNAL_WITHDRAWAL'
+  | 'EXTERNAL_SYNC'
+  | 'RECONCILIATION';
+export type WalletLedgerDirectionValue = 'CREDIT' | 'DEBIT';
+
 export const managedWalletsChainEnum = pgEnum('managed_wallets_chain_enum', CHAIN_VALUES);
 export const transactionWalletsChainEnum = pgEnum('transaction_wallets_chain_enum', CHAIN_VALUES);
 export const treasuryOperationsChainEnum = pgEnum('treasury_operations_chain_enum', CHAIN_VALUES);

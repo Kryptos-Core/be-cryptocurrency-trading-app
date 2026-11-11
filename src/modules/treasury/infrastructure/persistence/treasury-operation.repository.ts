@@ -1,11 +1,18 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
-import { uuidv7 } from 'uuidv7';
-import type { BlockchainChainDbValue } from '@/common/constants/blockchain-chain-db';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, asc, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { OnchainTxStatus } from '@/common/enums';
 import { calcSkip } from '@/common/utils/pagination.util';
-import { TreasuryOperation } from '@/entities/treasury-operation.entity';
-import { OnchainTransaction } from '@/modules/blockchain';
+import { newUuid } from '@/common/utils/uuid.util';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { onchainTransactions } from '@/db/schema/blockchain';
+import type { ChainDbValue } from '@/db/schema/chain-values';
+import type {
+  OnchainTransactionStatusValue,
+  OnchainTransactionTypeValue,
+  TreasuryOperationStatusValue,
+  TreasuryOperationTypeValue,
+} from '@/db/schema/enums';
+import { transactionWallets, treasuryOperations } from '@/db/schema/treasury';
 import type {
   DomainPartial,
   TreasuryMainWalletChain,
@@ -15,10 +22,14 @@ import type { TreasuryOperationRepositoryPort } from '../../domain/ports';
 import type { ListTreasuryOperationsDto } from '../../dto';
 
 type TreasuryOperationType = 'SWEEP' | 'FUND';
+type TreasuryOperationRow = typeof treasuryOperations.$inferSelect;
+type TransactionWalletRow = typeof transactionWallets.$inferSelect;
+
+const NON_TERMINAL_STATUSES = ['PENDING', 'PROCESSING', 'TX_BROADCAST'] as const;
 
 @Injectable()
 export class TreasuryOperationRepository implements TreasuryOperationRepositoryPort {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(@Inject(CORE_DB) private readonly db: CoreDb) {}
 
   async createPendingOperation(params: {
     type: TreasuryOperationType;
@@ -29,40 +40,62 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
     asset?: 'NATIVE' | 'USDT_TRC20';
     actorUserId: string;
   }): Promise<TreasuryOperationRecord> {
-    const repo = this.dataSource.getRepository(TreasuryOperation);
-    const operation = repo.create({
-      operation_id: uuidv7(),
-      type: params.type,
-      chain: params.chain,
-      from_wallet_id: params.fromWalletId,
-      to_wallet_id: params.toWalletId,
-      amount: params.amount,
-      asset: params.asset ?? 'NATIVE',
-      tx_hash: null,
-      onchain_tx_id: null,
-      status: 'PENDING',
-      actor_user_id: params.actorUserId,
-      failure_reason: null,
-      completed_at: null,
-    });
-    return this.mapEntityToRecord(await repo.save(operation));
+    const [created] = await this.db
+      .insert(treasuryOperations)
+      .values({
+        operation_id: newUuid(),
+        type: params.type as TreasuryOperationTypeValue,
+        chain: params.chain as ChainDbValue,
+        from_wallet_id: params.fromWalletId,
+        to_wallet_id: params.toWalletId,
+        amount: params.amount,
+        asset: params.asset ?? 'NATIVE',
+        tx_hash: null,
+        onchain_tx_id: null,
+        status: 'PENDING' as TreasuryOperationStatusValue,
+        actor_user_id: params.actorUserId,
+        failure_reason: null,
+        completed_at: null,
+      })
+      .returning();
+    if (!created) {
+      throw new Error('Failed to create treasury operation');
+    }
+    return this.mapRowToRecord(created);
   }
 
   async findByOperationIdWithWallets(
     operationId: string,
   ): Promise<TreasuryOperationRecord | null> {
-    const row = await this.dataSource.getRepository(TreasuryOperation).findOne({
-      where: { operation_id: operationId },
-      relations: ['from_wallet', 'to_wallet'],
-    });
-    return row ? this.mapEntityToRecord(row) : null;
+    const rows = await this.db
+      .select({
+        operation: treasuryOperations,
+        from_wallet: transactionWallets,
+      })
+      .from(treasuryOperations)
+      .leftJoin(transactionWallets, eq(treasuryOperations.from_wallet_id, transactionWallets.wallet_id))
+      .where(eq(treasuryOperations.operation_id, operationId))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return null;
+
+    // Second join for the destination wallet.
+    const toRows = await this.db
+      .select()
+      .from(transactionWallets)
+      .where(eq(transactionWallets.wallet_id, row.operation.to_wallet_id ?? ''))
+      .limit(1);
+
+    return this.mapRowToRecord(row.operation, row.from_wallet, toRows[0] ?? null);
   }
 
   async findByOperationId(operationId: string): Promise<TreasuryOperationRecord | null> {
-    const row = await this.dataSource.getRepository(TreasuryOperation).findOne({
-      where: { operation_id: operationId },
-    });
-    return row ? this.mapEntityToRecord(row) : null;
+    const rows = await this.db
+      .select()
+      .from(treasuryOperations)
+      .where(eq(treasuryOperations.operation_id, operationId))
+      .limit(1);
+    return rows[0] ? this.mapRowToRecord(rows[0]) : null;
   }
 
   /** Also update findActiveDuplicateOperation to include TX_BROADCAST in non-terminal states */
@@ -73,44 +106,51 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
     amount: string;
     actorUserId: string;
   }): Promise<TreasuryOperationRecord | null> {
-    const repo = this.dataSource.getRepository(TreasuryOperation);
-    const base = {
-      type: params.type,
-      asset: params.asset,
-      amount: params.amount,
-      actor_user_id: params.actorUserId,
-      status: In(['PENDING', 'PROCESSING', 'TX_BROADCAST'] as const),
-    };
-    if (params.type === 'FUND') {
-      const row = await repo.findOne({
-        where: { ...base, to_wallet_id: params.walletId },
-      });
-      return row ? this.mapEntityToRecord(row) : null;
-    }
-    const row = await repo.findOne({
-      where: { ...base, from_wallet_id: params.walletId },
-    });
-    return row ? this.mapEntityToRecord(row) : null;
+    const walletColumn =
+      params.type === 'FUND' ? treasuryOperations.to_wallet_id : treasuryOperations.from_wallet_id;
+    const rows = await this.db
+      .select()
+      .from(treasuryOperations)
+      .where(
+        and(
+          eq(treasuryOperations.type, params.type),
+          eq(treasuryOperations.asset, params.asset),
+          eq(treasuryOperations.amount, params.amount),
+          eq(treasuryOperations.actor_user_id, params.actorUserId),
+          inArray(treasuryOperations.status, [...NON_TERMINAL_STATUSES]),
+          eq(walletColumn, params.walletId),
+        ),
+      )
+      .limit(1);
+    return rows[0] ? this.mapRowToRecord(rows[0]) : null;
   }
 
   /** Count Fund/Sweep rows still in-flight for this transaction wallet (either side). */
   async countNonTerminalForWallet(walletId: string): Promise<number> {
-    const active = ['PENDING', 'PROCESSING', 'TX_BROADCAST'] as const;
-    return this.dataSource.getRepository(TreasuryOperation).count({
-      where: [
-        { from_wallet_id: walletId, status: In([...active]) },
-        { to_wallet_id: walletId, status: In([...active]) },
-      ],
-    });
+    const rows = await this.db
+      .select({ value: count() })
+      .from(treasuryOperations)
+      .where(
+        and(
+          inArray(treasuryOperations.status, [...NON_TERMINAL_STATUSES]),
+          or(
+            eq(treasuryOperations.from_wallet_id, walletId),
+            eq(treasuryOperations.to_wallet_id, walletId),
+          ),
+        ),
+      );
+    return Number(rows[0]?.value ?? 0);
   }
 
   async updateByOperationId(
     operationId: string,
     partial: DomainPartial<TreasuryOperationRecord>,
   ): Promise<void> {
-    await this.dataSource
-      .getRepository(TreasuryOperation)
-      .update({ operation_id: operationId }, partial);
+    const { operation_id: _ignored, from_wallet: _f, to_wallet: _t, ...rest } = partial;
+    await this.db
+      .update(treasuryOperations)
+      .set(rest)
+      .where(eq(treasuryOperations.operation_id, operationId));
   }
 
   async listWithFilters(filter: ListTreasuryOperationsDto): Promise<{
@@ -123,29 +163,61 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
     const limit = filter.limit ?? 20;
     const offset = calcSkip(page, limit);
 
-    const qb = this.dataSource
-      .getRepository(TreasuryOperation)
-      .createQueryBuilder('op')
-      .leftJoinAndSelect('op.from_wallet', 'from_wallet')
-      .leftJoinAndSelect('op.to_wallet', 'to_wallet')
+    const conditions = [
       // Operations that have a tx_hash are already shown as on-chain transactions.
       // Exclude them here to prevent duplicate display between "Operations" and "Transactions" tabs.
-      .where('NOT (op.status = :completedStatus AND op.tx_hash IS NOT NULL)', {
-        completedStatus: 'COMPLETED',
-      })
-      .orderBy('op.created_at', 'DESC')
-      .skip(offset)
-      .take(limit);
-
-    if (filter.chain) qb.andWhere('op.chain = :chain', { chain: filter.chain });
-    if (filter.type) qb.andWhere('op.type = :type', { type: filter.type });
-    if (filter.status) qb.andWhere('op.status = :status', { status: filter.status });
+      sql`NOT (${treasuryOperations.status} = 'COMPLETED' AND ${treasuryOperations.tx_hash} IS NOT NULL)`,
+    ];
+    if (filter.chain) conditions.push(eq(treasuryOperations.chain, filter.chain));
+    if (filter.type) conditions.push(eq(treasuryOperations.type, filter.type));
+    if (filter.status) conditions.push(eq(treasuryOperations.status, filter.status));
     if (filter.q) {
-      qb.andWhere('(op.tx_hash LIKE :q OR op.operation_id LIKE :q)', { q: `%${filter.q}%` });
+      const pattern = `%${filter.q}%`;
+      conditions.push(
+        sql`(${treasuryOperations.tx_hash} ILIKE ${pattern} OR ${treasuryOperations.operation_id} ILIKE ${pattern})`,
+      );
     }
 
-    const [items, total] = await qb.getManyAndCount();
-    return { items: items.map((item) => this.mapEntityToRecord(item)), total, page, limit };
+    const rows = await this.db
+      .select({
+        operation: treasuryOperations,
+        from_wallet: transactionWallets,
+      })
+      .from(treasuryOperations)
+      .leftJoin(transactionWallets, eq(treasuryOperations.from_wallet_id, transactionWallets.wallet_id))
+      .where(and(...conditions))
+      .orderBy(desc(treasuryOperations.created_at))
+      .offset(offset)
+      .limit(limit);
+
+    const countRows = await this.db
+      .select({ value: count() })
+      .from(treasuryOperations)
+      .where(and(...conditions));
+    const total = Number(countRows[0]?.value ?? 0);
+
+    const toWalletIds = rows
+      .map((row) => row.operation.to_wallet_id)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0);
+    const toWallets = toWalletIds.length
+      ? await this.db
+          .select()
+          .from(transactionWallets)
+          .where(inArray(transactionWallets.wallet_id, toWalletIds))
+      : [];
+    const toWalletById = new Map(toWallets.map((wallet) => [wallet.wallet_id, wallet]));
+
+    const items = rows.map((row) =>
+      this.mapRowToRecord(
+        row.operation,
+        row.from_wallet,
+        row.operation.to_wallet_id
+          ? (toWalletById.get(row.operation.to_wallet_id) ?? null)
+          : null,
+      ),
+    );
+
+    return { items, total, page, limit };
   }
 
   /**
@@ -160,83 +232,90 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
     amount: string;
   }): Promise<void> {
     const { operation, fromAddress, toAddress, txHash, amount } = params;
-    await this.dataSource.transaction(async (manager) => {
-      const onchainRepo = manager.getRepository(OnchainTransaction);
-      const opRepo = manager.getRepository(TreasuryOperation);
+    await this.db.transaction(async (tx) => {
+      const existing = await tx
+        .select({ tx_id: onchainTransactions.tx_id })
+        .from(onchainTransactions)
+        .where(
+          and(
+            eq(onchainTransactions.chain, operation.chain),
+            eq(onchainTransactions.tx_hash, txHash),
+            eq(onchainTransactions.log_index, 0),
+          ),
+        )
+        .limit(1);
 
-      const existing = await onchainRepo.findOne({
-        where: { chain: operation.chain, tx_hash: txHash, log_index: 0 },
-        select: ['tx_id'],
-      });
-
-      if (existing) {
-        await opRepo.update(
-          { operation_id: operation.operation_id },
-          {
-            status: 'COMPLETED',
+      if (existing[0]) {
+        await tx
+          .update(treasuryOperations)
+          .set({
+            status: 'COMPLETED' as TreasuryOperationStatusValue,
             amount,
             tx_hash: txHash,
-            onchain_tx_id: existing.tx_id,
+            onchain_tx_id: existing[0].tx_id,
             completed_at: new Date(),
             failure_reason: null,
-          },
-        );
+          })
+          .where(eq(treasuryOperations.operation_id, operation.operation_id));
         return;
       }
 
-      const txId = uuidv7();
+      const txId = newUuid();
       const now = new Date();
-      await onchainRepo.save({
+      await tx.insert(onchainTransactions).values({
         tx_id: txId,
         user_id: operation.actor_user_id,
         linked_wallet_id: null,
         treasury_operation_id: operation.operation_id,
-        chain: operation.chain,
-        type: operation.type,
+        chain: operation.chain as ChainDbValue,
+        type: operation.type as OnchainTransactionTypeValue,
         tx_hash: txHash,
         log_index: 0,
         from_address: fromAddress,
         to_address: toAddress,
         amount,
         confirmations: 1,
-        status: OnchainTxStatus.COMPLETED,
+        status: OnchainTxStatus.COMPLETED as OnchainTransactionStatusValue,
         confirmed_at: now,
         credited_currency_id: null,
         credited_amount: null,
         conversion_rate: null,
       });
 
-      await opRepo.update(
-        { operation_id: operation.operation_id },
-        {
-          status: 'COMPLETED',
+      await tx
+        .update(treasuryOperations)
+        .set({
+          status: 'COMPLETED' as TreasuryOperationStatusValue,
           amount,
           tx_hash: txHash,
           onchain_tx_id: txId,
           completed_at: new Date(),
           failure_reason: null,
-        },
-      );
+        })
+        .where(eq(treasuryOperations.operation_id, operation.operation_id));
     });
   }
 
   async findOnchainTreasuryLeg(
-    chain: BlockchainChainDbValue,
+    chain: ChainDbValue,
     txHash: string,
     logIndex: number,
   ): Promise<{ treasury_operation_id: string | null } | null> {
-    const row = await this.dataSource.getRepository(OnchainTransaction).findOne({
-      where: {
-        chain,
-        tx_hash: txHash,
-        log_index: logIndex,
-      },
-      select: ['treasury_operation_id'],
-    });
-    if (!row) {
+    const rows = await this.db
+      .select({ treasury_operation_id: onchainTransactions.treasury_operation_id })
+      .from(onchainTransactions)
+      .where(
+        and(
+          eq(onchainTransactions.chain, chain),
+          eq(onchainTransactions.tx_hash, txHash),
+          eq(onchainTransactions.log_index, logIndex),
+        ),
+      )
+      .limit(1);
+    if (!rows[0]) {
       return null;
     }
-    return { treasury_operation_id: row.treasury_operation_id };
+    return { treasury_operation_id: rows[0].treasury_operation_id };
   }
 
   /**
@@ -245,13 +324,17 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
    * Returns true if the row was updated, false if already past this stage.
    */
   async setBroadcastIdempotencyKey(operationId: string, key: string): Promise<boolean> {
-    const result = await this.dataSource
-      .getRepository(TreasuryOperation)
-      .update(
-        { operation_id: operationId, status: In(['PENDING', 'PROCESSING'] as const) },
-        { status: 'TX_BROADCAST', broadcast_idempotency_key: key },
-      );
-    return (result.affected ?? 0) > 0;
+    const updated = await this.db
+      .update(treasuryOperations)
+      .set({ status: 'TX_BROADCAST' as TreasuryOperationStatusValue, broadcast_idempotency_key: key })
+      .where(
+        and(
+          eq(treasuryOperations.operation_id, operationId),
+          inArray(treasuryOperations.status, ['PENDING', 'PROCESSING']),
+        ),
+      )
+      .returning({ operation_id: treasuryOperations.operation_id });
+    return updated.length > 0;
   }
 
   /** Find operations stuck in TX_BROADCAST for longer than olderThanMinutes. */
@@ -259,42 +342,47 @@ export class TreasuryOperationRepository implements TreasuryOperationRepositoryP
     olderThanMinutes: number,
   ): Promise<TreasuryOperationRecord[]> {
     const cutoff = new Date(Date.now() - olderThanMinutes * 60 * 1000);
-    const rows = await this.dataSource
-      .getRepository(TreasuryOperation)
-      .createQueryBuilder('op')
-      .where('op.status = :status', { status: 'TX_BROADCAST' })
-      .andWhere('op.updated_at < :cutoff', { cutoff })
-      .getMany();
-    return rows.map((row) => this.mapEntityToRecord(row));
+    const rows = await this.db
+      .select()
+      .from(treasuryOperations)
+      .where(
+        and(
+          eq(treasuryOperations.status, 'TX_BROADCAST'),
+          sql`${treasuryOperations.updated_at} < ${cutoff}`,
+        ),
+      )
+      .orderBy(asc(treasuryOperations.updated_at));
+    return rows.map((row) => this.mapRowToRecord(row));
   }
 
-  private mapEntityToRecord(entity: TreasuryOperation): TreasuryOperationRecord {
+  private mapRowToRecord(
+    row: TreasuryOperationRow,
+    fromWallet?: TransactionWalletRow | null,
+    toWallet?: TransactionWalletRow | null,
+  ): TreasuryOperationRecord {
     return {
-      operation_id: entity.operation_id,
-      type: entity.type,
-      chain: entity.chain,
-      from_wallet_id: entity.from_wallet_id ?? null,
-      to_wallet_id: entity.to_wallet_id ?? null,
-      amount: entity.amount,
-      asset: entity.asset,
-      tx_hash: entity.tx_hash ?? null,
-      onchain_tx_id: entity.onchain_tx_id ?? null,
-      status: entity.status,
-      broadcast_idempotency_key: entity.broadcast_idempotency_key ?? null,
-      actor_user_id: entity.actor_user_id,
-      failure_reason: entity.failure_reason ?? null,
-      created_at: entity.created_at,
-      updated_at: entity.updated_at,
-      completed_at: entity.completed_at ?? null,
-      from_wallet: entity.from_wallet
-        ? this.mapRelation(entity.from_wallet)
-        : (entity.from_wallet ?? null),
-      to_wallet: entity.to_wallet ? this.mapRelation(entity.to_wallet) : (entity.to_wallet ?? null),
+      operation_id: row.operation_id,
+      type: row.type,
+      chain: row.chain,
+      from_wallet_id: row.from_wallet_id ?? null,
+      to_wallet_id: row.to_wallet_id ?? null,
+      amount: row.amount,
+      asset: row.asset as TreasuryOperationRecord['asset'],
+      tx_hash: row.tx_hash ?? null,
+      onchain_tx_id: row.onchain_tx_id ?? null,
+      status: row.status,
+      broadcast_idempotency_key: row.broadcast_idempotency_key ?? null,
+      actor_user_id: row.actor_user_id,
+      failure_reason: row.failure_reason ?? null,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      completed_at: row.completed_at ?? null,
+      from_wallet: fromWallet ? this.mapRelation(fromWallet) : null,
+      to_wallet: toWallet ? this.mapRelation(toWallet) : null,
     };
   }
 
-  private mapRelation(wallet: TreasuryOperation['from_wallet']): TreasuryOperationRecord['from_wallet'] {
-    if (!wallet) return null;
+  private mapRelation(wallet: TransactionWalletRow): TreasuryOperationRecord['from_wallet'] {
     return {
       wallet_id: wallet.wallet_id,
       chain: wallet.chain,

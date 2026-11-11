@@ -1,8 +1,7 @@
 import { Controller, Delete, Get, Post, Query } from '@nestjs/common';
 import { IsEnum, IsOptional, IsString } from 'class-validator';
-import { DataSource } from 'typeorm';
 import { BlockchainNetwork } from '@/common/enums';
-import { DepositWatcherCursor } from '@/entities/deposit-watcher-cursor.entity';
+import { DepositWatcherCursorRepository } from './deposit-watcher-cursor.repository';
 
 class ResetCursorQuery {
   @IsEnum(BlockchainNetwork)
@@ -22,28 +21,25 @@ class ResetCursorQuery {
  */
 @Controller('admin/deposit-watcher')
 export class DepositWatcherAdminController {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly cursors: DepositWatcherCursorRepository) {}
 
   @Post('reset-cursor')
   async resetCursor(@Query() query: ResetCursorQuery): Promise<{ ok: true; chain: string }> {
-    const repo = this.dataSource.getRepository(DepositWatcherCursor);
-    await repo.delete({ chain: query.chain });
+    await this.cursors.deleteByChain(query.chain);
     return { ok: true, chain: query.chain };
   }
 
   @Delete('cursors')
   async resetAllCursors(): Promise<{ ok: true; deleted: number }> {
-    const repo = this.dataSource.getRepository(DepositWatcherCursor);
-    const result = await repo.delete({});
-    return { ok: true, deleted: result.affected ?? 0 };
+    const deleted = await this.cursors.deleteAll();
+    return { ok: true, deleted };
   }
 
   @Get('cursors')
   async listCursors(): Promise<{
     cursors: Array<{ chain: string; cursor_value: string; cursor_kind: string }>;
   }> {
-    const repo = this.dataSource.getRepository(DepositWatcherCursor);
-    const all = await repo.find({ order: { chain: 'ASC' } });
+    const all = await this.cursors.findAll();
     return {
       cursors: all.map((c) => ({
         chain: c.chain,

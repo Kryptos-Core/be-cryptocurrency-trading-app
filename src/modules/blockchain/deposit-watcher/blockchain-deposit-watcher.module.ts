@@ -1,7 +1,5 @@
 import { BullModule } from '@nestjs/bull';
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { DepositWatcherCursor } from '@/entities/deposit-watcher-cursor.entity';
 import { ManagedWalletsModule } from '@/modules/managed-wallets/managed-wallets.module';
 import { SystemConfigModule } from '@/modules/system-config/system-config.module';
 import { BlockchainModule } from '../blockchain.module';
@@ -22,7 +20,6 @@ import { TronDepositObserverService } from './tron-deposit-observer.service';
     forwardRef(() => BlockchainModule),
     ManagedWalletsModule,
     SystemConfigModule,
-    TypeOrmModule.forFeature([DepositWatcherCursor]),
     BullModule.registerQueue({
       name: DEPOSIT_WATCHER_QUEUE,
       defaultJobOptions: {

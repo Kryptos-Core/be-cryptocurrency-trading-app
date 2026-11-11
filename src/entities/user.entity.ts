@@ -7,8 +7,6 @@ import { UserBinanceCredentials } from './user-binance-credentials.entity';
 import type { Wallet } from './wallet.entity';
 import type { WalletLedger } from './wallet-ledger.entity';
 import type { Withdrawal } from './withdrawal.entity';
-import type { LinkedWallet } from '../modules/blockchain/entities/linked-wallet.entity';
-import type { OnchainTransaction } from '../modules/blockchain/entities/onchain-transaction.entity';
 
 @Entity('users')
 @Index('uk_users_email', ['email'], { unique: true })
@@ -84,10 +82,10 @@ export class User {
   wallet_ledgers!: WalletLedger[];
 
   @OneToMany('LinkedWallet', 'user')
-  linked_wallets!: LinkedWallet[];
+  linked_wallets!: unknown[];
 
   @OneToMany('OnchainTransaction', 'user')
-  onchain_transactions!: OnchainTransaction[];
+  onchain_transactions!: unknown[];
 
   @OneToMany(
     () => ManagedWallet,

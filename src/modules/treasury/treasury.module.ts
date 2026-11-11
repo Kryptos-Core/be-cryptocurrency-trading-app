@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import { BullModule } from '@nestjs/bull';
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { WalletEncryptionService } from '@/common/services';
 import { WorkerPoolModule } from '@/common/worker-pool/worker-pool.module';
 import { RedisModule } from '@/modules/redis/redis.module';
@@ -38,11 +37,7 @@ const workerExecArgv = isCompiled
   ? []
   : ['-r', 'ts-node/register', '-r', 'tsconfig-paths/register'];
 
-import { TransactionWallet } from '@/entities/transaction-wallet.entity';
-import { TreasuryMainWallet } from '@/entities/treasury-main-wallet.entity';
-import { TreasuryOperation } from '@/entities/treasury-operation.entity';
 import { AuthModule } from '@/modules/auth/auth.module';
-import { OnchainTransaction } from '@/modules/blockchain';
 import { PaymentConfigModule } from '@/modules/payment-config/payment-config.module';
 import { SystemConfigModule } from '@/modules/system-config/system-config.module';
 import {
@@ -90,12 +85,6 @@ import { TreasuryReconciliationScheduler } from './treasury-reconciliation.sched
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      TransactionWallet,
-      TreasuryMainWallet,
-      TreasuryOperation,
-      OnchainTransaction,
-    ]),
     WorkerPoolModule.forRoot({
       workerFile: cryptoWorkerFile,
       execArgv: workerExecArgv,

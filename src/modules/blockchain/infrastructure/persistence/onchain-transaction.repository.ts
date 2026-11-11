@@ -1,10 +1,20 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import type { EntityManager } from 'typeorm';
-import { uuidv7 } from 'uuidv7';
+import { Inject, Injectable } from '@nestjs/common';
+import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { TransactionContext } from '@/common/types/transaction-context';
 import { calcSkip } from '@/common/utils/pagination.util';
-import { OnchainTransaction } from '@/modules/blockchain';
+import { newUuid } from '@/common/utils/uuid.util';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
+import { depositMatchRequests, onchainTransactions } from '@/db/schema/blockchain';
+import type { ChainDbValue } from '@/db/schema/chain-values';
+import type {
+  OnchainTransactionAssetValue,
+  OnchainTransactionStatusValue,
+  OnchainTransactionTypeValue,
+  WalletLedgerRefTypeValue,
+} from '@/db/schema/enums';
+import { users } from '@/db/schema/users';
+import { walletLedgers, wallets } from '@/db/schema/wallets';
+import { getTransaction } from '@/db/transaction-context';
 import type {
   BlockchainOnchainTransactionRecord,
   BlockchainOnchainTransactionWriteInput,
@@ -19,96 +29,129 @@ import type {
   OnchainTxRowDto,
 } from '@/modules/blockchain/domain/ports';
 
-function toEntityManager(ctx: TransactionContext): EntityManager {
-  return ctx as unknown as EntityManager;
-}
+type OnchainTxRow = typeof onchainTransactions.$inferSelect;
 
-function pg(sql: string): string {
-  let index = 0;
-  return sql.replace(/\?/g, () => `$${++index}`);
-}
+const TX_ROW_COLUMNS = {
+  tx_id: onchainTransactions.tx_id,
+  chain: onchainTransactions.chain,
+  type: onchainTransactions.type,
+  tx_hash: onchainTransactions.tx_hash,
+  from_address: onchainTransactions.from_address,
+  to_address: onchainTransactions.to_address,
+  amount: onchainTransactions.amount,
+  status: onchainTransactions.status,
+  confirmations: onchainTransactions.confirmations,
+  created_at: onchainTransactions.created_at,
+  confirmed_at: onchainTransactions.confirmed_at,
+  credited_currency_id: onchainTransactions.credited_currency_id,
+  credited_amount: onchainTransactions.credited_amount,
+  conversion_rate: onchainTransactions.conversion_rate,
+};
 
 /**
- * Infrastructure: Onchain Transaction Repository (TypeORM + raw SQL)
+ * Infrastructure: Onchain Transaction Repository (Drizzle)
  * Implements OnchainTransactionRepositoryPort — contains all persistence logic
  * for onchain_transactions table previously scattered across services.
  */
 @Injectable()
 export class OnchainTransactionRepository implements OnchainTransactionRepositoryPort {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(@Inject(CORE_DB) private readonly db: CoreDb) {}
 
   async findByChainAndTxHash(
-    chain: string,
+    chain: ChainDbValue,
     txHash: string,
     logIndex: number = 0,
-  ): Promise<OnchainTransaction | null> {
-    return this.dataSource.getRepository(OnchainTransaction).findOne({
-      where: { chain, tx_hash: txHash, log_index: logIndex },
-    });
+  ): Promise<BlockchainOnchainTransactionRecord | null> {
+    const rows = await this.db
+      .select()
+      .from(onchainTransactions)
+      .where(
+        and(
+          eq(onchainTransactions.chain, chain),
+          eq(onchainTransactions.tx_hash, txHash),
+          eq(onchainTransactions.log_index, logIndex),
+        ),
+      )
+      .limit(1);
+    return rows[0] ? this.mapRowToRecord(rows[0]) : null;
   }
 
-  async findByIdAndUserId(txId: string, userId: string): Promise<OnchainTransaction | null> {
-    return this.dataSource.getRepository(OnchainTransaction).findOne({
-      where: { tx_id: txId, user_id: userId },
-    });
+  async findByIdAndUserId(
+    txId: string,
+    userId: string,
+  ): Promise<BlockchainOnchainTransactionRecord | null> {
+    const rows = await this.db
+      .select()
+      .from(onchainTransactions)
+      .where(and(eq(onchainTransactions.tx_id, txId), eq(onchainTransactions.user_id, userId)))
+      .limit(1);
+    return rows[0] ? this.mapRowToRecord(rows[0]) : null;
   }
 
   async findByUserPaginated(
     userId: string,
-    filters: { type?: string; chain?: string; status?: string },
+    filters: { type?: string; chain?: ChainDbValue; status?: string },
     limit: number,
     offset: number,
-  ): Promise<{ items: OnchainTransaction[]; total: number }> {
-    const qb = this.dataSource
-      .getRepository(OnchainTransaction)
-      .createQueryBuilder('tx')
-      .where('tx.user_id = :userId', { userId })
-      .orderBy('tx.created_at', 'DESC')
-      .skip(offset)
-      .take(limit);
+  ): Promise<{ items: BlockchainOnchainTransactionRecord[]; total: number }> {
+    const conditions = [eq(onchainTransactions.user_id, userId)];
+    if (filters.type) conditions.push(eq(onchainTransactions.type, filters.type as OnchainTransactionTypeValue));
+    if (filters.chain) conditions.push(eq(onchainTransactions.chain, filters.chain as ChainDbValue));
+    if (filters.status) conditions.push(eq(onchainTransactions.status, filters.status as OnchainTransactionStatusValue));
 
-    if (filters.type) qb.andWhere('tx.type = :type', { type: filters.type });
-    if (filters.chain) qb.andWhere('tx.chain = :chain', { chain: filters.chain });
-    if (filters.status) qb.andWhere('tx.status = :status', { status: filters.status });
+    const rows = await this.db
+      .select()
+      .from(onchainTransactions)
+      .where(and(...conditions))
+      .orderBy(desc(onchainTransactions.created_at))
+      .offset(offset)
+      .limit(limit);
 
-    const [items, total] = await qb.getManyAndCount();
-    return { items, total };
+    const countRows = await this.db
+      .select({ value: count() })
+      .from(onchainTransactions)
+      .where(and(...conditions));
+    const total = Number(countRows[0]?.value ?? 0);
+
+    return { items: rows.map((row) => this.mapRowToRecord(row)), total };
   }
 
-  async create(data: Partial<OnchainTransaction>): Promise<OnchainTransaction> {
-    const repo = this.dataSource.getRepository(OnchainTransaction);
-    const entity = repo.create({ tx_id: uuidv7(), ...data });
-    return repo.save(entity);
+  async create(
+    data: Partial<BlockchainOnchainTransactionRecord>,
+  ): Promise<BlockchainOnchainTransactionRecord> {
+    const [created] = await this.db
+      .insert(onchainTransactions)
+      .values(this.buildInsertValues(data))
+      .returning();
+    if (!created) {
+      throw new Error('Failed to create onchain transaction');
+    }
+    return this.mapRowToRecord(created);
   }
 
   async createWithinTransaction(
     ctx: TransactionContext,
-    data: Partial<OnchainTransaction>,
-  ): Promise<OnchainTransaction> {
-    const repo = toEntityManager(ctx).getRepository(OnchainTransaction);
-    const entity = repo.create({ tx_id: uuidv7(), ...data });
-    return repo.save(entity);
+    data: Partial<BlockchainOnchainTransactionRecord>,
+  ): Promise<BlockchainOnchainTransactionRecord> {
+    const [created] = await getTransaction(ctx)
+      .insert(onchainTransactions)
+      .values(this.buildInsertValues(data))
+      .returning();
+    if (!created) {
+      throw new Error('Failed to create onchain transaction');
+    }
+    return this.mapRowToRecord(created);
   }
 
-  async updateStatus(txId: string, status: string, extra?: Record<string, unknown>): Promise<void> {
-    const update: Record<string, unknown> = {
-      status: status as OnchainTransaction['status'],
-    };
-
-    if (extra) {
-      if (extra.txHash !== undefined) update.tx_hash = extra.txHash as string;
-      if (extra.confirmations !== undefined) update.confirmations = extra.confirmations;
-      if (extra.confirmed_at !== undefined) update.confirmed_at = extra.confirmed_at;
-      if (extra.credited_currency_id !== undefined)
-        update.credited_currency_id = extra.credited_currency_id;
-      if (extra.credited_amount !== undefined) update.credited_amount = extra.credited_amount;
-      if (extra.conversion_rate !== undefined) update.conversion_rate = extra.conversion_rate;
-    }
-
-    // #region agent debug log
-    console.log(`[DEBUG:837714] updateStatus: txId=${txId}, status=${status}, txHash=${extra?.txHash ?? 'N/A'}, confirmations=${extra?.confirmations ?? 'N/A'}`);
-    // #endregion
-    await this.dataSource.getRepository(OnchainTransaction).update({ tx_id: txId }, update);
+  async updateStatus(
+    txId: string,
+    status: string,
+    extra?: Record<string, unknown>,
+  ): Promise<void> {
+    await this.db
+      .update(onchainTransactions)
+      .set(this.buildStatusUpdate(status, extra))
+      .where(eq(onchainTransactions.tx_id, txId));
   }
 
   async updateStatusWithinTransaction(
@@ -117,54 +160,53 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
     status: string,
     extra?: Record<string, unknown>,
   ): Promise<void> {
-    const update: Record<string, unknown> = {
-      status: status as OnchainTransaction['status'],
-    };
-
-    if (extra) {
-      if (extra.txHash !== undefined) update.tx_hash = extra.txHash as string;
-      if (extra.confirmations !== undefined) update.confirmations = extra.confirmations;
-      if (extra.confirmed_at !== undefined) update.confirmed_at = extra.confirmed_at;
-      if (extra.credited_currency_id !== undefined)
-        update.credited_currency_id = extra.credited_currency_id;
-      if (extra.credited_amount !== undefined) update.credited_amount = extra.credited_amount;
-      if (extra.conversion_rate !== undefined) update.conversion_rate = extra.conversion_rate;
-    }
-
-    await toEntityManager(ctx).getRepository(OnchainTransaction).update({ tx_id: txId }, update);
+    await getTransaction(ctx)
+      .update(onchainTransactions)
+      .set(this.buildStatusUpdate(status, extra))
+      .where(eq(onchainTransactions.tx_id, txId));
   }
 
   async updateWithTxHash(txId: string, txHash: string, status: string): Promise<void> {
-    await this.dataSource.getRepository(OnchainTransaction).update(
-      { tx_id: txId },
-      {
+    await this.db
+      .update(onchainTransactions)
+      .set({
         tx_hash: txHash,
-        status: status as OnchainTransaction['status'],
-      },
-    );
+        status: status as OnchainTransactionStatusValue,
+      })
+      .where(eq(onchainTransactions.tx_id, txId));
   }
 
-  async findPendingWithdrawals(limit: number): Promise<OnchainTransaction[]> {
-    return this.dataSource.getRepository(OnchainTransaction).find({
-      where: { type: 'WITHDRAWAL', status: 'PENDING' },
-      order: { created_at: 'ASC' },
-      take: limit,
-    });
+  async findPendingWithdrawals(
+    limit: number,
+  ): Promise<BlockchainOnchainTransactionRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(onchainTransactions)
+      .where(
+        and(
+          eq(onchainTransactions.type, 'WITHDRAWAL' as OnchainTransactionTypeValue),
+          eq(onchainTransactions.status, 'PENDING' as OnchainTransactionStatusValue),
+        ),
+      )
+      .orderBy(sql`${onchainTransactions.created_at} ASC`)
+      .limit(limit);
+    return rows.map((row) => this.mapRowToRecord(row));
   }
 
   async updateCreditInfo(txId: string, creditTxId: string, creditedAt: Date): Promise<void> {
-    await this.dataSource.query(
-      pg(`UPDATE onchain_transactions
-       SET credited_currency_id = ?, confirmed_at = ?
-       WHERE tx_id = ?`),
-      [creditTxId, creditedAt, txId],
-    );
+    await this.db
+      .update(onchainTransactions)
+      .set({ credited_currency_id: creditTxId, confirmed_at: creditedAt })
+      .where(eq(onchainTransactions.tx_id, txId));
   }
 
-  async findById(txId: string): Promise<OnchainTransaction | null> {
-    return this.dataSource.getRepository(OnchainTransaction).findOne({
-      where: { tx_id: txId },
-    });
+  async findById(txId: string): Promise<BlockchainOnchainTransactionRecord | null> {
+    const rows = await this.db
+      .select()
+      .from(onchainTransactions)
+      .where(eq(onchainTransactions.tx_id, txId))
+      .limit(1);
+    return rows[0] ? this.mapRowToRecord(rows[0]) : null;
   }
 
   async updateCreditConversion(
@@ -173,12 +215,14 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
     creditAmount: string,
     conversionRate: string,
   ): Promise<void> {
-    await this.dataSource.query(
-      pg(`UPDATE onchain_transactions
-       SET credited_currency_id = ?, credited_amount = ?, conversion_rate = ?
-       WHERE tx_id = ?`),
-      [creditCurrencyId, creditAmount, conversionRate, txId],
-    );
+    await this.db
+      .update(onchainTransactions)
+      .set({
+        credited_currency_id: creditCurrencyId,
+        credited_amount: creditAmount,
+        conversion_rate: conversionRate,
+      })
+      .where(eq(onchainTransactions.tx_id, txId));
   }
 
   async updateCreditConversionWithinTransaction(
@@ -188,12 +232,14 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
     creditAmount: string,
     conversionRate: string,
   ): Promise<void> {
-    await toEntityManager(ctx).query(
-      pg(`UPDATE onchain_transactions
-       SET credited_currency_id = ?, credited_amount = ?, conversion_rate = ?
-       WHERE tx_id = ?`),
-      [creditCurrencyId, creditAmount, conversionRate, txId],
-    );
+    await getTransaction(ctx)
+      .update(onchainTransactions)
+      .set({
+        credited_currency_id: creditCurrencyId,
+        credited_amount: creditAmount,
+        conversion_rate: conversionRate,
+      })
+      .where(eq(onchainTransactions.tx_id, txId));
   }
 
   async updateAfterManualApproval(
@@ -203,44 +249,54 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
     status: string,
     confirmedAt: Date | null,
   ): Promise<void> {
-    await this.dataSource.query(
-      pg(`UPDATE onchain_transactions
-       SET tx_hash = ?, from_address = ?, status = ?, confirmations = 0, confirmed_at = ?
-       WHERE tx_id = ?`),
-      [txHash, fromAddress, status, confirmedAt, txId],
-    );
+    await this.db
+      .update(onchainTransactions)
+      .set({
+        tx_hash: txHash,
+        from_address: fromAddress,
+        status: status as OnchainTransactionStatusValue,
+        confirmations: 0,
+        confirmed_at: confirmedAt,
+      })
+      .where(eq(onchainTransactions.tx_id, txId));
   }
 
-  async findPendingManualWithdrawals(limit: number): Promise<OnchainTransaction[]> {
+  async findPendingManualWithdrawals(
+    limit: number,
+  ): Promise<BlockchainOnchainTransactionRecord[]> {
     const safeLimit = Math.min(Math.max(limit, 1), 100);
-    const rows = await this.dataSource.query(
-      pg(`SELECT *
-       FROM onchain_transactions
-       WHERE type = 'WITHDRAWAL' AND status = 'PENDING' AND tx_hash IS NULL
-       ORDER BY created_at ASC
-       LIMIT ?`),
-      [safeLimit],
-    );
-    return rows || [];
+    const rows = await this.db
+      .select()
+      .from(onchainTransactions)
+      .where(
+        and(
+          eq(onchainTransactions.type, 'WITHDRAWAL' as OnchainTransactionTypeValue),
+          eq(onchainTransactions.status, 'PENDING' as OnchainTransactionStatusValue),
+          isNull(onchainTransactions.tx_hash),
+        ),
+      )
+      .orderBy(sql`${onchainTransactions.created_at} ASC`)
+      .limit(safeLimit);
+    return rows.map((row) => this.mapRowToRecord(row));
   }
 
-  async findConfirmingWithdrawals(limit: number): Promise<OnchainTransaction[]> {
+  async findConfirmingWithdrawals(
+    limit: number,
+  ): Promise<BlockchainOnchainTransactionRecord[]> {
     const safeLimit = Math.min(Math.max(limit, 1), 100);
-    // #region agent debug log
-    console.log(`[DEBUG:837714] findConfirmingWithdrawals called with limit=${safeLimit}`);
-    // #endregion
-    const rows = await this.dataSource.query(
-      pg(`SELECT *
-       FROM onchain_transactions
-       WHERE type = 'WITHDRAWAL' AND status = 'CONFIRMING' AND tx_hash IS NOT NULL
-       ORDER BY created_at ASC
-       LIMIT ?`),
-      [safeLimit],
-    );
-    // #region agent debug log
-    console.log(`[DEBUG:837714] findConfirmingWithdrawals result: count=${(rows || []).length}`, (rows || []).map((r: any) => ({ tx_id: r.tx_id, status: r.status, tx_hash: r.tx_hash })));
-    // #endregion
-    return rows || [];
+    const rows = await this.db
+      .select()
+      .from(onchainTransactions)
+      .where(
+        and(
+          eq(onchainTransactions.type, 'WITHDRAWAL' as OnchainTransactionTypeValue),
+          eq(onchainTransactions.status, 'CONFIRMING' as OnchainTransactionStatusValue),
+          sql`${onchainTransactions.tx_hash} IS NOT NULL`,
+        ),
+      )
+      .orderBy(sql`${onchainTransactions.created_at} ASC`)
+      .limit(safeLimit);
+    return rows.map((row) => this.mapRowToRecord(row));
   }
 
   /**
@@ -249,12 +305,18 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
    * Returns the count of updated rows.
    */
   async markOrphanConfirmingAsFailed(): Promise<number> {
-    const result = await this.dataSource.query(
-      pg(`UPDATE onchain_transactions
-       SET status = 'FAILED', confirmed_at = NOW()
-       WHERE type = 'WITHDRAWAL' AND status = 'CONFIRMING' AND tx_hash IS NULL`),
-    );
-    return Number(result?.[0]?.affected_rows ?? 0);
+    const updated = await this.db
+      .update(onchainTransactions)
+      .set({ status: 'FAILED', confirmed_at: new Date() })
+      .where(
+        and(
+          eq(onchainTransactions.type, 'WITHDRAWAL' as OnchainTransactionTypeValue),
+          eq(onchainTransactions.status, 'CONFIRMING' as OnchainTransactionStatusValue),
+          isNull(onchainTransactions.tx_hash),
+        ),
+      )
+      .returning({ tx_id: onchainTransactions.tx_id });
+    return updated.length;
   }
 
   async setMatchedUser(
@@ -263,44 +325,38 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
     userId: string,
     status: string,
   ): Promise<void> {
-    await toEntityManager(ctx).query(
-      pg(`UPDATE onchain_transactions SET user_id = ?, status = ? WHERE tx_id = ?`),
-      [userId, status, txId],
-    );
+    await getTransaction(ctx)
+      .update(onchainTransactions)
+      .set({ user_id: userId, status: status as OnchainTransactionStatusValue })
+      .where(eq(onchainTransactions.tx_id, txId));
   }
 
   // ─── Read-model queries ─────────────────────────────────────────────────
 
   async listByUser(userId: string, limit: number): Promise<OnchainTxRowDto[]> {
-    const rows = await this.dataSource.query(
-      pg(`SELECT tx_id, chain, type, tx_hash, from_address, to_address, amount, status,
-              confirmations, created_at, confirmed_at,
-              credited_currency_id, credited_amount, conversion_rate
-       FROM onchain_transactions
-       WHERE user_id = ?
-         AND type NOT IN ('FUND', 'SWEEP')
-       ORDER BY created_at DESC
-       LIMIT ?`),
-      [userId, limit],
-    );
+    const rows = await this.db
+      .select(TX_ROW_COLUMNS)
+      .from(onchainTransactions)
+      .where(
+        and(
+          eq(onchainTransactions.user_id, userId),
+          sql`${onchainTransactions.type} NOT IN ('FUND', 'SWEEP')`,
+        ),
+      )
+      .orderBy(desc(onchainTransactions.created_at))
+      .limit(limit);
 
-    return (rows || []).map(this.mapTxRow);
+    return rows.map((row) => this.mapTxRow(row));
   }
 
   async getByIdAndUser(userId: string, txId: string): Promise<OnchainTxRowDto | null> {
-    const rows = await this.dataSource.query(
-      pg(`SELECT tx_id, chain, type, tx_hash, from_address, to_address, amount, status,
-              confirmations, created_at, confirmed_at,
-              credited_currency_id, credited_amount, conversion_rate
-       FROM onchain_transactions
-       WHERE tx_id = ? AND user_id = ?
-       LIMIT 1`),
-      [txId, userId],
-    );
+    const rows = await this.db
+      .select(TX_ROW_COLUMNS)
+      .from(onchainTransactions)
+      .where(and(eq(onchainTransactions.tx_id, txId), eq(onchainTransactions.user_id, userId)))
+      .limit(1);
 
-    const r = rows?.[0];
-    if (!r) return null;
-    return this.mapTxRow(r);
+    return rows[0] ? this.mapTxRow(rows[0]) : null;
   }
 
   async listAdminWithdrawals(
@@ -310,97 +366,87 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
     const limit = filters.limit ?? 20;
     const skip = calcSkip(page, limit);
 
-    let sql = `
-      SELECT tx.tx_id, tx.user_id, tx.chain, tx.type, tx.tx_hash, tx.from_address, tx.to_address,
-             tx.amount, tx.status, tx.confirmations, tx.created_at, tx.confirmed_at,
-             tx.credited_currency_id, tx.credited_amount, tx.conversion_rate,
-             u.email AS user_email, u.first_name AS user_first_name, u.last_name AS user_last_name
-      FROM onchain_transactions tx
-      LEFT JOIN users u ON tx.user_id = u.user_id
-      WHERE tx.type = 'WITHDRAWAL'
-    `;
-    const params: (string | number)[] = [];
-
-    if (filters.userId) {
-      sql += ` AND tx.user_id = ?`;
-      params.push(filters.userId);
-    }
-    if (filters.status) {
-      sql += ` AND tx.status = ?`;
-      params.push(filters.status);
-    }
-    if (filters.chain) {
-      sql += ` AND tx.chain = ?`;
-      params.push(filters.chain);
-    }
+    const conditions = [eq(onchainTransactions.type, 'WITHDRAWAL')];
+    if (filters.userId) conditions.push(eq(onchainTransactions.user_id, filters.userId));
+    if (filters.status) conditions.push(eq(onchainTransactions.status, filters.status as OnchainTransactionStatusValue));
+    if (filters.chain) conditions.push(eq(onchainTransactions.chain, filters.chain as ChainDbValue));
     if (filters.dateFrom) {
-      sql += ` AND tx.created_at >= ?`;
-      params.push(filters.dateFrom);
+      conditions.push(sql`${onchainTransactions.created_at} >= ${filters.dateFrom}`);
     }
     if (filters.dateTo) {
-      sql += ` AND tx.created_at <= ?`;
-      params.push(`${filters.dateTo} 23:59:59`);
+      conditions.push(sql`${onchainTransactions.created_at} <= ${`${filters.dateTo} 23:59:59`}`);
     }
     if (filters.search?.trim()) {
       const s = `%${filters.search.trim()}%`;
-      sql += ` AND (u.email ILIKE ? OR u.first_name ILIKE ? OR u.last_name ILIKE ? OR tx.to_address ILIKE ? OR tx.tx_id ILIKE ? OR tx.tx_hash ILIKE ?)`;
-      params.push(s, s, s, s, s, s);
+      conditions.push(
+        sql`(${users.email} ILIKE ${s}
+          OR ${users.first_name} ILIKE ${s}
+          OR ${users.last_name} ILIKE ${s}
+          OR ${onchainTransactions.to_address} ILIKE ${s}
+          OR ${onchainTransactions.tx_id} ILIKE ${s}
+          OR ${onchainTransactions.tx_hash} ILIKE ${s})`,
+      );
     }
 
-    const countSql = `
-      SELECT COUNT(*) AS total FROM onchain_transactions tx
-      LEFT JOIN users u ON tx.user_id = u.user_id
-      WHERE tx.type = 'WITHDRAWAL'
-      ${filters.userId ? ' AND tx.user_id = ?' : ''}
-      ${filters.status ? ' AND tx.status = ?' : ''}
-      ${filters.chain ? ' AND tx.chain = ?' : ''}
-      ${filters.dateFrom ? ' AND tx.created_at >= ?' : ''}
-      ${filters.dateTo ? ' AND tx.created_at <= ?' : ''}
-      ${filters.search?.trim() ? ' AND (u.email ILIKE ? OR u.first_name ILIKE ? OR u.last_name ILIKE ? OR tx.to_address ILIKE ? OR tx.tx_id ILIKE ? OR tx.tx_hash ILIKE ?)' : ''}
-    `;
-    const countRows = await this.dataSource.query(pg(countSql.trim()), params);
-    const total = Number(countRows?.[0]?.total ?? 0);
+    const rows = await this.db
+      .select({
+        ...TX_ROW_COLUMNS,
+        user_id: onchainTransactions.user_id,
+        user_email: users.email,
+        user_first_name: users.first_name,
+        user_last_name: users.last_name,
+      })
+      .from(onchainTransactions)
+      .leftJoin(users, eq(onchainTransactions.user_id, users.user_id))
+      .where(and(...conditions))
+      .orderBy(desc(onchainTransactions.created_at))
+      .limit(limit)
+      .offset(skip);
 
-    sql += ` ORDER BY tx.created_at DESC LIMIT ? OFFSET ?`;
-    params.push(limit, skip);
+    const countRows = await this.db
+      .select({ value: count() })
+      .from(onchainTransactions)
+      .leftJoin(users, eq(onchainTransactions.user_id, users.user_id))
+      .where(and(...conditions));
+    const total = Number(countRows[0]?.value ?? 0);
 
-    const rows = await this.dataSource.query(pg(sql), params);
-
-    const data = (rows || []).map((r: Record<string, unknown>) => ({
-      ...this.mapTxRow(r),
-      userId: String(r.user_id ?? ''),
-      userEmail: (r.user_email as string) ?? null,
-      userFirstName: (r.user_first_name as string) ?? null,
-      userLastName: (r.user_last_name as string) ?? null,
+    const data = rows.map((row) => ({
+      ...this.mapTxRow(row),
+      userId: String(row.user_id ?? ''),
+      userEmail: row.user_email ?? null,
+      userFirstName: row.user_first_name ?? null,
+      userLastName: row.user_last_name ?? null,
     }));
 
     return { data, total, page, limit };
   }
 
   async getAdminWithdrawalDetail(txId: string): Promise<AdminWithdrawalDetailDto | null> {
-    const rows = await this.dataSource.query(
-      pg(`SELECT tx.tx_id, tx.user_id, tx.linked_wallet_id, tx.chain, tx.type, tx.tx_hash,
-              tx.from_address, tx.to_address, tx.amount, tx.status, tx.confirmations,
-              tx.created_at, tx.confirmed_at,
-              tx.credited_currency_id, tx.credited_amount, tx.conversion_rate,
-              u.email AS user_email, u.first_name AS user_first_name, u.last_name AS user_last_name
-       FROM onchain_transactions tx
-       LEFT JOIN users u ON tx.user_id = u.user_id
-       WHERE tx.tx_id = ? AND tx.type = 'WITHDRAWAL'
-       LIMIT 1`),
-      [txId],
-    );
+    const rows = await this.db
+      .select({
+        ...TX_ROW_COLUMNS,
+        user_id: onchainTransactions.user_id,
+        linked_wallet_id: onchainTransactions.linked_wallet_id,
+        user_email: users.email,
+        user_first_name: users.first_name,
+        user_last_name: users.last_name,
+      })
+      .from(onchainTransactions)
+      .leftJoin(users, eq(onchainTransactions.user_id, users.user_id))
+      .where(and(eq(onchainTransactions.tx_id, txId), eq(onchainTransactions.type, 'WITHDRAWAL')))
+      .limit(1);
 
-    const r = rows?.[0];
-    if (!r) return null;
+    const row = rows[0];
+    if (!row) return null;
 
     let userWalletBalance: string | null = null;
     try {
-      const walletRows = await this.dataSource.query(
-        pg(`SELECT available, frozen FROM wallets WHERE user_id = ? LIMIT 1`),
-        [r.user_id],
-      );
-      const w = walletRows?.[0];
+      const walletRows = await this.db
+        .select({ available: wallets.available, frozen: wallets.frozen })
+        .from(wallets)
+        .where(eq(wallets.user_id, row.user_id ?? ''))
+        .limit(1);
+      const w = walletRows[0];
       if (w) {
         const avail = Number(w.available ?? 0);
         const froz = Number(w.frozen ?? 0);
@@ -411,12 +457,12 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
     }
 
     return {
-      ...this.mapTxRow(r),
-      userId: String(r.user_id ?? ''),
-      linkedWalletId: r.linked_wallet_id ?? null,
-      userEmail: r.user_email ?? null,
-      userFirstName: r.user_first_name ?? null,
-      userLastName: r.user_last_name ?? null,
+      ...this.mapTxRow(row),
+      userId: String(row.user_id ?? ''),
+      linkedWalletId: row.linked_wallet_id ?? null,
+      userEmail: row.user_email ?? null,
+      userFirstName: row.user_first_name ?? null,
+      userLastName: row.user_last_name ?? null,
       userWalletBalance,
     };
   }
@@ -425,17 +471,25 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
     pendingCount: number;
     pendingTotalByChain: Record<string, string>;
   }> {
-    const rows = await this.dataSource.query(
-      `SELECT chain, COUNT(*) AS cnt, SUM(CAST(amount AS DECIMAL(36,18))) AS total
-       FROM onchain_transactions
-       WHERE type = 'WITHDRAWAL' AND status = 'PENDING'
-       GROUP BY chain`,
-    );
+    const rows = await this.db
+      .select({
+        chain: onchainTransactions.chain,
+        cnt: count(),
+        total: sql<string>`COALESCE(SUM(CAST(${onchainTransactions.amount} AS DECIMAL(36,18))), 0)`,
+      })
+      .from(onchainTransactions)
+      .where(
+        and(
+          eq(onchainTransactions.type, 'WITHDRAWAL' as OnchainTransactionTypeValue),
+          eq(onchainTransactions.status, 'PENDING' as OnchainTransactionStatusValue),
+        ),
+      )
+      .groupBy(onchainTransactions.chain);
 
     let pendingCount = 0;
     const pendingTotalByChain: Record<string, string> = {};
 
-    for (const row of rows ?? []) {
+    for (const row of rows) {
       pendingCount += Number(row.cnt ?? 0);
       const chain = row.chain as string;
       if (chain) {
@@ -453,67 +507,55 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
     const limit = filters.limit ?? 20;
     const skip = calcSkip(page, limit);
 
-    let sql = `
-      SELECT tx.tx_id, tx.user_id, tx.chain, tx.type, tx.tx_hash, tx.from_address, tx.to_address,
-             tx.amount, tx.status, tx.confirmations, tx.created_at, tx.confirmed_at,
-             tx.credited_currency_id, tx.credited_amount, tx.conversion_rate,
-             mr.match_id AS pending_match_id,
-             mr.requested_user_id AS pending_match_requested_user_id
-      FROM onchain_transactions tx
-      LEFT JOIN deposit_match_requests mr ON mr.tx_id = tx.tx_id AND mr.status = 'PENDING'
-      WHERE tx.status = 'UNMATCHED'
-    `;
-    const params: (string | number)[] = [];
-
-    if (filters.chain) {
-      sql += ` AND tx.chain = ?`;
-      params.push(filters.chain);
-    }
+    const conditions = [eq(onchainTransactions.status, 'UNMATCHED' as OnchainTransactionStatusValue)];
+    if (filters.chain) conditions.push(eq(onchainTransactions.chain, filters.chain as ChainDbValue));
     if (filters.dateFrom) {
-      sql += ` AND tx.created_at >= ?`;
-      params.push(filters.dateFrom);
+      conditions.push(sql`${onchainTransactions.created_at} >= ${filters.dateFrom}`);
     }
     if (filters.dateTo) {
-      sql += ` AND tx.created_at <= ?`;
-      params.push(`${filters.dateTo} 23:59:59`);
+      conditions.push(sql`${onchainTransactions.created_at} <= ${`${filters.dateTo} 23:59:59`}`);
     }
     if (filters.search?.trim()) {
       const s = `%${filters.search.trim()}%`;
-      sql += ` AND (tx.from_address ILIKE ? OR tx.tx_hash ILIKE ? OR tx.tx_id ILIKE ?)`;
-      params.push(s, s, s);
+      conditions.push(
+        sql`(${onchainTransactions.from_address} ILIKE ${s}
+          OR ${onchainTransactions.tx_hash} ILIKE ${s}
+          OR ${onchainTransactions.tx_id} ILIKE ${s})`,
+      );
     }
 
-    const countSql = `
-      SELECT COUNT(*) AS total FROM onchain_transactions tx
-      WHERE tx.status = 'UNMATCHED'
-      ${filters.chain ? ' AND tx.chain = ?' : ''}
-      ${filters.dateFrom ? ' AND tx.created_at >= ?' : ''}
-      ${filters.dateTo ? ' AND tx.created_at <= ?' : ''}
-      ${filters.search?.trim() ? ' AND (tx.from_address ILIKE ? OR tx.tx_hash ILIKE ? OR tx.tx_id ILIKE ?)' : ''}
-    `;
-    const countParams: (string | number)[] = [];
-    if (filters.chain) countParams.push(filters.chain);
-    if (filters.dateFrom) countParams.push(filters.dateFrom);
-    if (filters.dateTo) countParams.push(`${filters.dateTo} 23:59:59`);
-    if (filters.search?.trim()) {
-      const s = `%${filters.search.trim()}%`;
-      countParams.push(s, s, s);
-    }
+    const rows = await this.db
+      .select({
+        ...TX_ROW_COLUMNS,
+        user_id: onchainTransactions.user_id,
+        pending_match_id: depositMatchRequests.match_id,
+        pending_match_requested_user_id: depositMatchRequests.requested_user_id,
+      })
+      .from(onchainTransactions)
+      .leftJoin(
+        depositMatchRequests,
+        and(
+          eq(depositMatchRequests.tx_id, onchainTransactions.tx_id),
+          eq(depositMatchRequests.status, 'PENDING'),
+        ),
+      )
+      .where(and(...conditions))
+      .orderBy(desc(onchainTransactions.created_at))
+      .limit(limit)
+      .offset(skip);
 
-    const countRows = await this.dataSource.query(pg(countSql.trim()), countParams);
-    const total = Number(countRows?.[0]?.total ?? 0);
+    const countRows = await this.db
+      .select({ value: count() })
+      .from(onchainTransactions)
+      .where(and(...conditions));
+    const total = Number(countRows[0]?.value ?? 0);
 
-    sql += ` ORDER BY tx.created_at DESC LIMIT ? OFFSET ?`;
-    params.push(limit, skip);
-
-    const rows = await this.dataSource.query(pg(sql), params);
-
-    const data = (rows || []).map((r: Record<string, unknown>) => ({
-      ...this.mapTxRow(r),
-      userId: r.user_id ? String(r.user_id) : null,
-      pendingMatchId: r.pending_match_id ? String(r.pending_match_id) : null,
-      pendingMatchRequestedUserId: r.pending_match_requested_user_id
-        ? String(r.pending_match_requested_user_id)
+    const data = rows.map((row) => ({
+      ...this.mapTxRow(row),
+      userId: row.user_id ? String(row.user_id) : null,
+      pendingMatchId: row.pending_match_id ? String(row.pending_match_id) : null,
+      pendingMatchRequestedUserId: row.pending_match_requested_user_id
+        ? String(row.pending_match_requested_user_id)
         : null,
     }));
 
@@ -521,10 +563,10 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
   }
 
   async setHighRiskFlag(txId: string, flag: string): Promise<void> {
-    await this.dataSource.query(
-      pg(`UPDATE onchain_transactions SET high_risk_flag = ?, risk_flags_set_at = NOW() WHERE tx_id = ?`),
-      [flag, txId],
-    );
+    await this.db
+      .update(onchainTransactions)
+      .set({ high_risk_flag: flag, risk_flags_set_at: new Date() })
+      .where(eq(onchainTransactions.tx_id, txId));
   }
 
   async hasLedgerEntry(
@@ -537,80 +579,142 @@ export class OnchainTransactionRepository implements OnchainTransactionRepositor
     },
     ctx?: TransactionContext,
   ): Promise<boolean> {
-    const runner = ctx ? toEntityManager(ctx) : this.dataSource;
-    const rows = await runner.query(
-      pg(`SELECT ledger_id FROM wallet_ledger
-          WHERE user_id = ? AND currency_id = ? AND ref_type = ? AND ref_id = ? AND direction = ?
-          LIMIT 1`),
-      [params.userId, params.currencyId, params.refType, String(params.refId), params.direction],
-    );
-    return Array.isArray(rows) && rows.length > 0;
+    const executor = ctx ? getTransaction(ctx) : this.db;
+    const rows = await executor
+      .select({ ledger_id: walletLedgers.ledger_id })
+      .from(walletLedgers)
+      .where(
+        and(
+          eq(walletLedgers.user_id, params.userId),
+          eq(walletLedgers.currency_id, params.currencyId),
+          eq(walletLedgers.ref_type, params.refType as WalletLedgerRefTypeValue),
+          eq(walletLedgers.ref_id, String(params.refId)),
+          eq(walletLedgers.direction, params.direction),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
   }
 
   async createUnmatchedDepositWithinTransaction(
     ctx: TransactionContext,
     data: BlockchainOnchainTransactionWriteInput,
   ): Promise<BlockchainOnchainTransactionRecord | null> {
-    const manager = toEntityManager(ctx);
-    const repo = manager.getRepository(OnchainTransaction);
+    const executor = getTransaction(ctx);
 
-    const existing = await repo.findOne({
-      where: {
-        chain: data.chain as OnchainTransaction['chain'],
-        tx_hash: data.tx_hash ?? undefined,
+    const existing = await executor
+      .select({ tx_id: onchainTransactions.tx_id })
+      .from(onchainTransactions)
+      .where(
+        and(
+          eq(onchainTransactions.chain, data.chain as ChainDbValue),
+          data.tx_hash
+            ? eq(onchainTransactions.tx_hash, data.tx_hash)
+            : isNull(onchainTransactions.tx_hash),
+          eq(onchainTransactions.log_index, data.log_index ?? 0),
+        ),
+      )
+      .limit(1);
+    if (existing[0]) return null;
+
+    const [created] = await executor
+      .insert(onchainTransactions)
+      .values({
+        tx_id: newUuid(),
+        user_id: data.user_id ?? null,
+        linked_wallet_id: data.linked_wallet_id ?? null,
+        treasury_operation_id: data.treasury_operation_id ?? null,
+        chain: data.chain as ChainDbValue,
+        type: data.type as OnchainTransactionTypeValue,
+        asset: (data.asset ?? 'NATIVE') as OnchainTransactionAssetValue,
+        tx_hash: data.tx_hash ?? null,
         log_index: data.log_index ?? 0,
-      },
-      select: ['tx_id'],
-    });
-    if (existing) return null;
+        from_address: data.from_address ?? null,
+        to_address: data.to_address ?? '',
+        amount: data.amount ?? '0',
+        confirmations: data.confirmations ?? 0,
+        status: data.status as OnchainTransactionStatusValue,
+        confirmed_at: data.confirmed_at ?? null,
+        credited_currency_id: data.credited_currency_id ?? null,
+        credited_amount: data.credited_amount ?? null,
+        conversion_rate: data.conversion_rate ?? null,
+      })
+      .returning();
+    if (!created) {
+      throw new Error('Failed to create unmatched deposit');
+    }
+    return this.mapRowToRecord(created);
+  }
 
-    const entity = repo.create({
-      tx_id: uuidv7(),
+  // ─── Helpers ──────────────────────────────────────────────────────────
+
+  private buildInsertValues(data: Partial<BlockchainOnchainTransactionRecord>) {
+    return {
+      tx_id: data.tx_id ?? newUuid(),
       user_id: data.user_id ?? null,
       linked_wallet_id: data.linked_wallet_id ?? null,
       treasury_operation_id: data.treasury_operation_id ?? null,
-      chain: data.chain as OnchainTransaction['chain'],
-      type: data.type as OnchainTransaction['type'],
-      asset: (data.asset ?? 'NATIVE') as OnchainTransaction['asset'],
+      chain: data.chain as ChainDbValue,
+      type: data.type as OnchainTransactionTypeValue,
+      asset: (data.asset ?? 'NATIVE') as OnchainTransactionAssetValue,
       tx_hash: data.tx_hash ?? null,
       log_index: data.log_index ?? 0,
       from_address: data.from_address ?? null,
       to_address: data.to_address ?? '',
       amount: data.amount ?? '0',
       confirmations: data.confirmations ?? 0,
-      status: data.status as OnchainTransaction['status'],
+      status: (data.status ?? 'PENDING') as OnchainTransactionStatusValue,
       confirmed_at: data.confirmed_at ?? null,
       credited_currency_id: data.credited_currency_id ?? null,
       credited_amount: data.credited_amount ?? null,
       conversion_rate: data.conversion_rate ?? null,
-    });
-    const saved = await repo.save(entity);
-    return this.mapEntityToRecord(saved);
+    };
   }
 
-  // ─── Helpers ──────────────────────────────────────────────────────────
+  private buildStatusUpdate(status: string, extra?: Record<string, unknown>) {
+    const update: Partial<OnchainTxRow> = {
+      status: status as OnchainTransactionStatusValue,
+    };
 
-  private mapEntityToRecord(entity: OnchainTransaction): BlockchainOnchainTransactionRecord {
+    if (extra) {
+      if (extra.txHash !== undefined) update.tx_hash = extra.txHash as string;
+      if (extra.confirmations !== undefined) update.confirmations = extra.confirmations as number;
+      if (extra.confirmed_at !== undefined) update.confirmed_at = extra.confirmed_at as Date;
+      if (extra.credited_currency_id !== undefined) {
+        update.credited_currency_id = extra.credited_currency_id as string;
+      }
+      if (extra.credited_amount !== undefined) {
+        update.credited_amount = extra.credited_amount as string;
+      }
+      if (extra.conversion_rate !== undefined) {
+        update.conversion_rate = extra.conversion_rate as string;
+      }
+    }
+
+    return update;
+  }
+
+  private mapRowToRecord(row: OnchainTxRow): BlockchainOnchainTransactionRecord {
     return {
-      tx_id: entity.tx_id,
-      user_id: entity.user_id,
-      linked_wallet_id: entity.linked_wallet_id,
-      chain: entity.chain,
-      type: entity.type,
-      tx_hash: entity.tx_hash,
-      log_index: entity.log_index,
-      from_address: entity.from_address,
-      to_address: entity.to_address,
-      amount: entity.amount,
-      confirmations: entity.confirmations,
-      status: entity.status,
-      confirmed_at: entity.confirmed_at,
-      credited_currency_id: entity.credited_currency_id,
-      credited_amount: entity.credited_amount,
-      conversion_rate: entity.conversion_rate,
-      treasury_operation_id: entity.treasury_operation_id,
-      asset: entity.asset,
-      created_at: entity.created_at,
+      tx_id: row.tx_id,
+      user_id: row.user_id,
+      linked_wallet_id: row.linked_wallet_id,
+      chain: row.chain,
+      type: row.type,
+      tx_hash: row.tx_hash,
+      log_index: row.log_index,
+      from_address: row.from_address,
+      to_address: row.to_address,
+      amount: row.amount,
+      confirmations: row.confirmations,
+      status: row.status,
+      confirmed_at: row.confirmed_at,
+      credited_currency_id: row.credited_currency_id,
+      credited_amount: row.credited_amount,
+      conversion_rate: row.conversion_rate,
+      treasury_operation_id: row.treasury_operation_id,
+      asset: row.asset,
+      created_at: row.created_at,
     };
   }
 

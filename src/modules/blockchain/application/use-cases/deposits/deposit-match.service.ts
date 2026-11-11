@@ -11,7 +11,7 @@ import {
   ONCHAIN_TRANSACTION_REPOSITORY,
   type OnchainTransactionRepositoryPort,
 } from '../../../domain/ports';
-import { DepositMatchRequest } from '../../../entities/deposit-match-request.entity';
+import { DepositMatchRequestRecord } from '../../../domain/contracts/deposit-match-request';
 import { OnchainDepositService } from './onchain-deposit.service';
 
 const PROPOSE_DAILY_LIMIT = 5;
@@ -82,7 +82,7 @@ export class DepositMatchService {
       at: now.toISOString(),
     };
 
-    const record = Object.assign(new DepositMatchRequest(), {
+    const record: DepositMatchRequestRecord = {
       match_id: matchId,
       tx_id: txId,
       requested_user_id: requestedUserId,
@@ -95,7 +95,7 @@ export class DepositMatchService {
       proposed_at: now,
       resolved_at: null,
       audit_log: [auditEntry],
-    });
+    };
 
     await this.matchRepo.save(record);
 

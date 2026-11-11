@@ -5,7 +5,6 @@ import { calcSkip } from '@/common/utils/pagination.util';
 import { newUuid } from '@/common/utils/uuid.util';
 import type { User } from '@/entities/user.entity';
 import type { BlockchainOnchainTransactionRecord } from '@/modules/blockchain';
-import { OnchainTransaction } from '@/modules/blockchain';
 import type { UserFilterDto } from '@/modules/users/dto/user-filter.dto';
 
 type SortColumn = 'created_at' | 'email' | 'first_name';
@@ -230,15 +229,24 @@ export class UsersRepository {
     skip: number,
     limit: number,
   ): Promise<{ items: BlockchainOnchainTransactionRecord[]; total: number }> {
-    const [items, total] = await this.dataSource
-      .getRepository(OnchainTransaction)
-      .createQueryBuilder('tx')
-      .where('tx.user_id = :userId', { userId })
-      .orderBy('tx.created_at', 'DESC')
-      .skip(skip)
-      .take(limit)
-      .getManyAndCount();
-    return { items, total };
+    const rows = await this.dataSource.query(
+      `SELECT tx_id, user_id, linked_wallet_id, chain, type, asset, tx_hash, log_index,
+              from_address, to_address, amount, confirmations, status, confirmed_at,
+              credited_currency_id, credited_amount, conversion_rate, treasury_operation_id, created_at
+         FROM onchain_transactions
+        WHERE user_id = $1
+        ORDER BY created_at DESC
+        LIMIT $2 OFFSET $3`,
+      [userId, limit, skip],
+    );
+    const total = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS total FROM onchain_transactions WHERE user_id = $1`,
+      [userId],
+    );
+    return {
+      items: (rows ?? []) as BlockchainOnchainTransactionRecord[],
+      total: Number(total?.[0]?.total ?? 0),
+    };
   }
 
   async createUser(

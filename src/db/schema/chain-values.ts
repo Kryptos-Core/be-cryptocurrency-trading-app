@@ -34,3 +34,9 @@ export const CHAIN_VALUES = [
   'TRON_NILE',
   'TRON_SHASTA',
 ] as const;
+
+/**
+ * Chain value accepted by every `*_chain_enum` column in the schema.
+ * Structurally identical to `BlockchainChainDbValue` from the domain layer.
+ */
+export type ChainDbValue = (typeof CHAIN_VALUES)[number];

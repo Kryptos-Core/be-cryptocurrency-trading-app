@@ -1,10 +1,8 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { EVM_CHAIN_DEFINITIONS } from '@/common/constants/evm-chain-definitions';
 import { BlockchainNetwork } from '@/common/enums';
 import { OutboxModule } from '@/common/outbox/outbox.module';
-import { LinkedWallet, OnchainTransaction } from '@/modules/blockchain';
 import { OnchainTransferService } from '@/modules/blockchain/onchain-transfer.service';
 import { CurrenciesModule } from '@/modules/currencies/currencies.module';
 import { ManagedWalletsModule } from '@/modules/managed-wallets/managed-wallets.module';
@@ -65,7 +63,6 @@ import {
   ONCHAIN_TRANSACTION_REPOSITORY,
 } from './domain/ports';
 import { DepositFxService } from './application/services';
-import { DepositMatchRequest } from './entities/deposit-match-request.entity';
 import {
   DepositMatchRequestRepository,
   LinkedWalletRepository,
@@ -79,7 +76,6 @@ import { WalletConnectService } from './wallet-connect/wallet-connect.service';
 import { WalletConnectSessionManager } from './wallet-connect/wallet-connect-session-manager.service';
 @Module({
   imports: [
-    TypeOrmModule.forFeature([LinkedWallet, OnchainTransaction, DepositMatchRequest]),
     forwardRef(() => OutboxModule),
     forwardRef(() => WalletsModule),
     forwardRef(() => CurrenciesModule),

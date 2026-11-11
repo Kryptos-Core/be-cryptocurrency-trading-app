@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource } from 'typeorm';
+import { sql } from 'drizzle-orm';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
 import type { OnchainTxRowDto } from '@/modules/blockchain/domain/ports';
 
 /**
@@ -11,7 +12,7 @@ import type { OnchainTxRowDto } from '@/modules/blockchain/domain/ports';
 @Injectable()
 export class ReadOnchainUserTransactionsQueryService {
   constructor(
-    private readonly dataSource: DataSource,
+    @Inject(CORE_DB) private readonly db: CoreDb,
     private readonly config: ConfigService,
   ) {}
 
@@ -22,13 +23,13 @@ export class ReadOnchainUserTransactionsQueryService {
 
   async listMergedForUser(userId: string, limit: number): Promise<OnchainTxRowDto[]> {
     const lim = Math.min(Math.max(limit, 1), 200);
-    const rows = await this.dataSource.query(
-      `SELECT * FROM (
+    const result = await this.db.execute(sql`
+      SELECT * FROM (
          SELECT r.tx_id, r.chain, r.type, r.tx_hash, r.from_address, r.to_address, r.amount, r.status,
                 r.confirmations, r.created_at, r.confirmed_at,
                 r.credited_currency_id, r.credited_amount, r.conversion_rate
          FROM read_onchain_deposits r
-         WHERE r.user_id = ?
+         WHERE r.user_id = ${userId}
          UNION ALL
          SELECT tx.tx_id, tx.chain, tx.type, tx.tx_hash, tx.from_address, tx.to_address, tx.amount, tx.status,
                 tx.confirmations, tx.created_at, tx.confirmed_at,
@@ -36,7 +37,7 @@ export class ReadOnchainUserTransactionsQueryService {
          FROM onchain_transactions tx
          LEFT JOIN read_onchain_deposits r2
            ON r2.tx_id = tx.tx_id AND r2.user_id = tx.user_id
-         WHERE tx.user_id = ?
+         WHERE tx.user_id = ${userId}
            AND tx.type = 'DEPOSIT'
            AND r2.tx_id IS NULL
          UNION ALL
@@ -44,15 +45,14 @@ export class ReadOnchainUserTransactionsQueryService {
                 tx.confirmations, tx.created_at, tx.confirmed_at,
                 tx.credited_currency_id, tx.credited_amount, tx.conversion_rate
          FROM onchain_transactions tx
-         WHERE tx.user_id = ?
+         WHERE tx.user_id = ${userId}
            AND tx.type <> 'DEPOSIT'
            AND tx.type NOT IN ('FUND', 'SWEEP')
        ) u
        ORDER BY u.created_at DESC
-       LIMIT ?`,
-      [userId, userId, userId, lim],
-    );
-    return (rows || []).map((r: Record<string, unknown>) => this.mapTxRow(r));
+       LIMIT ${lim}
+    `);
+    return (result.rows as Array<Record<string, unknown>>).map((r) => this.mapTxRow(r));
   }
 
   private mapTxRow(r: Record<string, unknown>): OnchainTxRowDto {

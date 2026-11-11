@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { sql } from 'drizzle-orm';
+import { CORE_DB, type CoreDb } from '@/db/db.provider';
 import { MetricsService } from '@/telemetry/metrics.service';
 
 /**
@@ -86,13 +87,16 @@ export const RECONCILIATION_THRESHOLDS = {
  *
  * Runs reconciliation checks to ensure correctness of read models and detect balance drift.
  * Reconciliation does NOT fix data - only detects mismatches and alerts.
+ *
+ * All statements stay raw SQL: they are aggregate/checksum queries across several
+ * tables that the Drizzle query builder cannot express cleanly.
  */
 @Injectable()
 export class ReconciliationService {
   private readonly logger = new Logger(ReconciliationService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    @Inject(CORE_DB) private readonly db: CoreDb,
     private readonly metricsService: MetricsService,
   ) {}
 
@@ -132,7 +136,7 @@ export class ReconciliationService {
     sample: BalanceDriftReport[];
   }> {
     try {
-      const rows = (await this.dataSource.query(`
+      const result = await this.db.execute(sql`
         SELECT
           w.user_id,
           w.currency_id as currency,
@@ -183,7 +187,9 @@ export class ReconciliationService {
           )
         ) DESC
         LIMIT 100
-      `)) as Array<{
+      `);
+
+      const rows = result.rows as Array<{
         user_id: string;
         currency: string;
         stated_balance: string;
@@ -232,19 +238,19 @@ export class ReconciliationService {
    */
   async reconcileTrades(windowMinutes = 5): Promise<TradesMismatchReport> {
     try {
-      const [pgRows, readRows] = await Promise.all([
-        this.dataSource.query(
-          `SELECT COUNT(*)::int AS count FROM trades WHERE created_at >= NOW() - ($1 || ' minutes')::interval`,
-          [String(windowMinutes)],
-        ),
-        this.dataSource.query(
-          `SELECT COUNT(*)::int AS count FROM read_market_trades WHERE executed_at >= NOW() - ($1 || ' minutes')::interval`,
-          [String(windowMinutes)],
-        ),
+      const [pgResult, readResult] = await Promise.all([
+        this.db.execute(sql`
+          SELECT COUNT(*)::int AS count FROM trades
+          WHERE created_at >= NOW() - (${windowMinutes} || ' minutes')::interval
+        `),
+        this.db.execute(sql`
+          SELECT COUNT(*)::int AS count FROM read_market_trades
+          WHERE executed_at >= NOW() - (${windowMinutes} || ' minutes')::interval
+        `),
       ]);
 
-      const pgCount = Number((pgRows[0] as { count: number }).count);
-      const readCount = Number((readRows[0] as { count: number }).count);
+      const pgCount = Number((pgResult.rows[0] as { count: number }).count);
+      const readCount = Number((readResult.rows[0] as { count: number }).count);
       const mismatch = Math.abs(pgCount - readCount);
 
       // Emit metrics
@@ -277,19 +283,19 @@ export class ReconciliationService {
    */
   async reconcileOutboxVsKafka(): Promise<OutboxKafkaReport> {
     try {
-      const [unpublishedRows, dlqRows, oldestRow] = await Promise.all([
-        this.dataSource.query(`
+      const [unpublishedResult, dlqResult, oldestResult] = await Promise.all([
+        this.db.execute(sql`
           SELECT COUNT(*)::int AS count
           FROM integration_outbox
           WHERE published_at IS NULL
             AND dead_lettered_at IS NULL
         `),
-        this.dataSource.query(`
+        this.db.execute(sql`
           SELECT COUNT(*)::int AS count
           FROM integration_outbox
           WHERE dead_lettered_at IS NOT NULL
         `),
-        this.dataSource.query(`
+        this.db.execute(sql`
           SELECT occurred_at
           FROM integration_outbox
           WHERE published_at IS NULL
@@ -299,11 +305,12 @@ export class ReconciliationService {
         `),
       ]);
 
-      const unpublishedCount = Number((unpublishedRows[0] as { count: number }).count);
-      const dlqCount = Number((dlqRows[0] as { count: number }).count);
+      const unpublishedCount = Number((unpublishedResult.rows[0] as { count: number }).count);
+      const dlqCount = Number((dlqResult.rows[0] as { count: number }).count);
+      const oldestRow = oldestResult.rows as Array<{ occurred_at: Date }>;
       const oldestUnpublishedAgeSeconds = oldestRow.length > 0
         ? Math.floor(
-            (Date.now() - new Date((oldestRow[0] as { occurred_at: Date }).occurred_at).getTime()) / 1000,
+            (Date.now() - new Date(oldestRow[0].occurred_at).getTime()) / 1000,
           )
         : 0;
 
@@ -344,7 +351,7 @@ export class ReconciliationService {
     sample: OrderbookChecksumReport[];
   }> {
     try {
-      const pgOrders = (await this.dataSource.query(`
+      const result = await this.db.execute(sql`
         SELECT
           pair_id,
           SUM(CASE WHEN side = 'BUY' THEN (amount - filled_amount) ELSE 0 END)::text AS total_bid,
@@ -352,7 +359,8 @@ export class ReconciliationService {
         FROM orders
         WHERE status = 'OPEN'
         GROUP BY pair_id
-      `)) as Array<{
+      `);
+      const pgOrders = result.rows as Array<{
         pair_id: string;
         total_bid: string;
         total_ask: string;
@@ -397,19 +405,19 @@ export class ReconciliationService {
       const reports: OhlcvConsistencyReport[] = [];
 
       for (const intervalSec of intervals) {
-        const [pgRows, readRows] = await Promise.all([
-          this.dataSource.query(
-            `SELECT COALESCE(SUM(amount)::text, '0') AS volume FROM trades WHERE created_at >= NOW() - ($1 || ' minutes')::interval`,
-            [String(windowMinutes)],
-          ),
-          this.dataSource.query(
-            `SELECT COALESCE(SUM(volume)::text, '0') AS volume FROM read_market_ohlcv WHERE interval_sec = $2 AND open_time >= NOW() - ($1 || ' minutes')::interval`,
-            [String(windowMinutes), intervalSec],
-          ),
+        const [pgResult, readResult] = await Promise.all([
+          this.db.execute(sql`
+            SELECT COALESCE(SUM(amount)::text, '0') AS volume FROM trades
+            WHERE created_at >= NOW() - (${windowMinutes} || ' minutes')::interval
+          `),
+          this.db.execute(sql`
+            SELECT COALESCE(SUM(volume)::text, '0') AS volume FROM read_market_ohlcv
+            WHERE interval_sec = ${intervalSec}
+              AND open_time >= NOW() - (${windowMinutes} || ' minutes')::interval
+          `),
         ]);
-
-        const pgVolume = (pgRows[0] as { volume: string }).volume;
-        const readVolume = (readRows[0] as { volume: string }).volume;
+        const pgVolume = (pgResult.rows[0] as { volume: string }).volume;
+        const readVolume = (readResult.rows[0] as { volume: string }).volume;
         const pgNum = parseFloat(pgVolume);
         const readNum = parseFloat(readVolume);
         const driftPercent = pgNum > 0 ? Math.abs(pgNum - readNum) / pgNum : 0;

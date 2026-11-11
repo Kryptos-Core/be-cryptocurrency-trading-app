@@ -126,6 +126,9 @@ export const depositWatcherCursors = pgTable(
   'deposit_watcher_cursors',
   {
     chain: varchar('chain', { length: 64 }).primaryKey(),
+    // `mode: 'number'` — matches the Postgres `bigint` column in the baseline
+    // migration. The repository reads/writes the value as a string, so the
+    // 2^53 boundary is handled at the repository boundary, not by the schema.
     cursor_value: bigint('cursor_value', { mode: 'number' }).notNull().default(0),
     cursor_kind: varchar('cursor_kind', { length: 32 }).notNull().default('TIMESTAMP_MS'),
     updated_at: timestamp6('updated_at').notNull().defaultNow(),
