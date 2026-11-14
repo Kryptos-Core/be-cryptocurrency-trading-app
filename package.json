@@ -22,13 +22,15 @@
     "lint:all": "npm run lint && npm run lint:boundaries && npm run lint:depcruise && npm run lint:eda-ddd",
     "audit:config": "node scripts/audit-config-keys.mjs",
     "db:migrate": "cross-env NODE_ENV=development ts-node -r tsconfig-paths/register src/seed/run-migrations.ts",
+    "db:migrate:development": "NODE_ENV=development node dist/seed/run-migrations.js",
     "db:migrate:staging": "NODE_ENV=staging node dist/seed/run-migrations.js",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
     "db:seed:development": "cross-env NODE_ENV=development ts-node -r tsconfig-paths/register src/seed/run-seed.ts",
+    "db:seed:container": "NODE_ENV=development node dist/seed/run-seed.js",
     "db:seed:staging": "NODE_ENV=staging node dist/seed/run-seed.js",
     "db:clean": "cross-env NODE_ENV=development ts-node -r tsconfig-paths/register src/seed/run-db-clean.ts",
-    "db:reset": "npm run db:clean && npm run db:migrate && npm run db:seed",
+    "db:reset": "npm run db:clean && npm run db:migrate && npm run db:seed:development",
     "treasury:e2e": "ts-node -r tsconfig-paths/register scripts/daily-testnet-deposit-withdraw-e2e.ts",
     "treasury:health": "ts-node -r tsconfig-paths/register scripts/daily-treasury-health-check.ts",
     "treasury:daily": "npm run treasury:e2e && npm run treasury:health",
@@ -46,7 +48,9 @@
     "docker:staging:up:build": "docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.app.yml up -d --build",
     "docker:staging:down": "docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.app.yml down",
     "docker:staging:migrate": "docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.app.yml exec app npm run db:migrate:staging",
-    "docker:staging:seed": "docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.app.yml exec app npm run db:seed:staging"
+    "docker:staging:seed": "docker compose --env-file docker/.env.fresh.staging -f docker/docker-compose.app.yml exec app npm run db:seed:staging",
+    "docker:migrate": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.app.yml exec app npm run db:migrate:development",
+    "docker:seed": "docker compose --env-file docker/.env.fresh.development -f docker/docker-compose.app.yml exec app npm run db:seed:container"
   },
   "engines": {
     "node": ">=24.15.0"

@@ -42,6 +42,11 @@ RUN npm ci --omit=dev --legacy-peer-deps && npm cache clean --force
 # Copy dist từ builder
 COPY --from=builder /app/dist ./dist
 
+# Migration SQL + drizzle-kit metadata (meta/_journal.json, snapshots).
+# Runner đọc MIGRATIONS_FOLDER = path.resolve(__dirname, '../../drizzle')
+# → với __dirname = /app/dist/seed thì trỏ đúng vào /app/drizzle.
+COPY drizzle ./drizzle
+
 # Non-root user (uid 1001) cho security baseline
 RUN mkdir -p logs seed && \
     addgroup -g 1001 nodejs && \

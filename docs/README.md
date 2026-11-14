@@ -50,6 +50,7 @@
 | File | Mục đích |
 |------|---------|
 | [`docs/DEPLOY-VPS-DEV.md`](DEPLOY-VPS-DEV.md) | Hướng dẫn deploy lên VPS Ubuntu 24.04 + Cloudflare Tunnel (`maxnoah.io.vn`). |
+| [`docs/DOCKER_LOCAL_DEV_DEPLOY.md`](DOCKER_LOCAL_DEV_DEPLOY.md) | **Deploy Docker local development** — bật stack, generate SQL từ Drizzle, apply migration, seed data (verify end-to-end 2026-11-11). |
 | [`docs/MIGRATION_CHECKLIST.md`](MIGRATION_CHECKLIST.md) | Bring-up checklist trên server mới (Postgres + Kafka KRaft + ClickHouse + TimescaleDB). |
 | [`docs/SEED-USERS-PROD.md`](SEED-USERS-PROD.md) | Seed users lên production DB (file JSON plaintext, hash bcrypt lúc seed). |
 | [`docs/TREASURY_DAILY_RUNBOOK.md`](TREASURY_DAILY_RUNBOOK.md) | Runbook treasury: `treasury:daily` script + Windows Task Scheduler; E2E config DB-first. |

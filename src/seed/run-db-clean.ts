@@ -1,13 +1,16 @@
 /**
- * Delete all rows from every BASE TABLE in the configured PostgreSQL schema.
- * Includes `__drizzle_migrations` — migration history is cleared; run
- * `npm run db:migrate` after if needed.
+ * Drop the entire schema (tables + Postgres enum types) so the Drizzle
+ * baseline can be re-applied from scratch.
+ *
+ * TRUNCATE alone is not enough: `CREATE TYPE ... AS ENUM` in the baseline
+ * migration fails with "type already exists" if the enum type survives.
+ * DROP SCHEMA ... CASCADE removes both the tables and every enum type that
+ * depends on them.
  *
  * Usage: npm run db:clean
  *
- * Safety: blocked when NODE_ENV=production unless ALLOW_DB_CLEAN=true
+ * Safety: blocked when NODE_ENV=production|staging unless ALLOW_DB_CLEAN=true
  */
-
 import { Pool } from 'pg';
 import { loadEnvFilesForCli } from '@/config/load-env-files';
 
@@ -41,7 +44,7 @@ async function run() {
   });
 
   try {
-    const rows = (await pool.query(
+    const tableRows = (await pool.query(
       `SELECT table_name AS name
        FROM information_schema.tables
        WHERE table_schema = 'public'
@@ -49,19 +52,30 @@ async function run() {
        ORDER BY table_name`,
     )) as { rows: Array<{ name: string }> };
 
-    const toTruncate = rows.rows.map((r) => r.name);
+    const enumRows = (await pool.query(
+      `SELECT t.typname AS name
+       FROM pg_type t
+       JOIN pg_namespace n ON n.oid = t.typnamespace
+       WHERE n.nspname = 'public'
+         AND t.typtype = 'e'
+       ORDER BY t.typname`,
+    )) as { rows: Array<{ name: string }> };
 
-    if (toTruncate.length === 0) {
-      console.log('No tables to truncate (empty schema?).');
+    if (tableRows.rows.length === 0 && enumRows.rows.length === 0) {
+      console.log('No tables or enum types to drop (empty schema?).');
     } else {
-      console.log(`🗑️  Clearing all ${toTruncate.length} table(s) in "${database}"...`);
+      console.log(
+        `🗑️  Dropping ${tableRows.rows.length} table(s) and ${enumRows.rows.length} enum type(s) in "${database}"...`,
+      );
 
-      for (const table of toTruncate) {
-        const escapedTable = table.replace(/"/g, '""');
-        await pool.query(`TRUNCATE TABLE "${escapedTable}" RESTART IDENTITY CASCADE`);
-      }
+      // DROP SCHEMA ... CASCADE drops the tables and every enum type that
+      // depends on them (enum types live in the schema namespace).
+      await pool.query(`DROP SCHEMA public CASCADE`);
+      await pool.query(`CREATE SCHEMA public`);
+      // Restore default privileges for the owner of the database.
+      await pool.query(`GRANT ALL ON SCHEMA public TO public`);
 
-      console.log('✅ All table data cleared (including migration history).');
+      console.log('✅ Schema dropped and recreated (tables + enum types removed).');
     }
 
     // Drizzle keeps its migration bookkeeping in the `drizzle` schema, outside

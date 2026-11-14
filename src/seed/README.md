@@ -78,7 +78,13 @@ npm run db:reset
 ```
 
 `npm run db:clean` dùng `pg` pool trực tiếp và **yêu cầu** biến môi trường
-`ALLOW_DB_CLEAN` — thiếu biến này thì script dừng ngay.
+`ALLOW_DB_CLEAN` — thiếu biến này thì script dừng ngay (khi `NODE_ENV` là
+`production` hoặc `staging`).
+
+Script này **drop toàn bộ schema `public`** (CASCADE) rồi recreate — bao gồm cả
+32 Postgres enum type. Bắt buộc phải drop type chứ không chỉ truncate, vì
+`CREATE TYPE ... AS ENUM` trong baseline migration sẽ fail với
+`type already exists` nếu enum type còn sót lại.
 
 Khi sửa `src/db/schema/`, sinh migration mới bằng:
 
@@ -88,6 +94,8 @@ npm run db:studio     # mở Drizzle Studio để inspect schema
 ```
 
 Chi tiết về schema mapping và quy ước raw SQL: [docs/DRIZZLE_MIGRATION.md](../../docs/DRIZZLE_MIGRATION.md).
+Hướng dẫn deploy Docker local + generate/apply migration + seed đầy đủ:
+[docs/DOCKER_LOCAL_DEV_DEPLOY.md](../../docs/DOCKER_LOCAL_DEV_DEPLOY.md).
 
 ## Sau khi seed
 
