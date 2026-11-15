@@ -78,6 +78,33 @@ describe('TreasuryController — main-wallet MFA bypass', () => {
     process.env = ORIGINAL_ENV;
   });
 
+  describe('withdrawal chain picker', () => {
+    it('returns only configured withdrawal chains without wallet details', async () => {
+      const query = (controller as any).getTransactionWalletQuery;
+      const picker = (controller as any).onchainChainPickerService;
+      picker.getChainPickerOptions = jest.fn().mockReturnValue({
+        pickers: {
+          onchain_deposit_withdraw: [
+            { code: 'TRON_NILE', blockchainLabel: 'Tron' },
+            { code: 'ETH_SEPOLIA', blockchainLabel: 'Ethereum' },
+          ],
+        },
+      });
+      query.getWithdrawalSourceWallet = jest
+        .fn()
+        .mockImplementation(async (chain: string) =>
+          chain === 'TRON_NILE' ? { encrypted_private_key: 'secret', address: 'private' } : null,
+        );
+      const result = await controller.getChainPickerOptions();
+      expect(result.pickers.onchain_withdraw).toEqual([
+        { code: 'TRON_NILE', blockchainLabel: 'Tron' },
+      ]);
+      expect(JSON.stringify(result)).not.toContain('secret');
+      query.getWithdrawalSourceWallet.mockResolvedValue(null);
+      expect((await controller.getChainPickerOptions()).pickers.onchain_withdraw).toEqual([]);
+    });
+  });
+
   describe('importMainWallet', () => {
     const dto: any = {
       chain: 'TRON_MAINNET',
@@ -148,9 +175,9 @@ describe('TreasuryController — main-wallet MFA bypass', () => {
       systemConfigService.isTreasuryWalletTotpRequired.mockResolvedValue(true);
       twoFaService.verifyOtp.mockResolvedValue(false);
 
-      await expect(
-        controller.revealMainWalletPrivateKey('mw-1', dto, 'u1'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(controller.revealMainWalletPrivateKey('mw-1', dto, 'u1')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
       expect(revealUseCase.execute).not.toHaveBeenCalled();
     });
   });

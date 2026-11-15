@@ -95,8 +95,21 @@ export class TreasuryController {
     summary:
       'Chain codes for treasury / hot-wallet / withdrawal / managed-wallet / user on-chain deposit-withdraw pickers (ONCHAIN_OPERATOR_MODE, TRON_DEFAULT_NETWORK, ENV)',
   })
-  getChainPickerOptions() {
-    return this.onchainChainPickerService.getChainPickerOptions();
+  async getChainPickerOptions() {
+    const options = this.onchainChainPickerService.getChainPickerOptions();
+    const candidates = options.pickers.onchain_deposit_withdraw;
+    const available = await Promise.all(
+      candidates.map(async (item) =>
+        (await this.getTransactionWalletQuery.getWithdrawalSourceWallet(item.code)) ? item : null,
+      ),
+    );
+    return {
+      ...options,
+      pickers: {
+        ...options.pickers,
+        onchain_withdraw: available.filter((item) => item !== null),
+      },
+    };
   }
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
