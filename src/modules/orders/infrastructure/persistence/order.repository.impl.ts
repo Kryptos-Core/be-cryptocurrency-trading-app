@@ -218,7 +218,7 @@ export class OrderRepositoryImpl implements OrderRepositoryPort {
         ) VALUES (
           ${params.orderId}, ${params.userId}, ${params.pairId}, ${params.side}, ${params.type},
           ${params.price}, ${params.amount}, 0, 'OPEN',
-          COALESCE(NULLIF(${params.timeInForce}, ''), 'GTC'), ${reserveQuote}, ${reserveBase},
+          COALESCE(NULLIF(${params.timeInForce}, ''), 'GTC')::orders_time_in_force_enum, ${reserveQuote}, ${reserveBase},
           ${params.clientOrderId}, ${params.idempotencyKey}, ${params.slippageTolerance}, NOW(), NOW()
         )
       `);
@@ -479,8 +479,7 @@ export class OrderRepositoryImpl implements OrderRepositoryPort {
       reserved_base: String(row.reserved_base ?? '0'),
       client_order_id: row.client_order_id != null ? String(row.client_order_id) : null,
       idempotency_key: String(row.idempotency_key ?? ''),
-      slippage_tolerance:
-        row.slippage_tolerance != null ? String(row.slippage_tolerance) : null,
+      slippage_tolerance: row.slippage_tolerance != null ? String(row.slippage_tolerance) : null,
       created_at: row.created_at as Date,
       updated_at: row.updated_at as Date,
     };

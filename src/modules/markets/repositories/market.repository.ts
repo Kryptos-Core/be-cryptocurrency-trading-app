@@ -209,7 +209,7 @@ export class MarketRepository {
       conditions.push(sql`UPPER(qc.symbol) = ANY(${normalizedQuoteSymbols})`);
     }
 
-    const whereSql = conditions.length > 0 ? `WHERE ${sql.join(conditions, sql.raw(' AND '))}` : '';
+    const whereSql = conditions.length > 0 ? sql.join(conditions, sql.raw(' AND ')) : undefined;
     const orderSql = this.resolveOrderBy(sortBy, sortOrder);
 
     const countResult = await this.db.execute<{ total: number }>(sql`
@@ -217,7 +217,7 @@ export class MarketRepository {
         FROM market_pairs mp
         INNER JOIN currencies bc ON bc.currency_id = mp.base_currency_id
         INNER JOIN currencies qc ON qc.currency_id = mp.quote_currency_id
-        ${sql.raw(whereSql)}
+        ${whereSql ? sql`WHERE ${whereSql}` : sql``}
     `);
 
     const result = await this.db.execute<MarketPairRow>(sql`
@@ -241,7 +241,7 @@ export class MarketRepository {
       FROM market_pairs mp
       INNER JOIN currencies bc ON bc.currency_id = mp.base_currency_id
       INNER JOIN currencies qc ON qc.currency_id = mp.quote_currency_id
-      ${sql.raw(whereSql)}
+      ${whereSql ? sql`WHERE ${whereSql}` : sql``}
       ${sql.raw(orderSql)}
       LIMIT ${limit} OFFSET ${skip}
     `);

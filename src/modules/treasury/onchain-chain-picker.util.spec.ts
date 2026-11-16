@@ -116,10 +116,7 @@ describe('buildChainPickerOptions', () => {
       'TRON_SHASTA',
     ]);
     const opsCodes = dto.pickers.treasury_ops.map((c) => c.code);
-    expect(opsCodes.filter((c) => c.startsWith('TRON_'))).toEqual([
-      'TRON_NILE',
-      'TRON_SHASTA',
-    ]);
+    expect(opsCodes.filter((c) => c.startsWith('TRON_'))).toEqual(['TRON_NILE', 'TRON_SHASTA']);
   });
 
   it('TRON_DEFAULT_NETWORK=TRON_SHASTA orders Shasta before Nile in actionable pickers', () => {
@@ -132,10 +129,7 @@ describe('buildChainPickerOptions', () => {
     const withdrawCodes = dto.pickers.onchain_deposit_withdraw.map((c) => c.code);
     expect(withdrawCodes[withdrawCodes.length - 1]).toBe('TRON_NILE');
     const opsCodes = dto.pickers.treasury_ops.map((c) => c.code);
-    expect(opsCodes.filter((c) => c.startsWith('TRON_'))).toEqual([
-      'TRON_SHASTA',
-      'TRON_NILE',
-    ]);
+    expect(opsCodes.filter((c) => c.startsWith('TRON_'))).toEqual(['TRON_SHASTA', 'TRON_NILE']);
   });
 
   it('production onchain mode lists all mainnet actionable chains', () => {
