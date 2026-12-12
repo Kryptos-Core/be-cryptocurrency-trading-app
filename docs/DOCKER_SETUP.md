@@ -42,6 +42,12 @@
    - `healthcheck` (cho `depends_on: condition: service_healthy`)
    - `restart: unless-stopped`
 
+7. **`.dockerignore` đặt cạnh Dockerfile, không ở root.** Build context là repo
+   root (`context: ..`), nhưng ignore file nằm ở `docker/Dockerfile.dockerignore`
+   — Docker ưu tiên file `<tên-Dockerfile>.dockerignore` đặt cùng thư mục với
+   Dockerfile. Pattern vẫn tính từ **root build context**, nên đường dẫn
+   `docker/...` vẫn đúng. Yêu cầu Docker >= 20.10 (BuildKit).
+
 ---
 
 ## Development (local Docker)

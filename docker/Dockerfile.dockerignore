@@ -1,0 +1,96 @@
+# ============================================================
+# docker/Dockerfile.dockerignore
+#
+# TẠI SAO FILE NÀY NẰM Ở ĐÂY (không phải root app):
+#   Build context của compose là app root (`context: ..` trong
+#   docker/docker-compose.app.yml), nhưng Dockerfile nằm trong docker/.
+#   Docker cho phép mỗi Dockerfile có file ignore riêng: đặt CẠNH Dockerfile và
+#   đặt tên `<tên-Dockerfile>.dockerignore` — ở đây là `Dockerfile.dockerignore`.
+#   File này được ưu tiên hơn `.dockerignore` ở root build context nếu cả hai tồn tại.
+#
+#   Yêu cầu: Docker Engine / BuildKit hỗ trợ Dockerfile-specific ignore
+#   (Docker >= 20.10; đã kiểm chứng trên Docker 29.10.1).
+#
+# LƯU Ý VỀ PATTERN:
+#   Pattern vẫn được tính TƯƠNG ĐỐI VỚI ROOT CỦA BUILD CONTEXT (app root),
+#   KHÔNG phải tương đối với thư mục docker/. Vì vậy các đường dẫn
+#   `docker/...` bên dưới là đúng.
+#
+# Xem docs/DOCKER_SETUP.md
+# ============================================================
+
+# ── Dependencies & build output ───────────────────────────
+node_modules
+dist
+coverage
+.nyc_output
+
+# ── VCS & CI ──────────────────────────────────────────────
+.git
+.gitignore
+.gitleaks.toml
+.pre-commit-config.yaml
+.github
+.circleci
+
+# ── Docs & reports (không cần trong image) ────────────────
+*.md
+docs
+reports
+postman
+logs
+*.log
+
+# ── Secrets — TUYỆT ĐỐI không đưa vào build context ────────
+# File env chứa secrets thật (container nhận qua compose `env_file:`)
+.env*
+**/.env*
+# Service account / private key (mount từ host lúc runtime, không bake vào image)
+firebase-service-account*.json
+**/firebase-service-account*.json
+*.pem
+*.key
+*.p12
+*.keystore
+
+# ── Docker assets (không thuộc nội dung image) ────────────
+# docker/scripts/*.sql chỉ dùng làm bind mount cho infrastructure compose.
+docker
+
+# ── Test files (runtime build không cần) ──────────────────
+*.spec.ts
+**/*.spec.ts
+*.test.ts
+**/*.test.ts
+test
+tests
+jest.config.*
+
+# ── Tooling configs ───────────────────────────────────────
+tslint.json
+.eslintrc*
+.eslintignore
+.prettierrc*
+.prettierignore
+biome.json
+.dependency-cruiser.cjs
+.editorconfig
+.vscode
+.idea
+
+# ── Misc ──────────────────────────────────────────────────
+.DS_Store
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.swp
+*.swo
+*~
+.arch-builder
+.arch-builder*
+
+# ── Build configs — BẮT BUỘC phải có trong context ─────────
+!tsconfig.json
+!tsconfig.build.json
+!nest-cli.json
+!drizzle.config.ts
